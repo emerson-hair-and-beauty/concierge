@@ -187,6 +187,7 @@ def load_products_from_excel(path: str) -> list[dict]:
             "metadata": {
                 "content":       content,
                 "sku":           str(sku).strip(),
+                "variant_id":    str(row_vals.get("variant_id") or "").strip(),
                 "brand":         str(row_vals.get("brand") or ""),
                 "name":          str(row_vals.get("name") or ""),
                 "category":      str(row_vals.get("category") or ""),

@@ -171,14 +171,37 @@ def _rerank_products(products: list, filters, top_n: int) -> list:
 
 
 # Emerson's curl expert sets the first products for these paths. A product name alone
-# does not make a product a clarifying product, so the rules use the catalogue category.
-_FIRST_CHOICE_PATHS = ("reset_first", "scalp_calm_first")
+# does not make a product a clarifying product, so the rules use the catalogue identity:
+# the Shopify variant id when the index carries it, otherwise the SKU plus a name hint.
+_FIRST_CHOICE_PATHS = ("reset_first", "scalp_calm_first", "repair_first")
 _FIRST_CHOICE_FILTER = {"$or": [{"category": {"$eq": "Detox"}}, {"brand": {"$eq": "As I Am"}}]}
 _MINERAL_FIRST_CHOICE_FILTER = {"$or": [
     {"category": {"$eq": "Detox"}},
     {"category": {"$eq": "Cleanser"}},
     {"brand": {"$eq": "As I Am"}},
 ]}
+_REPAIR_FIRST_CHOICE_FILTER = {"$or": [
+    {"category": {"$eq": "Deep Conditioner"}},
+    {"category": {"$eq": "Treatment"}},
+]}
+
+# Expert first-choice products by catalogue identity, not name text.
+# variant_id is authoritative once the index carries it (see index_product_matrix.py);
+# until then the SKU and a name hint find the same product.
+_CHELATING_PRODUCTS = [{"variant_id": "37113180094661", "sku": "KIC-CURS-237", "name_hint": "come clean"}]
+_REPAIR_FIRST_PRODUCTS = [
+    {"variant_id": "55424811237754", "sku": "CUB-RHW-237", "name_hint": "mask"},   # Blueberry Bliss Reparative Mask
+    {"variant_id": "56775134314874", "sku": "INN-RHM-59", "name_hint": ""},        # Innersense Repair Mask
+]
+
+
+def _is_expert_product(product: dict, entry: dict) -> bool:
+    """Match a catalogue product to an expert choice by variant id, or by SKU
+    and name hint where the index predates the variant id."""
+    metadata = product.get("metadata") or {}
+    if str(metadata.get("variant_id") or "") == entry["variant_id"]:
+        return True
+    return str(metadata.get("sku") or "") == entry["sku"] and entry["name_hint"] in (metadata.get("name") or "").lower()
 
 
 def _mentions_scalp(messages: List[Dict[str, str]]) -> bool:
@@ -213,11 +236,11 @@ def _first_choice_products(products: list, decision_state: str, scalp: bool, min
     scalp_care.sort(key=lambda p: "shampoo" not in name(p))     # the shampoo first, then the conditioner
 
     if minerals:
-        chosen = [
-            p for p in products
-            if "come clean" in name(p)
-            or "chelating" in (p.get("metadata") or {}).get("flags", [])
-        ]
+        chosen = [p for p in products if any(_is_expert_product(p, e) for e in _CHELATING_PRODUCTS)]
+    elif decision_state == "repair_first":
+        chosen = []
+        for entry in _REPAIR_FIRST_PRODUCTS:
+            chosen += [p for p in products if _is_expert_product(p, entry)]
     elif decision_state == "scalp_calm_first":
         chosen = scalp_care
     elif scalp:
@@ -244,14 +267,15 @@ async def _fetch_candidate_products(payload, session_signal=None, shown_product_
 
     query = _build_product_query(decision_state, active_signals, filters)
     if decision_state in _FIRST_CHOICE_PATHS:
+        if session_signal and session_signal.mineral_buildup:
+            choice_filter = _MINERAL_FIRST_CHOICE_FILTER
+        elif decision_state == "repair_first":
+            choice_filter = _REPAIR_FIRST_CHOICE_FILTER
+        else:
+            choice_filter = _FIRST_CHOICE_FILTER
         result, first = await asyncio.gather(
             query_products(query, top_k=15),
-            query_products(
-                query, top_k=30,
-                filter=_MINERAL_FIRST_CHOICE_FILTER
-                if session_signal and session_signal.mineral_buildup
-                else _FIRST_CHOICE_FILTER,
-            ),
+            query_products(query, top_k=30, filter=choice_filter),
         )
         first = _first_choice_products(
             first.get("products", []), decision_state, _mentions_scalp(messages or []),
@@ -263,8 +287,7 @@ async def _fetch_candidate_products(payload, session_signal=None, shown_product_
     if session_signal and session_signal.mineral_buildup:
         ranked = [
             p for p in ranked
-            if "come clean" in ((p.get("metadata") or {}).get("name") or "").lower()
-            or "chelating" in (p.get("metadata") or {}).get("flags", [])
+            if any(_is_expert_product(p, e) for e in _CHELATING_PRODUCTS)
         ]
     # The expert's first choices lead the list. The search fills the rest.
     first_ids = {p.get("id") for p in first}
