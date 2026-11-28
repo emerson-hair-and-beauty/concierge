@@ -1,7 +1,7 @@
 import asyncio
 from typing import Dict, List
 
-from app.services.session_signal.signal_detector import detect_signals, SIGNAL_NAMES
+from app.services.session_signal.signal_detector import detect_signals, SIGNAL_NAMES, CONTEXT_FACT_NAMES
 from app.services.session_signal.signal_state import log_new_signals, get_logged_signals
 
 
@@ -29,4 +29,7 @@ async def process_session_signals(
     snapshot["confidence_score"] = detected.get("confidence_score", 0.0)
     snapshot["evidence_quote"] = detected.get("evidence_quote", "")
     snapshot["fallback_used"] = detected.get("fallback_used", False)
+    # Prior washes must reach the engine without becoming persistent diagnoses.
+    for fact in CONTEXT_FACT_NAMES:
+        snapshot[fact] = bool(detected.get(fact, False))
     return snapshot

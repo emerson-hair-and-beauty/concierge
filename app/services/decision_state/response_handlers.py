@@ -31,7 +31,7 @@ User context:
 
 _PRODUCT_QUERIES = {
     "repair_first": "protein treatment bond repair strengthening breakage curl recovery",
-    "reset_first": "clarifying shampoo chelating treatment scalp buildup removal deep cleanse",
+    "reset_first": "clarifying shampoo remove product and sebum residue deep cleanse",
 }
 
 

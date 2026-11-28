@@ -46,15 +46,20 @@ def _resolve_hard_override(
     if signal.scalp_sensitivity:
         return "scalp_calm_first"
 
-    # Reset signals: waxy coat, buildup, blocked absorption, hard water
+    # If a wash has already removed surface residue and absorption still fails,
+    # move to moisture/protein recovery instead of prescribing another reset.
+    if signal.reset_completed and signal.absorption_blocked:
+        return "repair_first"
+
+    # Reset signals: waxy coat, specific residue, blocked absorption, or mineral evidence
     # These win even on a low-elasticity profile — you can't repair through a coat.
     # The session loop decides the repeat: once the reset was delivered, later
     # turns progress to the hierarchy instead of repeating the same diagnosis.
-    if "reset_first" not in delivered_states and (
+    if not signal.reset_completed and "reset_first" not in delivered_states and (
         signal.buildup_present
         or signal.coated_feel
         or signal.absorption_blocked
-        or env.hard_water
+        or signal.mineral_buildup
     ):
         return "reset_first"
 

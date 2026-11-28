@@ -30,6 +30,8 @@ class SessionSignal(BaseModel):
     buildup_present: bool = False
     coated_feel: bool = False
     scalp_sensitivity: bool = False          # itchy/flaky/irritated scalp — not buildup, sensitivity
+    reset_completed: bool = False            # prior wash reported in conversation; not a persistent diagnosis
+    mineral_buildup: bool = False            # explicit mineral/hard-water evidence; distinct from product residue
     confidence_score: float = 0.0
     evidence_quote: str = ""
     fallback_used: bool = False

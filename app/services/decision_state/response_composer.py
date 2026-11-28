@@ -159,9 +159,9 @@ _DECISION_EXPLANATIONS = {
         "PRIORITISE: repair, protein, low manipulation."
     ),
     "reset_first": (
-        "CAUSE: residue coating the cuticle. Product, sebum, or minerals from hard water.\n"
+        "CAUSE: use the guest's evidence to distinguish product/sebum residue from hard-water mineral deposits. Do not call mineral deposits product buildup.\n"
         "EFFECT: absorption is blocked. Nothing applied on top of it penetrates.\n"
-        "NEED: a clarifying or chelating wash before any other change.\n"
+        "NEED: clarifying wash for product/sebum residue; chelating wash for mineral deposits. These are different jobs. Never recommend a generic clarifying shampoo for minerals.\n"
         "SEQUENCE: why absorption is blocked, then the reset, then what follows it."
     ),
     "scalp_calm_first": (

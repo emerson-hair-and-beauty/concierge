@@ -15,14 +15,15 @@ sys.path.insert(0, ".")
 from app.services.decision_state.pipeline import _first_choice_products, _mentions_scalp
 
 
-def product(name, category):
-    return {"id": name, "metadata": {"name": name, "category": category}}
+def product(name, category, flags=None):
+    return {"id": name, "metadata": {"name": name, "category": category, "flags": flags or []}}
 
 
 CATALOG = [
     product("Innersense Detox Hair Mask", "Detox"),
     product("Innersense Detox Hair Mask (2 oz)", "Detox"),
     product("Miche Detox Gentle Clarifying Shampoo", "Detox"),
+    product("Kinky-Curly Come Clean Shampoo", "Detox"),
     product("Some Brand Clarifying Shampoo", "Cleanser"),          # "clarifying" in the name, but not Detox
     product("As I Am Dry & Itchy Scalp Care Conditioner", "Instant Conditioner"),
     product("As I Am Dry & Itchy Scalp Care Leave-in Conditioner", "Leave In"),
@@ -45,6 +46,9 @@ CASES = [
     ("sensitive scalp: As I Am shampoo and conditioner only, no leave-in, no detox",
      names("scalp_calm_first", False),
      ["As I Am Dry & Itchy Scalp Care Shampoo", "As I Am Dry & Itchy Scalp Care Conditioner"]),
+    ("mineral buildup: choose the chelating Come Clean shampoo, not a clarifier",
+     [p["id"] for p in _first_choice_products(CATALOG, "reset_first", False, minerals=True)],
+     ["Kinky-Curly Come Clean Shampoo"]),
     ("the guest's words decide scalp",
      [_mentions_scalp([{"role": "user", "content": "My SCALP feels coated"}]),
       _mentions_scalp([{"role": "user", "content": "my curls feel coated"},

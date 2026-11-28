@@ -83,10 +83,26 @@ class HardOverrideTests(unittest.TestCase):
                     "reset_first",
                 )
 
-    def test_hard_water_alone_forces_reset(self):
-        # Environmental, not a session signal, and easy to miss when picking an
-        # env for an unrelated test: ENV_HW routes everything to reset_first.
-        self.assertEqual(state_for(P3C, signal(), ENV_HW, intent()), "reset_first")
+    def test_hard_water_alone_does_not_assume_mineral_buildup(self):
+        self.assertEqual(state_for(P3C, signal(), ENV_HW, intent()), "balanced_routine_first")
+
+    def test_explicit_mineral_evidence_routes_to_reset(self):
+        self.assertEqual(
+            state_for(P3C, signal(mineral_buildup=True), ENV_MED, intent()),
+            "reset_first",
+        )
+
+    def test_completed_wash_and_persistent_absorption_route_to_repair(self):
+        self.assertEqual(
+            state_for(P3C, signal(reset_completed=True, absorption_blocked=True), ENV_MED, intent()),
+            "repair_first",
+        )
+
+    def test_completed_wash_suppresses_another_reset(self):
+        self.assertEqual(
+            state_for(P3C, signal(reset_completed=True, buildup_present=True), ENV_MED, intent()),
+            "balanced_routine_first",
+        )
 
     def test_delivered_reset_defeats_buildup_signals(self):
         # The reset was already taught this session. The session loop progresses

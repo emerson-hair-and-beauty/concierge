@@ -29,7 +29,7 @@ _background: set = set()
 # Layer 1 — Decision state core: what the hair needs right now
 _DECISION_STATE_TERMS = {
     "repair_first":                 "protein treatment bond repair breakage prevention elasticity restoration",
-    "reset_first":                  "clarifying shampoo chelating buildup removal deep cleanse residue",
+    "reset_first":                  "clarifying shampoo remove product and sebum residue deep cleanse",
     "scalp_calm_first":             "sensitive scalp soothing gentle cleanser anti-inflammatory fragrance free",
     "climate_control_first":        "anti-humectant glycerin free humidity resistant frizz shield strong hold",
     "hold_and_definition_first":    "strong hold curl gel definition frizz control cast method curl keeper",
@@ -46,6 +46,7 @@ _SIGNAL_TERMS = {
     "buildup_present":    "scalp cleanse clarify residue removal buildup sebum",
     "coated_feel":        "silicone free lightweight film remover clarify waxy coating",
     "scalp_sensitivity":  "sensitive scalp gentle soothing mild fragrance free",
+    "mineral_buildup":    "chelating shampoo remove hard water mineral deposits calcium magnesium",
 }
 
 # Layer 3 — Profile modifiers: who the hair belongs to
@@ -180,7 +181,7 @@ def _mentions_scalp(messages: List[Dict[str, str]]) -> bool:
     return any("scalp" in (m.get("content") or "").lower() for m in messages if m.get("role") == "user")
 
 
-def _first_choice_products(products: list, decision_state: str, scalp: bool) -> list:
+def _first_choice_products(products: list, decision_state: str, scalp: bool, minerals: bool = False) -> list:
     """The expert's rules:
     - Buildup on the hair: a Detox product that is a shampoo or cleanser, then the other Detox products.
     - Buildup on the scalp: the As I Am Dry & Itchy Scalp Care shampoo and conditioner, then the other Detox products.
@@ -195,7 +196,9 @@ def _first_choice_products(products: list, decision_state: str, scalp: bool) -> 
     def is_wash(p):
         return "shampoo" in name(p) or "cleanser" in name(p)
 
-    detox_wash = [p for p in products if is_detox(p) and is_wash(p)]
+    # Come Clean is the mineral/chelating choice. Do not make it the default
+    # product-buildup clarifier just because it is in the Detox category.
+    detox_wash = [p for p in products if is_detox(p) and is_wash(p) and "come clean" not in name(p)]
     detox_other = [p for p in products if is_detox(p) and not is_wash(p)]
     scalp_care = [
         p for p in products
@@ -204,7 +207,13 @@ def _first_choice_products(products: list, decision_state: str, scalp: bool) -> 
     ]
     scalp_care.sort(key=lambda p: "shampoo" not in name(p))     # the shampoo first, then the conditioner
 
-    if decision_state == "scalp_calm_first":
+    if minerals:
+        chosen = [
+            p for p in products
+            if "come clean" in name(p)
+            or "chelating" in (p.get("metadata") or {}).get("flags", [])
+        ]
+    elif decision_state == "scalp_calm_first":
         chosen = scalp_care
     elif scalp:
         chosen = scalp_care + detox_other
@@ -225,6 +234,8 @@ async def _fetch_candidate_products(payload, session_signal=None, shown_product_
     filters = payload.product_filters
     decision_state = payload.decision_state or "balanced_routine_first"
     active_signals = [k for k in SIGNAL_NAMES if getattr(session_signal, k, False)] if session_signal else []
+    if session_signal and session_signal.mineral_buildup:
+        active_signals.append("mineral_buildup")
 
     query = _build_product_query(decision_state, active_signals, filters)
     if decision_state in _FIRST_CHOICE_PATHS:
@@ -232,10 +243,19 @@ async def _fetch_candidate_products(payload, session_signal=None, shown_product_
             query_products(query, top_k=15),
             query_products(query, top_k=30, filter=_FIRST_CHOICE_FILTER),
         )
-        first = _first_choice_products(first.get("products", []), decision_state, _mentions_scalp(messages or []))
+        first = _first_choice_products(
+            first.get("products", []), decision_state, _mentions_scalp(messages or []),
+            minerals=bool(session_signal and session_signal.mineral_buildup),
+        )
     else:
         result, first = await query_products(query, top_k=15), []
     ranked = _rerank_products(result.get("products", []), filters, top_n=15)
+    if session_signal and session_signal.mineral_buildup:
+        ranked = [
+            p for p in ranked
+            if "come clean" in ((p.get("metadata") or {}).get("name") or "").lower()
+            or "chelating" in (p.get("metadata") or {}).get("flags", [])
+        ]
     # The expert's first choices lead the list. The search fills the rest.
     first_ids = {p.get("id") for p in first}
     ranked = first + [p for p in ranked if p.get("id") not in first_ids]
