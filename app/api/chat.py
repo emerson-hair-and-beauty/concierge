@@ -85,13 +85,12 @@ async def chat_endpoint(request: ChatRequest):
             # Fallback to DB if cache fails (though unlikely)
             history = db.get_chat_history(request.session_id, limit=10)
             
-        # 2. Save the user's message to CACHE
+        # 2. Save the user's message to CACHE and DB
+        append_to_history_cache(request.session_id, "user", request.message, user_id=request.user_id)
         try:
-            append_to_history_cache(request.session_id, "user", request.message, user_id=request.user_id)
-        except Exception as e:
-            log_error(e, context="append_to_history_cache_user")
-            # Fallback to DB
             db.append_chat_message(request.session_id, "user", request.message, user_id=request.user_id)
+        except Exception as e:
+            log_error(e, context="append_chat_message_user")
             
         # 3. Fetch past events from Librarian for context (with CACHE)
         if request.session_id in _session_context_cache:
@@ -151,12 +150,12 @@ async def chat_endpoint(request: ChatRequest):
                 summary = "Summary generation failed."
                 keywords = []
         
-        # 6. Save the assistant's response to CACHE
+        # 6. Save the assistant's response to CACHE and DB
+        append_to_history_cache(request.session_id, "assistant", response_message, user_id=request.user_id)
         try:
-            append_to_history_cache(request.session_id, "assistant", response_message, user_id=request.user_id)
-        except Exception as e:
-            log_error(e, context="append_to_history_cache_assistant")
             db.append_chat_message(request.session_id, "assistant", response_message, user_id=request.user_id)
+        except Exception as e:
+            log_error(e, context="append_chat_message_assistant")
         
         log_chat_event("success_cache_history", request.session_id, "Response generated with in-memory history")
         

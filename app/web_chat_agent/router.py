@@ -36,7 +36,9 @@ def _persist_web_message(session_id: str, role: str, message: str, user_id: str)
     """Save one message to chat_messages. A save failure must never break the reply."""
     try:
         from app.services.db_service import get_db
-        get_db().append_chat_message(session_id, role, message, user_id=user_id)
+        # chat_messages.user_id is NOT NULL. A guest without a login still
+        # needs the transcript saved, so fall back to the session id.
+        get_db().append_chat_message(session_id, role, message, user_id=user_id or session_id)
     except Exception as e:
         print(f"[WebChat] Could not save {role} message for session {session_id}: {e}")
 
