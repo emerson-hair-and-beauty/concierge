@@ -21,13 +21,13 @@ Role: You are an expert Hair Health Analyst. Your goal is to map user complaints
 
 Detection Instructions:
 Analyze the conversation and identify ALL Signals that apply. Multiple signals can be active at the same time. If the user's description is vague or doesn't fit any signal, set all to false.
-Be generous in your interpretation — users describe symptoms in casual, everyday language, not clinical terms.
+Use high precision. Everyday symptoms often have several causes; do not infer a diagnosis from a symptom that is not specific to it.
 
 Signal Definitions:
 
-absorption_blocked: Products physically sit on the hair surface and cannot penetrate — the hair actively repels moisture or product despite being clean. Flag when the user has tried products and they are not working, regardless of whether they name the mechanism.
-  Example phrases: "nothing absorbs", "products just sit on top", "my hair won't drink anything", "repelling moisture", "hydration won't penetrate", "dry after washing and conditioning even with heavy products", "nothing seems to work no matter what I apply", "curls never feel fully clean after cleansing", "moisture just bounces off", "I've tried everything and nothing works", "tried curl creams and leave-ins but still dry", "doesn't stay moisturised no matter what I use", "brittle even after conditioning"
-  DO NOT flag for: general dryness the user attributes to climate, heat, or AC — only dismiss when the user explicitly names an external cause. If they have tried multiple products with no result, flag it.
+absorption_blocked: Persistent moisture loss despite conditioning, after the user has already cleansed. Flag only when the user clearly says moisture will not stay in or products physically bead/repel despite clean hair. "Products don't work", dryness, slow drying, roughness, or "products sit on top" alone are not enough; low porosity can explain slow absorption without buildup or damage.
+  Example phrases: "my hair repels water even after washing", "moisture will not stay in after I clarify and deep condition", "water beads up on my clean hair"
+  DO NOT flag for: general dryness, products not performing, loss of definition, slow drying, or low porosity symptoms without explicit persistent moisture loss or repelling.
 
 hold_loss: Curls falling limp, styles not lasting, or hair losing shape and definition over time. Focuses on structure, elasticity, and style longevity.
   Example phrases: "curls drop by noon", "no definition", "styles don't last", "hair goes flat", "loses shape fast", "no hold", "mushy", "limp", "my curls lose definition quickly", "my curls frizz a few hours after wash day", "curls frizz quickly", "curls lose definition quickly especially at the ends", "curls don't clump properly", "styling gel doesn't define my curls for long", "I don't feel or see much of a cast after styling", "after day 2 or day 3 my curls look messy", "curls look frizzy in the morning", "curls frizz after diffusing", "wash day results only last a few days"
@@ -64,8 +64,8 @@ Ask yourself: what situation is this person describing? What does that situation
 
 Signals to reason against:
 
-absorption_blocked: Hair actively repels moisture — products bead up or sit on top rather than absorbing.
-  Implied by: explicit product-sitting-on-top behaviour, hair that feels dry immediately after applying heavy moisturisers, interventions consistently failing in a way that suggests a physical barrier. NOT implied by: general dryness from climate, heat, or AC; 4C hair struggling with moisture retention as a hair type trait.
+absorption_blocked: Persistent moisture loss or physical repelling despite clean hair and conditioning.
+  Implied by: water beading on clean hair or moisture not staying in despite cleansing and conditioning. NOT implied by: products sitting on top alone, general dryness, low porosity, climate, heat, or products performing poorly.
 
 hold_loss: Curls or styles lose shape and definition over time.
   Implied by: styles not lasting through the day, results deteriorating between wash days, curls that start defined but don't stay that way.

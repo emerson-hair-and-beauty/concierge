@@ -75,13 +75,25 @@ class HardOverrideTests(unittest.TestCase):
             "repair_first",
         )
 
-    def test_each_reset_trigger_fires_on_its_own(self):
-        for name in ("buildup_present", "coated_feel", "absorption_blocked"):
+    def test_residue_evidence_triggers_reset(self):
+        for name in ("buildup_present", "coated_feel"):
             with self.subTest(trigger=name):
                 self.assertEqual(
                     state_for(P3C, signal(**{name: True}), ENV_MED, intent()),
                     "reset_first",
                 )
+
+    def test_absorption_without_residue_routes_to_repair(self):
+        self.assertEqual(
+            state_for(P4A, signal(absorption_blocked=True), ENV_MED, intent()),
+            "repair_first",
+        )
+
+    def test_low_porosity_absorption_alone_uses_profile_routine(self):
+        self.assertEqual(
+            state_for(P3C, signal(absorption_blocked=True), ENV_MED, intent()),
+            "balanced_routine_first",
+        )
 
     def test_hard_water_alone_does_not_assume_mineral_buildup(self):
         self.assertEqual(state_for(P3C, signal(), ENV_HW, intent()), "balanced_routine_first")
@@ -91,6 +103,19 @@ class HardOverrideTests(unittest.TestCase):
             state_for(P3C, signal(mineral_buildup=True), ENV_MED, intent()),
             "reset_first",
         )
+
+    def test_mineral_evidence_after_recent_clarify_still_routes_to_chelation(self):
+        with redirect_stdout(io.StringIO()):
+            payload = build_strategy_payload(
+                P3C,
+                signal(reset_completed=True, mineral_buildup=True),
+                ENV_MED,
+                intent(),
+            )
+        self.assertEqual(payload.decision_state, "reset_first")
+        self.assertIn("chelating", payload.product_filters.required_flags)
+        self.assertIn("chelate", payload.routine_constraints.mandatory_steps)
+        self.assertNotIn("clarify", payload.routine_constraints.mandatory_steps)
 
     def test_completed_wash_and_persistent_absorption_route_to_repair(self):
         self.assertEqual(
@@ -107,7 +132,7 @@ class HardOverrideTests(unittest.TestCase):
     def test_delivered_reset_defeats_buildup_signals(self):
         # The reset was already taught this session. The session loop progresses
         # to the hierarchy instead of repeating the same diagnosis.
-        for name in ("buildup_present", "coated_feel", "absorption_blocked"):
+        for name in ("buildup_present", "coated_feel"):
             with self.subTest(trigger=name):
                 self.assertEqual(
                     state_for(P3C, signal(**{name: True}), ENV_MED, intent(), frozenset({"reset_first"})),
@@ -307,14 +332,17 @@ class RepairFirstTests(unittest.TestCase):
 
     def test_repair_mandates_protein_and_forbids_heat(self):
         c = case("repair_breakage")
-        with redirect_stdout(io.StringIO()):
-            payload = build_strategy_payload(c["profile"], c["expect_signals"], c["env"], c["intent"])
-        self.assertIn("protein_treatment", payload.routine_constraints.mandatory_steps)
-        self.assertIn("heat_style", payload.routine_constraints.forbidden_steps)
-        self.assertIn("bond_builder", payload.product_filters.required_flags)
-        for flag in ("heavy_butter", "silicone", "mineral_oil"):
-            self.assertIn(flag, payload.product_filters.forbidden_flags)
-
+        for profile in (P3C, P4B):
+            with self.subTest(density=profile.density), redirect_stdout(io.StringIO()):
+                payload = build_strategy_payload(profile, c["expect_signals"], c["env"], c["intent"])
+            self.assertIn("protein_treatment", payload.routine_constraints.mandatory_steps)
+            self.assertIn("heat_style", payload.routine_constraints.forbidden_steps)
+            self.assertIn("stretch_or_elongate", payload.routine_constraints.forbidden_steps)
+            self.assertIn("protein", payload.product_filters.required_flags)
+            self.assertNotIn("bond_builder", payload.product_filters.required_flags)
+            self.assertIsNone(payload.product_filters.ideal_hold_level)
+            for flag in ("heavy_butter", "silicone", "mineral_oil"):
+                self.assertIn(flag, payload.product_filters.forbidden_flags)
     def test_repair_leaves_styling_emphasis_alone(self):
         # repair_first is a structural-priority state: a hard-to-define texture
         # must not add a cast step on top of a damage routine.

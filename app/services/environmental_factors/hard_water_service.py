@@ -15,4 +15,7 @@ def get_water_hardness(country: str, has_filtration: bool = False) -> str:
     if country.strip().lower() in gcc_countries:
         return "hard"
 
-    return "hard"
+    # Country alone is not enough to classify water outside the regions we
+    # have explicitly mapped. Treat unknown as unknown instead of inventing
+    # mineral exposure for every other location.
+    return "unknown"

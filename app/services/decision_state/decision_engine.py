@@ -19,14 +19,13 @@ _STRUCTURAL_PRIORITY_STATES = {"repair_first", "reset_first", "scalp_calm_first"
 # Step 1: Hard overrides — highest priority, checked first
 # ---------------------------------------------------------------------------
 
-_REPAIR_REQUIRED_FLAGS = ["bond_builder", "protein_treatment", "strengthening"]
+_REPAIR_REQUIRED_FLAGS = ["protein"]
 _REPAIR_FORBIDDEN_FLAGS = ["heavy_butter", "silicone", "mineral_oil"]
 
-_RESET_REQUIRED_FLAGS = ["chelating", "clarifying", "low_buildup_risk"]
 _RESET_FORBIDDEN_FLAGS = ["silicone", "heavy_butter", "wax"]
 
 _REPAIR_MANDATORY_STEPS = ["gentle_cleanse", "protein_treatment", "moisture_seal"]
-_REPAIR_FORBIDDEN_STEPS = ["heavy_styling", "heat_style", "manipulation_heavy"]
+_REPAIR_FORBIDDEN_STEPS = ["heavy_styling", "heat_style", "manipulation_heavy", "stretch_or_elongate"]
 
 _RESET_MANDATORY_STEPS = ["clarify", "condition", "light_styler"]
 _RESET_FORBIDDEN_STEPS = ["heavy_treatment", "oil_pre_poo"]
@@ -46,22 +45,31 @@ def _resolve_hard_override(
     if signal.scalp_sensitivity:
         return "scalp_calm_first"
 
+    # Mineral deposits need chelation, even when the guest has recently clarified.
+    if signal.mineral_buildup and "reset_first" not in delivered_states:
+        return "reset_first"
+
     # If a wash has already removed surface residue and absorption still fails,
     # move to moisture/protein recovery instead of prescribing another reset.
     if signal.reset_completed and signal.absorption_blocked:
         return "repair_first"
 
-    # Reset signals: waxy coat, specific residue, blocked absorption, or mineral evidence
-    # These win even on a low-elasticity profile — you can't repair through a coat.
+    # Reset signals require residue evidence. Poor moisture retention by itself
+    # is not proof of buildup and should not trigger another cleanse.
     # The session loop decides the repeat: once the reset was delivered, later
     # turns progress to the hierarchy instead of repeating the same diagnosis.
     if not signal.reset_completed and "reset_first" not in delivered_states and (
         signal.buildup_present
         or signal.coated_feel
-        or signal.absorption_blocked
-        or signal.mineral_buildup
     ):
         return "reset_first"
+
+    if signal.absorption_blocked:
+        # Low porosity commonly slows absorption. Without evidence that a
+        # clarifying/chelating wash was already tried, let the profile shape
+        # the routine instead of treating this symptom as structural damage.
+        if profile.porosity != "low" or signal.reset_completed:
+            return "repair_first"
 
     # Profile baseline: low elasticity nudges toward repair only when no live signal fired.
     # Yield to climate routing when humidity is the dominant stressor — elasticity is structural,
@@ -82,6 +90,7 @@ def _resolve_hard_override(
 def _resolve_routine_constraints(
     decision_state: str | None,
     profile: ProfileState,
+    signal: SessionSignal | None = None,
 ) -> RoutineConstraints:
     if decision_state == "repair_first":
         return RoutineConstraints(
@@ -90,9 +99,10 @@ def _resolve_routine_constraints(
             forbidden_steps=_REPAIR_FORBIDDEN_STEPS,
         )
     if decision_state == "reset_first":
+        mineral_reset = bool(signal and signal.mineral_buildup)
         return RoutineConstraints(
             step_count_target=4,
-            mandatory_steps=_RESET_MANDATORY_STEPS,
+            mandatory_steps=["chelate", "condition", "light_styler"] if mineral_reset else _RESET_MANDATORY_STEPS,
             forbidden_steps=_RESET_FORBIDDEN_STEPS,
         )
     if decision_state == "scalp_calm_first":
@@ -146,6 +156,7 @@ def _resolve_product_filters(
     decision_state: str | None,
     profile: ProfileState,
     env: EnvironmentalContext,
+    signal: SessionSignal | None = None,
 ) -> ProductFilters:
     if decision_state == "repair_first":
         return ProductFilters(
@@ -156,7 +167,7 @@ def _resolve_product_filters(
         )
     if decision_state == "reset_first":
         return ProductFilters(
-            required_flags=_RESET_REQUIRED_FLAGS,
+            required_flags=["chelating"] if signal and signal.mineral_buildup else ["low_buildup_risk"],
             forbidden_flags=_RESET_FORBIDDEN_FLAGS,
             porosity_match=profile.porosity,
             texture_match=profile.texture_type,
@@ -350,8 +361,8 @@ def build_strategy_payload(
     print(f"[DecisionEngine] decision_state={decision_state}")
 
     # Step 2 — conflict resolution produces constraints and filters
-    routine_constraints = _resolve_routine_constraints(decision_state, profile)
-    product_filters = _resolve_product_filters(decision_state, profile, env)
+    routine_constraints = _resolve_routine_constraints(decision_state, profile, signal)
+    product_filters = _resolve_product_filters(decision_state, profile, env, signal)
 
     # Step 2b — texture modifiers tune the result in place, without a rule per texture
     texture_mods = resolve_texture_modifiers(profile.texture_type)

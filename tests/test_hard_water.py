@@ -14,8 +14,8 @@ def test_hard_water():
         ("Qatar",        False, "hard", "GCC - no filtration -> hard"),
         ("UAE",          True,  "soft", "GCC - filtration present -> soft"),
         ("Saudi Arabia", True,  "soft", "GCC - filtration present -> soft"),
-        ("UK",           False, "hard", "Non-GCC -> hard"),
-        ("Nigeria",      False, "hard", "Non-GCC -> hard"),
+        ("UK",           False, "unknown", "Non-GCC -> unknown"),
+        ("Nigeria",      False, "unknown", "Non-GCC -> unknown"),
         ("Nigeria",      True,  "soft", "Non-GCC - filtration present -> soft"),
     ]
 

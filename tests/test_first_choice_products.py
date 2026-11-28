@@ -12,7 +12,11 @@ Run from the project root: python tests/test_first_choice_products.py
 import sys
 
 sys.path.insert(0, ".")
-from app.services.decision_state.pipeline import _first_choice_products, _mentions_scalp
+from app.services.decision_state.pipeline import (
+    _MINERAL_FIRST_CHOICE_FILTER,
+    _first_choice_products,
+    _mentions_scalp,
+)
 
 
 def product(name, category, flags=None):
@@ -23,7 +27,7 @@ CATALOG = [
     product("Innersense Detox Hair Mask", "Detox"),
     product("Innersense Detox Hair Mask (2 oz)", "Detox"),
     product("Miche Detox Gentle Clarifying Shampoo", "Detox"),
-    product("Kinky-Curly Come Clean Shampoo", "Detox"),
+    product("Kinky-Curly Come Clean Shampoo", "Cleanser"),
     product("Some Brand Clarifying Shampoo", "Cleanser"),          # "clarifying" in the name, but not Detox
     product("As I Am Dry & Itchy Scalp Care Conditioner", "Instant Conditioner"),
     product("As I Am Dry & Itchy Scalp Care Leave-in Conditioner", "Leave In"),
@@ -49,6 +53,9 @@ CASES = [
     ("mineral buildup: choose the chelating Come Clean shampoo, not a clarifier",
      [p["id"] for p in _first_choice_products(CATALOG, "reset_first", False, minerals=True)],
      ["Kinky-Curly Come Clean Shampoo"]),
+    ("mineral candidate query includes Cleanser category",
+     _MINERAL_FIRST_CHOICE_FILTER["$or"][1],
+     {"category": {"$eq": "Cleanser"}}),
     ("the guest's words decide scalp",
      [_mentions_scalp([{"role": "user", "content": "My SCALP feels coated"}]),
       _mentions_scalp([{"role": "user", "content": "my curls feel coated"},

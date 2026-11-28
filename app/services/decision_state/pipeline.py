@@ -174,6 +174,11 @@ def _rerank_products(products: list, filters, top_n: int) -> list:
 # does not make a product a clarifying product, so the rules use the catalogue category.
 _FIRST_CHOICE_PATHS = ("reset_first", "scalp_calm_first")
 _FIRST_CHOICE_FILTER = {"$or": [{"category": {"$eq": "Detox"}}, {"brand": {"$eq": "As I Am"}}]}
+_MINERAL_FIRST_CHOICE_FILTER = {"$or": [
+    {"category": {"$eq": "Detox"}},
+    {"category": {"$eq": "Cleanser"}},
+    {"brand": {"$eq": "As I Am"}},
+]}
 
 
 def _mentions_scalp(messages: List[Dict[str, str]]) -> bool:
@@ -241,7 +246,12 @@ async def _fetch_candidate_products(payload, session_signal=None, shown_product_
     if decision_state in _FIRST_CHOICE_PATHS:
         result, first = await asyncio.gather(
             query_products(query, top_k=15),
-            query_products(query, top_k=30, filter=_FIRST_CHOICE_FILTER),
+            query_products(
+                query, top_k=30,
+                filter=_MINERAL_FIRST_CHOICE_FILTER
+                if session_signal and session_signal.mineral_buildup
+                else _FIRST_CHOICE_FILTER,
+            ),
         )
         first = _first_choice_products(
             first.get("products", []), decision_state, _mentions_scalp(messages or []),
