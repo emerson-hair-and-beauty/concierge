@@ -20,6 +20,7 @@ from contextlib import redirect_stdout
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from app.services.decision_state.decision_engine import build_strategy_payload  # noqa: E402
+from app.services.decision_state.models import ProfileState  # noqa: E402
 from tests.routing_cases import (  # noqa: E402
     CASES,
     ENV_GCC,
@@ -342,27 +343,67 @@ class RepairFirstTests(unittest.TestCase):
             "repair_first",
         )
 
-    def test_repair_mandates_protein_and_forbids_heat(self):
+    def test_repair_rules_follow_the_profile(self):
         c = case("repair_breakage")
-        for profile in (P3C, P4B):
-            with self.subTest(density=profile.density), redirect_stdout(io.StringIO()):
-                payload = build_strategy_payload(profile, c["expect_signals"], c["env"], c["intent"])
-            self.assertIn("protein_treatment", payload.routine_constraints.mandatory_steps)
-            self.assertIn("heat_style", payload.routine_constraints.forbidden_steps)
-            self.assertIn("stretch_or_elongate", payload.routine_constraints.forbidden_steps)
-            self.assertIn("protein", payload.product_filters.required_flags)
-            self.assertNotIn("bond_builder", payload.product_filters.required_flags)
-            self.assertIsNone(payload.product_filters.ideal_hold_level)
-            for flag in ("heavy_butter", "silicone", "mineral_oil"):
-                self.assertIn(flag, payload.product_filters.forbidden_flags)
+        with redirect_stdout(io.StringIO()):
+            # P4B: high porosity -> protein required, thick hair keeps heavy butters.
+            payload = build_strategy_payload(P4B, c["expect_signals"], c["env"], c["intent"])
+        self.assertIn("protein_treatment", payload.routine_constraints.mandatory_steps)
+        self.assertIn("protein", payload.product_filters.required_flags)
+        self.assertNotIn("heavy_butter", payload.product_filters.forbidden_flags)
+        self.assertIn("heat_style", payload.routine_constraints.forbidden_steps)
+        self.assertNotIn("stretch_or_elongate", payload.routine_constraints.forbidden_steps)
+        self.assertEqual(payload.product_filters.ideal_hold_level, "light")
+
+        with redirect_stdout(io.StringIO()):
+            # P3C: low porosity, no damage -> moisture first, no protein.
+            payload = build_strategy_payload(P3C, c["expect_signals"], c["env"], c["intent"])
+        self.assertNotIn("protein_treatment", payload.routine_constraints.mandatory_steps)
+        self.assertNotIn("protein", payload.product_filters.required_flags)
+        self.assertEqual(payload.product_filters.ideal_hold_level, "light")
+
+    def test_repair_requires_protein_for_damage_or_high_porosity_only(self):
+        # The same breakage signal, three profiles. Only damage or high porosity
+        # brings protein; plain moisture loss does not.
+        with redirect_stdout(io.StringIO()):
+            damaged = ProfileState(
+                texture_type="3C", texture_label="Tight Curls",
+                porosity="medium", density="medium",
+                chemical_treatment="Colour Treated",
+            )
+            payload = build_strategy_payload(damaged, signal(breakage_active=True), ENV_MED, intent())
+        self.assertIn("protein", payload.product_filters.required_flags)
+
+        with redirect_stdout(io.StringIO()):
+            plain = ProfileState(
+                texture_type="3C", texture_label="Tight Curls",
+                porosity="medium", density="medium",
+            )
+            payload = build_strategy_payload(plain, signal(breakage_active=True), ENV_MED, intent())
+        self.assertNotIn("protein", payload.product_filters.required_flags)
+
+    def test_repair_bans_heavy_butters_only_for_fine_or_low_density_hair(self):
+        for density, thickness, banned in (("low", "coarse", True), ("medium", "fine", True), ("high", "coarse", False)):
+            with self.subTest(density=density, thickness=thickness), redirect_stdout(io.StringIO()):
+                profile = ProfileState(
+                    texture_type="4A", texture_label="Loose Coils",
+                    porosity="high", density=density, strand_thickness=thickness,
+                )
+                payload = build_strategy_payload(profile, signal(breakage_active=True), ENV_MED, intent())
+            self.assertEqual("heavy_butter" in payload.product_filters.forbidden_flags, banned)
+
+    def test_repair_keeps_stretching_for_high_shrinkage(self):
+        # A 4B texture shrinks a lot. Repair must not take the stretching away.
+        with redirect_stdout(io.StringIO()):
+            payload = build_strategy_payload(P4B, signal(breakage_active=True), ENV_MED, intent())
+        self.assertIn("stretch_or_elongate", payload.routine_constraints.mandatory_steps)
+
     def test_repair_leaves_styling_emphasis_alone(self):
         # repair_first is a structural-priority state: a hard-to-define texture
         # must not add a cast step on top of a damage routine.
         with redirect_stdout(io.StringIO()):
             payload = build_strategy_payload(P4B, signal(breakage_active=True), ENV_MED, intent())
         self.assertNotIn("gel_or_cast", payload.routine_constraints.mandatory_steps)
-        self.assertNotIn("stretch_or_elongate", payload.routine_constraints.mandatory_steps)
-        self.assertIsNone(payload.product_filters.ideal_hold_level)
 
 
 if __name__ == "__main__":

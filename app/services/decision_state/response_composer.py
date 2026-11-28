@@ -153,10 +153,10 @@ _SHORT_STRUCTURES = {
 
 _DECISION_EXPLANATIONS = {
     "repair_first": (
-        "CAUSE: structural damage. Hygral fatigue, moisture overload, or protein/moisture imbalance.\n"
-        "NEED: protein and structural reinforcement, before any moisture work.\n"
-        "AVOID: moisture-heavy products.\n"
-        "PRIORITISE: repair, protein, low manipulation."
+        "CAUSE: structural damage, or persistent moisture loss after a wash.\n"
+        "NEED: protein reinforcement when the guest has colour, chemical, or heat damage, or high porosity. Without those, moisture comes first.\n"
+        "AVOID: heavy styling and heat styling. Light hold only.\n"
+        "PRIORITISE: repair, low manipulation."
     ),
     "reset_first": (
         "CAUSE: use the guest's evidence to distinguish product/sebum residue from hard-water mineral deposits. Do not call mineral deposits product buildup.\n"

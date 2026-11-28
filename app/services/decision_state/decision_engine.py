@@ -19,13 +19,27 @@ _STRUCTURAL_PRIORITY_STATES = {"repair_first", "reset_first", "scalp_calm_first"
 # Step 1: Hard overrides — highest priority, checked first
 # ---------------------------------------------------------------------------
 
-_REPAIR_REQUIRED_FLAGS = ["protein"]
-_REPAIR_FORBIDDEN_FLAGS = ["heavy_butter", "silicone", "mineral_oil"]
+# Repair rules follow the expert's fix plan. Protein is not a default: it is
+# required only when the hair has colour, chemical, or heat damage, or high
+# porosity. Otherwise moisture comes first.
+def _repair_needs_protein(profile: ProfileState) -> bool:
+    return bool(profile.chemical_treatment) or profile.porosity == "high"
+
+
+# Heavy butters sit on fine or low-density hair. Thick hair can carry them.
+def _repair_forbids_heavy_butter(profile: ProfileState) -> bool:
+    return profile.density == "low" or profile.strand_thickness == "fine"
+
+
+# Base bans for repair. heavy_butter joins them for fine or low-density hair.
+_REPAIR_FORBIDDEN_FLAGS = ["silicone", "mineral_oil"]
 
 _RESET_FORBIDDEN_FLAGS = ["silicone", "heavy_butter", "wax"]
 
 _REPAIR_MANDATORY_STEPS = ["gentle_cleanse", "protein_treatment", "moisture_seal"]
-_REPAIR_FORBIDDEN_STEPS = ["heavy_styling", "heat_style", "manipulation_heavy", "stretch_or_elongate"]
+# Heat styling stays banned in repair. Heat for deep conditioning stays allowed.
+# Stretching is not banned: a high-shrinkage texture may keep its stretching styles.
+_REPAIR_FORBIDDEN_STEPS = ["heavy_styling", "heat_style", "manipulation_heavy"]
 
 _RESET_MANDATORY_STEPS = ["clarify", "condition", "light_styler"]
 _RESET_FORBIDDEN_STEPS = ["heavy_treatment", "oil_pre_poo"]
@@ -96,9 +110,12 @@ def _resolve_routine_constraints(
     signal: SessionSignal | None = None,
 ) -> RoutineConstraints:
     if decision_state == "repair_first":
+        mandatory = list(_REPAIR_MANDATORY_STEPS)
+        if not _repair_needs_protein(profile):
+            mandatory.remove("protein_treatment")
         return RoutineConstraints(
             step_count_target=4,
-            mandatory_steps=_REPAIR_MANDATORY_STEPS,
+            mandatory_steps=mandatory,
             forbidden_steps=_REPAIR_FORBIDDEN_STEPS,
         )
     if decision_state == "reset_first":
@@ -162,9 +179,14 @@ def _resolve_product_filters(
     signal: SessionSignal | None = None,
 ) -> ProductFilters:
     if decision_state == "repair_first":
+        required = ["protein"] if _repair_needs_protein(profile) else []
+        forbidden = list(_REPAIR_FORBIDDEN_FLAGS)
+        if _repair_forbids_heavy_butter(profile):
+            forbidden.append("heavy_butter")
         return ProductFilters(
-            required_flags=_REPAIR_REQUIRED_FLAGS,
-            forbidden_flags=_REPAIR_FORBIDDEN_FLAGS,
+            required_flags=required,
+            forbidden_flags=forbidden,
+            ideal_hold_level="light",       # repair holds lightly; never empty
             porosity_match=profile.porosity,
             texture_match=profile.texture_type,
         )
@@ -251,12 +273,18 @@ def _apply_texture_modifiers_to_routine(
     if mods.fragility_index == "high" and "manipulation_heavy" not in forbidden:
         forbidden.append("manipulation_heavy")
 
-    # Styling emphasis only when a structural/clinical concern isn't already dictating steps.
-    if decision_state not in _STRUCTURAL_PRIORITY_STATES:
-        if mods.shrinkage_factor == "high" and "stretch_or_elongate" not in mandatory:
-            mandatory.append("stretch_or_elongate")
-        if mods.definition_difficulty == "high" and "gel_or_cast" not in mandatory:
-            mandatory.append("gel_or_cast")
+    # A high-shrinkage texture keeps its stretching styles, also in repair.
+    if mods.shrinkage_factor == "high" and "stretch_or_elongate" not in mandatory:
+        mandatory.append("stretch_or_elongate")
+
+    # Styling emphasis only when a structural/clinical concern isn't already
+    # dictating steps.
+    if (
+        decision_state not in _STRUCTURAL_PRIORITY_STATES
+        and mods.definition_difficulty == "high"
+        and "gel_or_cast" not in mandatory
+    ):
+        mandatory.append("gel_or_cast")
 
     return constraints.model_copy(update={"mandatory_steps": mandatory, "forbidden_steps": forbidden})
 
