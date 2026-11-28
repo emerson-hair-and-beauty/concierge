@@ -28,12 +28,13 @@ from pydantic import BaseModel
 from app.services.decision_state.models import ProfileState, EnvironmentalContext
 from app.services.decision_state.pipeline import run_concierge_pipeline
 from app.services.environmental_factors.hard_water_service import get_water_hardness
+from app.services.db_service import get_db
 
 router = APIRouter(tags=["advisor_chat"])
 
 # In-memory chat history for this surface, same pattern as
-# app/web_chat_agent/router.py's _web_chat_history_cache — process-local,
-# lost on restart, consistent with the other live chat paths' current state.
+# app/web_chat_agent/router.py's _web_chat_history_cache. It is process-local,
+# so a cold process reads the saved transcript back from chat_messages.
 _advisor_history_cache: Dict[str, List[Dict[str, str]]] = defaultdict(list)
 
 # Product ids already shown per session, so later turns surface fresh products
@@ -49,11 +50,30 @@ class AdvisorChatRequest(BaseModel):
 
 def _get_history(session_id: str, limit: int = 10) -> List[Dict[str, str]]:
     history = _advisor_history_cache.get(session_id, [])
-    return history[-limit:] if limit else history
+    if history:
+        return history[-limit:] if limit else history
+    # A cold process has no memory of this session. Read the saved transcript,
+    # so a restart or a Render spin-down does not cost the guest their history.
+    try:
+        rows = get_db().get_chat_history(session_id, limit=limit)
+    except Exception:
+        rows = []
+    history = [{"role": r["role"], "content": r["message"]} for r in rows]
+    _advisor_history_cache[session_id] = history
+    return history
 
 
 def _append_history(session_id: str, role: str, content: str) -> None:
     _advisor_history_cache[session_id].append({"role": role, "content": content})
+
+
+def _persist_message(session_id: str, role: str, content: str, user_id: str) -> None:
+    """Save one message to chat_messages. A save failure must never break the
+    reply, so this runs in a thread and swallows errors."""
+    try:
+        get_db().append_chat_message(session_id, role, content, user_id=user_id)
+    except Exception as e:
+        print(f"[AdvisorChat] Could not save {role} message for session {session_id}: {e}")
 
 
 def _build_profile(metadata: Dict) -> ProfileState:
@@ -103,6 +123,9 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
     history = _get_history(request.session_id)
     _append_history(request.session_id, "user", request.message)
     messages = history + [{"role": "user", "content": request.message}]
+    # The user's message saves to chat_messages before the pipeline runs, so a
+    # mid-stream crash still leaves a record of what the guest said.
+    await asyncio.to_thread(_persist_message, request.session_id, "user", request.message, request.user_id)
 
     async def event_generator():
         from app.services.db_service import get_db
@@ -145,5 +168,6 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
 
         if full_reply:
             _append_history(request.session_id, "assistant", full_reply)
+            await asyncio.to_thread(_persist_message, request.session_id, "assistant", full_reply, request.user_id)
 
     return StreamingResponse(event_generator(), media_type="text/plain")
