@@ -20,9 +20,15 @@ class DetectorPromptRulesTests(unittest.TestCase):
         self.assertIn("low porosity", _FALLBACK_PROMPT)
 
     def test_reset_and_mineral_facts_are_explicitly_separate(self):
-        self.assertIn("reset_completed", _DETECTION_PROMPT)
+        self.assertIn("clarified_recently", _DETECTION_PROMPT)
+        self.assertIn("chelated_recently", _DETECTION_PROMPT)
         self.assertIn("mineral_buildup", _DETECTION_PROMPT)
         self.assertIn("Do not infer minerals from dryness, roughness, or GCC residence alone", _DETECTION_PROMPT)
+
+    def test_clarifying_and_chelating_are_distinct_jobs(self):
+        self.assertIn("A clarifying wash removes product and sebum residue", _DETECTION_PROMPT)
+        self.assertIn("A chelating wash removes mineral deposits", _DETECTION_PROMPT)
+        self.assertIn("Do not set this for a clarifying or detox wash", _DETECTION_PROMPT)
 
 
 if __name__ == "__main__":

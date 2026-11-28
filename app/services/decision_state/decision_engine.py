@@ -45,22 +45,25 @@ def _resolve_hard_override(
     if signal.scalp_sensitivity:
         return "scalp_calm_first"
 
-    # Mineral deposits need chelation, even when the guest has recently clarified.
-    if signal.mineral_buildup and "reset_first" not in delivered_states:
+    # Mineral deposits need chelation. A clarifying wash does not remove
+    # minerals, so a recent clarify does not block this. A recent chelate does.
+    if signal.mineral_buildup and not signal.chelated_recently and "reset_first" not in delivered_states:
         return "reset_first"
 
     # If a wash has already removed surface residue and absorption still fails,
     # move to moisture/protein recovery instead of prescribing another reset.
-    if signal.reset_completed and signal.absorption_blocked:
+    if (signal.clarified_recently or signal.chelated_recently) and signal.absorption_blocked:
         return "repair_first"
 
     # Reset signals require residue evidence. Poor moisture retention by itself
     # is not proof of buildup and should not trigger another cleanse.
-    # The session loop decides the repeat: once the reset was delivered, later
-    # turns progress to the hierarchy instead of repeating the same diagnosis.
-    if not signal.reset_completed and "reset_first" not in delivered_states and (
-        signal.buildup_present
-        or signal.coated_feel
+    # A wash already done marks the reset complete for this session, and the
+    # session loop blocks repeats on later turns.
+    if (
+        not signal.clarified_recently
+        and not signal.chelated_recently
+        and "reset_first" not in delivered_states
+        and (signal.buildup_present or signal.coated_feel)
     ):
         return "reset_first"
 
@@ -68,7 +71,7 @@ def _resolve_hard_override(
         # Low porosity commonly slows absorption. Without evidence that a
         # clarifying/chelating wash was already tried, let the profile shape
         # the routine instead of treating this symptom as structural damage.
-        if profile.porosity != "low" or signal.reset_completed:
+        if profile.porosity != "low":
             return "repair_first"
 
     # Profile baseline: low elasticity nudges toward repair only when no live signal fired.

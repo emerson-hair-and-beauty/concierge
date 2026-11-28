@@ -13,6 +13,8 @@ SIGNAL_NAMES = [
     "buildup_present",
     "coated_feel",
     "scalp_sensitivity",
+    "clarified_recently",
+    "chelated_recently",
 ]
 
 

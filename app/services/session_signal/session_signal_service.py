@@ -29,7 +29,8 @@ async def process_session_signals(
     snapshot["confidence_score"] = detected.get("confidence_score", 0.0)
     snapshot["evidence_quote"] = detected.get("evidence_quote", "")
     snapshot["fallback_used"] = detected.get("fallback_used", False)
-    # Prior washes must reach the engine without becoming persistent diagnoses.
+    # Causes live in the message window, not the session: the guest's words
+    # must still name the cause for it to count on this turn.
     for fact in CONTEXT_FACT_NAMES:
         snapshot[fact] = bool(detected.get(fact, False))
     return snapshot

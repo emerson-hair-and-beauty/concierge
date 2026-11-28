@@ -108,7 +108,7 @@ class HardOverrideTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             payload = build_strategy_payload(
                 P3C,
-                signal(reset_completed=True, mineral_buildup=True),
+                signal(clarified_recently=True, mineral_buildup=True),
                 ENV_MED,
                 intent(),
             )
@@ -117,17 +117,29 @@ class HardOverrideTests(unittest.TestCase):
         self.assertIn("chelate", payload.routine_constraints.mandatory_steps)
         self.assertNotIn("clarify", payload.routine_constraints.mandatory_steps)
 
-    def test_completed_wash_and_persistent_absorption_route_to_repair(self):
+    def test_mineral_evidence_after_recent_chelate_does_not_chelate_again(self):
+        # A chelating wash removes minerals. Repeating it ignores what the
+        # guest already did, so the profile ladder takes over.
         self.assertEqual(
-            state_for(P3C, signal(reset_completed=True, absorption_blocked=True), ENV_MED, intent()),
-            "repair_first",
-        )
-
-    def test_completed_wash_suppresses_another_reset(self):
-        self.assertEqual(
-            state_for(P3C, signal(reset_completed=True, buildup_present=True), ENV_MED, intent()),
+            state_for(P3C, signal(chelated_recently=True, mineral_buildup=True), ENV_MED, intent()),
             "balanced_routine_first",
         )
+
+    def test_completed_wash_and_persistent_absorption_route_to_repair(self):
+        for wash in ("clarified_recently", "chelated_recently"):
+            with self.subTest(wash=wash):
+                self.assertEqual(
+                    state_for(P3C, signal(**{wash: True, "absorption_blocked": True}), ENV_MED, intent()),
+                    "repair_first",
+                )
+
+    def test_completed_wash_suppresses_another_reset(self):
+        for wash in ("clarified_recently", "chelated_recently"):
+            with self.subTest(wash=wash):
+                self.assertEqual(
+                    state_for(P3C, signal(**{wash: True, "buildup_present": True}), ENV_MED, intent()),
+                    "balanced_routine_first",
+                )
 
     def test_delivered_reset_defeats_buildup_signals(self):
         # The reset was already taught this session. The session loop progresses

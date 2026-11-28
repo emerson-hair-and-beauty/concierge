@@ -10,11 +10,14 @@ SIGNAL_NAMES = [
     "buildup_present",
     "coated_feel",
     "scalp_sensitivity",
+    "clarified_recently",
+    "chelated_recently",
 ]
 
-# Conversation facts that affect routing but must not be persisted as monotonic
-# session signals. A prior wash is evidence about what has already been tried.
-CONTEXT_FACT_NAMES = ["reset_completed", "mineral_buildup"]
+# Conversation facts that affect routing but must not be persisted. A cause
+# like mineral deposits stays true only while the guest's words name it, so
+# the fact lives in the message window, not the session.
+CONTEXT_FACT_NAMES = ["mineral_buildup"]
 
 _DETECTION_PROMPT = """\
 Role: You are an expert Hair Health Analyst. Your goal is to map user complaints to specific hair health "Signals" with high precision.
@@ -46,14 +49,16 @@ coated_feel: A specific waxy, plastic-like, sticky, or filmy layer on the strand
 scalp_sensitivity: Scalp is irritated, itchy, tender, flaky, or reactive — due to sensitivity, dryness, or an adverse reaction to a product, NOT from product buildup. Focuses on scalp comfort and barrier health rather than buildup removal.
   Example phrases: "my scalp is itchy", "flaky scalp", "scalp irritation", "scalp is sensitive", "scalp hurts", "tender scalp after styling", "scalp reacts to products", "my child has a sensitive scalp", "scalp dryness", "scalp is inflamed", "scalp burns", "scalp feels sore", "dandruff", "itchy after washing", "scalp feels irritated by my conditioner"
 
-reset_completed: The guest reports already using a clarifying, chelating, detox, or deep-cleansing shampoo and the current issue remains. Understand equivalent descriptions; do not require a specific phrase or the word "clarified". This is a transient conversation fact, not a diagnosis.
+clarified_recently: The guest reports already using a clarifying, detox, or deep-cleansing shampoo and the current issue remains. Understand equivalent descriptions; do not require a specific phrase or the word "clarified". A clarifying wash removes product and sebum residue.
+
+chelated_recently: The guest reports already using a chelating shampoo or a hard-water wash and the current issue remains. A chelating wash removes mineral deposits. Do not set this for a clarifying or detox wash.
 
 mineral_buildup: Clear evidence points specifically to mineral deposits from hard water or pool water. Do not infer minerals from dryness, roughness, or GCC residence alone.
 
 Conversation:
 {conversation}
 
-Return JSON with boolean keys for every signal above, plus confidence_score (0 to 1) and evidence_quote (string). Include reset_completed even when false."""
+Return JSON with boolean keys for every signal above, plus confidence_score (0 to 1) and evidence_quote (string). Include clarified_recently and chelated_recently even when false."""
 
 _FALLBACK_PROMPT = """\
 Role: You are an expert Hair Health Analyst.
@@ -79,7 +84,9 @@ buildup_present: Scalp or strands blocked by old product or sebum.
 coated_feel: A waxy or filmy layer on the strand blocking moisture.
   Implied by: explicit waxy, sticky, plastic-like, or filmy feel. Dryness or products no longer behaving as expected do not establish a coating on their own.
 
-reset_completed: The guest describes having already done a clarifying, chelating, detox, or deep-cleansing wash while the current problem persisted. Do not infer it from a question about whether to wash.
+clarified_recently: The guest describes having already done a clarifying, detox, or deep-cleansing wash while the current problem persisted. Do not infer it from a question about whether to wash.
+
+chelated_recently: The guest describes having already done a chelating or hard-water wash while the current problem persisted. Do not infer it from a clarifying wash or from a question.
 
 mineral_buildup: The guest explicitly describes hard-water/mineral deposits or pool minerals affecting the hair. Do not infer it from dryness, roughness, or location alone.
 
@@ -91,7 +98,7 @@ Only flag a signal if you can reason a clear path from what the user said to wha
 User's message:
 {conversation}
 
-Return JSON with boolean keys for every signal and context fact above, plus confidence_score (0 to 1) and evidence_quote (string). Include reset_completed even when false."""
+Return JSON with boolean keys for every signal and context fact above, plus confidence_score (0 to 1) and evidence_quote (string). Include clarified_recently and chelated_recently even when false."""
 
 def _all_clear(signals: Dict) -> bool:
     return not any(signals.get(k, False) for k in SIGNAL_NAMES)
@@ -103,7 +110,8 @@ async def _run_detection(prompt: str, label: str) -> Dict:
     signals = {k: bool(result.get(k, False)) for k in SIGNAL_NAMES}
     signals["confidence_score"] = result.get("confidence_score", 0.0)
     signals["evidence_quote"] = result.get("evidence_quote", "")
-    signals["reset_completed"] = bool(result.get("reset_completed", False))
+    for fact in CONTEXT_FACT_NAMES:
+        signals[fact] = bool(result.get(fact, False))
     return signals
 
 
@@ -128,7 +136,6 @@ async def detect_signals(messages: List[Dict[str, str]]) -> Dict[str, bool]:
             print("[SignalDetector] All clear — using fallback detection")
             fallback = await fallback_task
             fallback["fallback_used"] = True
-            fallback["reset_completed"] = signals.get("reset_completed", False) or fallback.get("reset_completed", False)
             return fallback
 
         return signals
