@@ -54,7 +54,7 @@ its own.
 
 ## Keeping it blind (`scripts/build_blind_review.py`)
 
-Builds the actual review page (`blind_review.html` /
+Builds the actual review page (`data/reports/blind_review.html` /
 `repair_review.html` / `breakage_review.html` are examples of its output).
 When comparing two prompt versions, the page deliberately shows no version
 label, no batch heading, and shuffles replies with a fixed seed — so the

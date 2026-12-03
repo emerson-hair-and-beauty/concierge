@@ -85,6 +85,6 @@ if __name__ == '__main__':
     try:
         main()
     finally:
-        output = Path(__file__).resolve().parents[1] / 'tests' / 'phase1_https_responses.txt'
+        output = Path(__file__).resolve().parents[1] / 'data' / 'phase1_runs' / 'phase1_https_responses.txt'
         output.write_text('\n'.join(transcript), encoding='utf-8')
         print('\nFull response transcript: ' + str(output), flush=True)

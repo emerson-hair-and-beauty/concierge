@@ -421,7 +421,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Build the review page in the house style.")
     parser.add_argument("--scenarios", nargs="*", help="Scenarios to include. Default: all unjudged.")
     parser.add_argument("--versions", nargs="*", help="Versions to include. Default: all.")
-    parser.add_argument("--out", default="review_artifact.html")
+    parser.add_argument("--out", default="data/reports/review_artifact.html")
     parser.add_argument("--seed", type=int, default=None,
                         help="Reshuffle and mint a new ticket map instead of reusing the saved one.")
     parser.add_argument("--include-rule-breakers", action="store_true")

@@ -24,6 +24,10 @@ changes, so check a citation before you edit it.
   `app/services/alerts/chat_alerts.py`. Nothing calls it yet.
 - The routes `/api/event`, `/api/vitals`, `/api/events`, and `/api/session`
   moved to `app/api/events.py`, with the same web addresses.
+- The files at the top level moved into `docs/` and `data/` (the moves in
+  section 9.11 and phase 2, step 7, except the SQL files). `README.dev.md` is
+  deleted. `_chat.txt` is no longer in git, but older commits still hold it
+  (D4).
 - Section 9 still lists the files as they were at commit `9f7865d`.
 
 ---
@@ -204,7 +208,7 @@ them. It does not rewrite them.
   the rerank (`pipeline.py:112-170`), and the stock check (`stock_check.py`).
 - The single-call reply writer (`response_composer.py:365-416`, `:894-929`). It
   won your test against the two-call writer: 4.36 against 4.03, and only 41% of
-  the facts survived the second call (`chained_comparison_v2.md:3-5`).
+  the facts survived the second call (`data/reports/chained_comparison_v2.md:3-5`).
 - The question rules (`thesis_reasoner.py:177-195`): a maximum of 2 questions in
   a row, at least 2 tap options, and a lead-in sentence.
 - The tone tools: `tone_rules.py`, `tone_guard.py` with its trained model, and
@@ -781,7 +785,7 @@ Labels:
 | `response_composer.py:63-78` CTA and exposure | FIX | Line 75 says "one product only". Rewrite it per D3. |
 | `response_composer.py:219-357` voice blocks | TOOL | `compose_response`. No text change in this rebuild. Tone work stays separate. |
 | `response_composer.py:365-416` single-call prompt | TOOL + FIX | `compose_response`, `advise` mode. Add one slot for the handover (section 6.5). |
-| `response_composer.py:436-498, 830-891` two-call variant | KEEP (offline) | It lost the test (`chained_comparison_v2.md:3-5`). Only `scripts/compare_chained.py` uses it. Delete it after D6 if nobody needs it. |
+| `response_composer.py:436-498, 830-891` two-call variant | KEEP (offline) | It lost the test (`data/reports/chained_comparison_v2.md:3-5`). Only `scripts/compare_chained.py` uses it. Delete it after D6 if nobody needs it. |
 | `response_composer.py:564-582` products section | FIX | Remove `limit = 1` at `:571`. Group the products by step. |
 | `response_composer.py:589-811` ranked and floor modes | KEEP | `scripts/evaluate_tone_ranking.py` uses them. The A/B test can turn on the floor mode as a third arm. |
 | `models.py:1-182` | KEEP | Becomes `app/concierge/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
@@ -1109,7 +1113,7 @@ the code as it is.
 | D1 | Does `detect_signals` run on every turn, as the information processor of the design? | Yes. The design needs one place that writes facts, with quotes, into the Situation Model. It reads the full session and the current state, which fixes the buildup problem. It is a small model call before the loop, not an `o3` step. The loop model can change a signal only with a quote. |
 | D2 | Which routes do the website and the app call today? | Partly answered on 3 December 2026: for chat, they call only the advisor chat, so the old chats are deleted. Still open: do they call `/search/products`, `/api/event`, `/api/vitals`, `/api/events`, or `/api/session`? |
 | D3 | How many products for each routine step? | Up to 3 for each step, for a maximum of 3 steps. `hidden` stays at 0. |
-| D4 | `_chat.txt` holds a real customer chat. Untrack it only, or also rewrite the git history? | Untrack it now. A history rewrite changes every commit hash, so do it only if the repo is shared outside the team. |
+| D4 | `_chat.txt` holds a real customer chat. Untrack it only, or also rewrite the git history? | It is untracked since 3 December 2026, and `.gitignore` keeps it out. Still open: a history rewrite. It changes every commit hash, so do it only if the repo is shared outside the team. |
 | D5 | Do you confirm the switch criteria in section 10? | Confirm them. The `executions` table holds the trace, so no separate trace table is necessary. |
 | D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Yes, after the A/B test. It lost its test. |
 | D7 | Do you rebuild in TypeScript, in a new codebase? | The design assumes Python and Pydantic (design §14), and this plan follows it. A new codebase suits the A/B test, because the old app stays as the control. If you choose TypeScript, record the answers of the Python engine and JTE for many sample inputs. The TypeScript tools must give the same answers before the switch. The tools stay the same. The folder layout and phases 1 to 3 change. |

@@ -60,13 +60,13 @@ actual vs. expected, print `PASS` or `FAIL` per case, print a final
 
 ## Generated output, not code
 
-`phase1_demo_plans.json`, `phase1_generation_results.json`,
-`phase1_https_responses.txt`, `phase1_legacy_qa_results.json`,
-`phase1_live_diagnostics_responses.txt`, `phase1_load_results.json`,
-`phase1_openapi.json` — recorded output from running the `scripts/phase1_*`
-checks, committed into `tests/` alongside the actual test code. They are
-artifacts, not tests, and reading them tells you what a past run produced,
-not whether the current code still produces it.
+`phase1_generation_results.json`, `phase1_https_responses.txt`,
+`phase1_legacy_qa_results.json`, and `phase1_load_results.json` are recorded
+output from the `scripts/phase1_*` checks. They are in `data/phase1_runs/`,
+and the scripts write new runs there. `phase1_openapi.json` (a static
+supplier schema) is still in `tests/`. These files are artifacts, not tests.
+They tell you what a past run produced, not whether the current code still
+produces it.
 
 ## If you want this to fail loud
 

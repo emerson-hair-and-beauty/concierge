@@ -52,7 +52,7 @@ async def main():
                       'error_type': type(error).__name__}
         results.append(result)
         print(json.dumps(result), flush=True)
-    output = Path(__file__).resolve().parents[1] / 'tests' / 'phase1_generation_results.json'
+    output = Path(__file__).resolve().parents[1] / 'data' / 'phase1_runs' / 'phase1_generation_results.json'
     output.write_text(json.dumps({'scope': 'Live models and search; empty catalog; no persistence or email',
                                   'results': results}, indent=2), encoding='utf-8')
 

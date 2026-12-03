@@ -124,7 +124,7 @@ def main() -> int:
         help="Scenarios to include, e.g. --scenarios breakage scalp definition. "
              "Default: all. Rounds are six cards; more than that and she stops reading.",
     )
-    parser.add_argument("--out", default="blind_review.html")
+    parser.add_argument("--out", default="data/reports/blind_review.html")
     parser.add_argument("--seed", type=int, default=7, help="Shuffle seed, so the page is reproducible.")
     parser.add_argument(
         "--include-rule-breakers", action="store_true",

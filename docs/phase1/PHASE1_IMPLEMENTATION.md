@@ -207,8 +207,8 @@ Recorded checks:
 The chat QA mismatches were `06 Overwhelmed by products`, `07 New to curly hair routine`, and
 `27 4C moisture retention general`. The result file records the expected and actual states.
 Those detector/intent expectations remain unresolved. The underlying decision rules were not changed for this release.
-Evidence is in `tests/phase1_generation_results.json`, `tests/phase1_load_results.json`, and
-`tests/phase1_legacy_qa_results.json`. A static supplier schema is in `tests/phase1_openapi.json`.
+Evidence is in `data/phase1_runs/phase1_generation_results.json`, `data/phase1_runs/phase1_load_results.json`, and
+`data/phase1_runs/phase1_legacy_qa_results.json`. A static supplier schema is in `tests/phase1_openapi.json`.
 
 An expanded live query returned 247 SKU-based records; 130 had a populated category and 117 did not.
 There was one record in the Treatment category. Several required engine flags are absent from the index vocabulary.

@@ -63,7 +63,7 @@ async def main():
         server.should_exit = True
         await task
         sock.close()
-    output = Path(__file__).resolve().parents[1] / 'tests' / 'phase1_load_results.json'
+    output = Path(__file__).resolve().parents[1] / 'data' / 'phase1_runs' / 'phase1_load_results.json'
     output.write_text(json.dumps({'scope': 'Loopback HTTP, delayed generation, in-memory storage; not production load',
                                  'results': results}, indent=2), encoding='utf-8')
 

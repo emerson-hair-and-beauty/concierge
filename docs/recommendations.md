@@ -22,7 +22,7 @@ matching products. This is live and used by several different callers:
 **Ingestion:**
 `app/agents/recommendation/lib/knowledge_base/index_product_matrix.py`
 reads the "Summary" sheet of
-`Emerson Product Matrix_Master_File_Updated (1).xlsx` at the repo root and
+`data/catalogue/Emerson Product Matrix_Merged_2026-11-27.xlsx` and
 re-indexes the entire Pinecone index from it (full replace, not an
 incremental update). `create_json_knowledge_base.py` and
 `embed_knowledge_base.py` are earlier/alternative steps in the same

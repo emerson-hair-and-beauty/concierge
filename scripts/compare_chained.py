@@ -192,7 +192,7 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=2, help="Replies per scenario per arm.")
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--pause", type=float, default=12, help="Seconds between rounds, for rate limits.")
-    parser.add_argument("--out", default="chained_comparison.md")
+    parser.add_argument("--out", default="data/reports/chained_comparison.md")
     return asyncio.run(main_async(parser.parse_args()))
 
 

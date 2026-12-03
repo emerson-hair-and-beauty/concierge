@@ -20,7 +20,7 @@ from app.pinecone_config import get_pinecone_index
 
 EXCEL_PATH = os.path.join(
     os.path.dirname(__file__),
-    "../../../../../Emerson Product Matrix_Merged_2026-11-27.xlsx"
+    "../../../../../data/catalogue/Emerson Product Matrix_Merged_2026-11-27.xlsx"
 )
 
 # ---------------------------------------------------------------------------

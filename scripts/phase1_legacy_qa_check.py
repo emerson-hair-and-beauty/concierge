@@ -18,7 +18,7 @@ async def main():
                 return await run_routing_check(*case)
     with redirect_stdout(io.StringIO()):
         results = await asyncio.gather(*(run(case) for case in SCENARIOS))
-    output = Path(__file__).resolve().parents[1] / 'tests' / 'phase1_legacy_qa_results.json'
+    output = Path(__file__).resolve().parents[1] / 'data' / 'phase1_runs' / 'phase1_legacy_qa_results.json'
     output.write_text(json.dumps(results, indent=2), encoding='utf-8')
     print('Existing live routing QA:', sum(r['pass'] for r in results), '/', len(results))
     for result in results:
