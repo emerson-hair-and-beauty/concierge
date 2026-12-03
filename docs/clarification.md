@@ -1,6 +1,6 @@
 # Clarification
 
-`app/services/clarification/clarification_generator.py` — one LLM call.
+`app/concierge/tools/generate_thesis/clarification_generator.py` — one LLM call.
 When signal detection can't confidently place a customer's message, this
 writes one short clarifying question plus 3-4 plain-language answer
 options (always ending in "Not sure — it just feels off"), each mapped to
@@ -12,7 +12,7 @@ back to them.
 On any failure, it falls back to a fixed, hand-written version of the same
 question covering four of the six signals, rather than raising.
 
-Its only caller is `app/services/decision_state/pipeline.py`'s
+Its only caller is `app/concierge/pipeline.py`'s
 `ClarificationRequest` flow — the engine behind the dashboard's chat (mode
 4 in `README.md`; see
 [`decision-state-and-tone.md`](decision-state-and-tone.md)). It is working

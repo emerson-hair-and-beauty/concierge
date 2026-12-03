@@ -23,7 +23,7 @@ No form, no format to learn — `import` parses that exact copied text.
 
 ## Why every reply is stamped with a prompt version
 
-`app/services/prompt_version.py` hashes everything in
+`app/review/prompt_version.py` hashes everything in
 `response_composer.py` that can shape a reply — every always-on block and
 every option in every table (each tone, each depth, each structure, each
 decision-state note) — into a single version id. The hashing is done by
@@ -40,7 +40,7 @@ wording changed between a batch that scored well and one that didn't. This
 is the mechanism behind the `ed7cedf1db2a` vs `847425ed0fc1` comparison in
 `TONE_HANDOFF.md`.
 
-## What a review record holds (`app/services/review_store.py`)
+## What a review record holds (`app/review/review_store.py`)
 
 Stored in `data/reviews/<version>.json`. Each record: the reply, the
 customer message that prompted it, the version id, and the exact options

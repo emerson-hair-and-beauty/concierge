@@ -20,9 +20,9 @@ These are implementation requirements, not claims that the endpoints already exi
   Code supplies the ordered step IDs, titles and eligible product IDs. Validate the returned
   prose against those IDs and a schema before assembling the plan. The model cannot change
   the routine order or invent products.
-- The existing pattern is `app/agents/orchestrator.py` -> `generateRoutine` in
-  `app/agents/routine/lib/routine_prompt.py` -> `createRecommendations` in
-  `app/agents/recommendation/lib/create_recommendations.py`. It requests JSON and attaches
+- The existing pattern is `app/routine/generator.py` -> `generateRoutine` in
+  `app/routine/routine_prompt.py` -> `createRecommendations` in
+  `app/routine/create_recommendations.py`. It requests JSON and attaches
   products per step. It does not enforce a response schema. Reuse this approach with the
   decision-state rules; do not adopt the older prompt's universal five-step routine.
 
@@ -207,7 +207,7 @@ primary-key read. Do not recompute anything here.
 
 **This is the largest technical risk in the plan.**
 
-Uvicorn runs one worker. `app/services/db_service.py` calls the Supabase client synchronously
+Uvicorn runs one worker. `app/core/database.py` calls the Supabase client synchronously
 inside `async def` functions — `self.supabase.table(...).execute()`. A synchronous call inside a
 coroutine occupies the event loop. Nothing else runs, including every status poll from every
 other customer.
@@ -216,11 +216,11 @@ Today this is survivable, because the app streams to one user at a time. Under t
 not: a plan generating in the background will stall the polls of everyone else.
 
 The fix is already used elsewhere in the codebase.
-`app/agents/recommendation/lib/knowledge_base/query_products.py` wraps the Pinecone call in
+`app/core/catalogue.py` wraps the Pinecone call in
 `await asyncio.to_thread(index.query, ...)`. Do the same for every Supabase call on the plan
 path, and for the Klaviyo post in item 8.
 
-The LLM calls are fine. `app/agents/llm_call/provider.py` uses the async clients throughout.
+The LLM calls are fine. `app/core/llm.py` uses the async clients throughout.
 
 Verify this with load, not by reading. Measure poll latency at two levels: eight concurrent
 submissions for a normal day, and twenty-five for the hour after a campaign email. The site
@@ -240,7 +240,7 @@ status page polls to 45 seconds, and the email never arrives.
 Add a sweeper. On startup, and every five minutes, set `status = 'failed'` on any `pending` row
 older than 10 minutes. This is 15 lines and it removes a whole class of silent failure.
 
-Record why it failed. `app/services/resilience.py` already has `record_degraded_call`.
+Record why it failed. `app/core/resilience.py` already has `record_degraded_call`.
 
 ### 8. The product data pipeline
 
@@ -312,7 +312,7 @@ so the step-to-product map becomes a lookup rather than a repair job.
 1. Map each step slug onto one or more categories. Do this against the reindexed vocabulary, not
    against the `Type` field in `product_kb.json`, which needs normalising and may not be live.
 2. Add a `product_category` field to `ProductFilters` in
-   `app/services/decision_state/models.py`, and query per step rather than once per plan.
+   `app/concierge/models.py`, and query per step rather than once per plan.
 3. Join to `catalog` by SKU and drop anything with `available = false`.
 
 That join is what makes the promise in the brief true: we do not recommend a product the store
@@ -337,7 +337,7 @@ Do not ask the 928-line composer prompt to emit the whole JSON document.
 
 ### 11. Free text into the detector
 
-`app/services/session_signal/signal_detector.py` reads a message list. A single free-text answer
+`app/concierge/tools/detect_signals/signal_detector.py` reads a message list. A single free-text answer
 is a one-message conversation, so pass it as one.
 
 Empty text must reach `_all_clear` at line 79 and produce a plan with `concerns: []`. It must not

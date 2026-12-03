@@ -244,7 +244,7 @@ def _headers(key: str) -> dict[str, str]:
     }
 
 
-# Two names accepted, the way app/config.py takes OPENAI_API_KEY or OPEN_AI_KEY.
+# Two names accepted, the way app/core/config.py takes OPENAI_API_KEY or OPEN_AI_KEY.
 _KEY_NAMES = ("KLAVIYO_PRIVATE_API_KEY", "KLAVIYO_API_KEY")
 
 

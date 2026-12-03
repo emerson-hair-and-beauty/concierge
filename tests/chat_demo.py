@@ -12,16 +12,16 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.decision_state.models import ProfileState, EnvironmentalContext
-from app.services.session_signal.signal_detector import detect_signals, SIGNAL_NAMES
-from app.services.session_intent.intent_detector import detect_intent
-from app.services.decision_state.decision_engine import build_strategy_payload
-from app.services.decision_state.jte import resolve_delivery_plan
-from app.services.decision_state.models import SessionSignal, ResponseComposerInput
-from app.services.decision_state.response_composer import compose_response
-from app.agents.recommendation.lib.knowledge_base.query_products import query_products
-from app.services.session_intent.session_intent_service import process_session_intent
-from app.services.clarification.clarification_generator import generate_clarification
+from app.concierge.models import ProfileState, EnvironmentalContext
+from app.concierge.tools.detect_signals.signal_detector import detect_signals, SIGNAL_NAMES
+from app.concierge.tools.detect_signals.intent_detector import detect_intent
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan
+from app.concierge.models import SessionSignal, ResponseComposerInput
+from app.concierge.tools.compose_response.response_composer import compose_response
+from app.core.catalogue import query_products
+from app.concierge.tools.detect_signals.session_intent_service import process_session_intent
+from app.concierge.tools.generate_thesis.clarification_generator import generate_clarification
 
 # ---------------------------------------------------------------------------
 # Pick a profile to demo with — swap as needed
@@ -176,11 +176,9 @@ async def run_turn(messages: list, profile: ProfileState, delivered_states: set)
     candidate_products = []
     if delivery.product_exposure != "hidden":
         print("\n  Step 5 — Searching product catalogue...")
-        from app.services.decision_state.pipeline import _PRODUCT_QUERY_TEMPLATES, _POROSITY_CONTEXT, _TEXTURE_CONTEXT
-        base = _PRODUCT_QUERY_TEMPLATES.get(strategy.decision_state or "", "curl care moisturiser")
-        porosity_ctx = _POROSITY_CONTEXT.get(strategy.product_filters.porosity_match or "", "")
-        texture_ctx = _TEXTURE_CONTEXT.get(strategy.product_filters.texture_match or "", "")
-        query = f"{base} {porosity_ctx} {texture_ctx}".strip()
+        # The same query builder as the live chat, so the demo cannot drift from it.
+        from app.concierge.tools.search_products.search import build_product_query
+        query = build_product_query(strategy.decision_state or "", [], strategy.product_filters)
         result = await query_products(query, top_k=3)
         candidate_products = result.get("products", [])
         print(f"  Found {len(candidate_products)} products")

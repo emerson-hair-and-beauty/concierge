@@ -1,4 +1,4 @@
--- One row for each answer to a thesis question (app/services/thesis/thesis_answers.py).
+-- One row for each answer to a thesis question (app/concierge/tools/get_history/thesis_answers.py).
 -- path_changed = false means the answer did not move the decision engine.
 CREATE TABLE IF NOT EXISTS thesis_answers (
     id            UUID        DEFAULT gen_random_uuid() PRIMARY KEY,

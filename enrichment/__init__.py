@@ -5,7 +5,7 @@ already detects, pulls out the email and the name, and prepares the result for
 Klaviyo.
 
 It imports from `app` and `app` never imports from here. Keep that direction.
-The six signal definitions live in `app/services/session_signal/signal_detector.py`
+The six signal definitions live in `app/concierge/tools/detect_signals/signal_detector.py`
 and must stay in one place. A second copy would drift away from the first, and
 nothing would warn you.
 

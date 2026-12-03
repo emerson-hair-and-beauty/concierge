@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv(Path(__file__).parent / '.env')
 
-from app.services.plans.runtime import install
+from app.plans.runtime import install
 
 app = FastAPI(title='Curl Concierge Phase 1', version='1.0.0')
 app.add_middleware(CORSMiddleware,

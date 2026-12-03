@@ -27,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.decision_state.models import (  # noqa: E402
+from app.concierge.models import (  # noqa: E402
     EnvironmentalContext,
     ProfileState,
     SessionIntent,

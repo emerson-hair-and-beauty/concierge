@@ -33,10 +33,10 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.alerts.alert_service import process_alerts
-from app.services.environmental_factors.weather_service import get_city_environmental_data
-from app.services.supabase_service import get_supabase
-from app.services.db_service import get_db
+from app.alerts.alert_service import process_alerts
+from app.core.environment.weather import get_city_environmental_data
+from app.core.supabase import get_supabase
+from app.core.database import get_db
 
 
 USER_ID = f"e2e-alerts-{uuid.uuid4().hex[:8]}"
@@ -279,7 +279,7 @@ async def main():
     if "--with-orchestrator" in args:
         header("Optional — chat alerts module (model-dependent)")
         try:
-            from app.services.alerts.chat_alerts import stream_chat_alerts
+            from app.alerts.chat_alerts import stream_chat_alerts
             messages = [{"role": "user", "content": "is my hair really salty after the beach today?"}]
             events = []
             async for event in stream_chat_alerts(USER_ID, SESSION_ID, messages):

@@ -199,13 +199,13 @@ judgment calls, not for transforms code can do.
 Structured, no LLM needed:
 
 - `steps[].step` — from `RoutineConstraints.mandatory_steps`, built by
-  `app/services/decision_state/decision_engine.py`
+  `app/concierge/tools/build_strategy/decision_engine.py`
 - `steps[].products` — Pinecone results filtered by `ProductFilters`, joined to the Shopify
   catalog on `sku`
 - `concerns` — from the detector
 - `decision_state`, and everything derived from it
 
-LLM-filled, from `app/services/decision_state/response_composer.py`:
+LLM-filled, from `app/concierge/tools/compose_response/response_composer.py`:
 
 - `summary`
 - `steps[].why`
@@ -228,7 +228,7 @@ fields and let code place them. That is where reliability holds.
    available`, kept current by our own pipeline against the Shopify Admin API. Without it the plan can name a product but not link
    to it, and `ProductFilters` cannot honour the promise that we never recommend something
    unavailable.
-5. **Wire `concern_text` into the detector.** `app/services/session_signal/signal_detector.py`
+5. **Wire `concern_text` into the detector.** `app/concierge/tools/detect_signals/signal_detector.py`
    reads conversation text. A single free-text answer is the conversation. Empty text must reach
    `_all_clear` and produce a plan, not an error.
 6. **Send the email** when the plan reaches `ready`.
@@ -258,12 +258,12 @@ with `BackgroundTasks` dies if the process restarts mid-run, and the customer ge
 
 Acceptable for Phase 1 volumes, with two safeguards: mark `pending` rows older than five minutes
 as `failed` on startup, and give the pipeline an explicit deadline so a hung LLM call cannot hold
-a slot indefinitely. `app/services/resilience.py` already wraps calls with `safe_call` — the
+a slot indefinitely. `app/core/resilience.py` already wraps calls with `safe_call` — the
 deadline belongs around the whole pipeline, not each call.
 
 **Blocking calls in an async path.** One worker means a synchronous call inside an `async def`
 occupies the event loop and queues every other request behind it. Confirm the LLM and Pinecone
-calls are genuinely async. `app/agents/llm_call/provider.py` is where to look.
+calls are genuinely async. `app/core/llm.py` is where to look.
 `query_products` already uses `asyncio.to_thread` for the Pinecone call, which is the right
 pattern.
 

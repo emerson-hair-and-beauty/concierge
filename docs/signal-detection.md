@@ -1,6 +1,6 @@
 # Signal detection
 
-Lives in `app/services/session_signal/`. Its job is to notice hair-health
+Lives in `app/concierge/tools/detect_signals/` (`signal_detector.py`, `session_signal_service.py`), with the saved signals in `app/concierge/tools/get_history/signal_events.py`. Its job is to notice hair-health
 problems the user mentions in passing during a chat, even if they never ask
 about them directly, so the alerts pipeline (`ROADMAP.md`) can follow up.
 
@@ -50,7 +50,7 @@ point (called from the web chat orchestrator's Pass 1.5 — see
    many turns later.
 
 If Supabase is unreachable, `log_new_signals` and `get_session_snapshot`
-degrade to a no-op / all-false result via `app/services/resilience.py`'s
+degrade to a no-op / all-false result via `app/core/resilience.py`'s
 `safe_call` rather than raising. The practical effect of an outage: the
 concierge loses memory of signals from *earlier* turns, but still acts on
 whatever it detects in the *current* message, since the freshly-detected

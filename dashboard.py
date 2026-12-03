@@ -17,22 +17,22 @@ import streamlit as st
 
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
 
-from app.services.decision_state.models import (
+from app.concierge.models import (
     ProfileState, EnvironmentalContext, SessionSignal, ResponseComposerInput
 )
-from app.services.session_signal.signal_detector import SIGNAL_NAMES
-from app.services.session_signal.session_signal_service import process_session_signals
-from app.services.decision_state.decision_engine import build_strategy_payload, _STRUCTURAL_PRIORITY_STATES
-from app.services.decision_state.decision_state_history import get_session_decision_states, log_decision_state
-from app.services.decision_state.jte import resolve_delivery_plan
-from app.services.session_intent.session_intent_service import process_session_intent
-from app.services.decision_state.response_composer import (
+from app.concierge.tools.detect_signals.signal_detector import SIGNAL_NAMES
+from app.concierge.tools.detect_signals.session_signal_service import process_session_signals
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload, STRUCTURAL_PRIORITY_STATES
+from app.concierge.tools.get_history.decision_state_events import get_session_decision_states, log_decision_state
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan
+from app.concierge.tools.detect_signals.session_intent_service import process_session_intent
+from app.concierge.tools.compose_response.response_composer import (
     compose_response, _TONE_INSTRUCTIONS, _DEPTH_INSTRUCTIONS, _CTA_INSTRUCTIONS, _EXPOSURE_INSTRUCTIONS,
     _RESPONSE_STRUCTURES, FIXED_SECTION_DEFAULTS, render_response_prompt,
 )
-from app.services.decision_state.pipeline import _fetch_candidate_products
-from app.services.decision_state.texture_modifiers import resolve_texture_modifiers
-from app.services.resilience import get_degraded_events
+from app.concierge.tools.search_products.search import fetch_candidate_products
+from app.concierge.tools.build_strategy.texture_modifiers import resolve_texture_modifiers
+from app.core.resilience import get_degraded_events
 
 FEEDBACK_FILE = os.path.join(os.path.dirname(__file__), "feedback_log.jsonl")
 AB_LOG_FILE = os.path.join(os.path.dirname(__file__), "tone_ab_log.jsonl")
@@ -595,7 +595,7 @@ if stakeholder_mode:
 
                     sh_products = []
                     if sh_delivery.product_exposure != "hidden":
-                        sh_products = run_async(_fetch_candidate_products(
+                        sh_products = run_async(fetch_candidate_products(
                             sh_strategy, session_signal=sh_signal, shown_product_ids=set()
                         ))
 
@@ -762,7 +762,7 @@ else:
         _no_signals   = not any(signals_raw.get(k) for k in SIGNAL_NAMES)
         _low_conf     = signals_raw.get("confidence_score", 0) < 0.5
         if _no_signals and _low_conf:
-            from app.services.clarification.clarification_generator import generate_clarification
+            from app.concierge.tools.generate_thesis.clarification_generator import generate_clarification
             with st.spinner("Generating clarifying question..."):
                 _clar = run_async(generate_clarification(messages))
             st.session_state.pending_clarification = _clar.model_dump()
@@ -845,7 +845,7 @@ else:
                     f"definition difficulty: {mods.definition_difficulty}"
                 )
 
-                styling_applies = ds not in _STRUCTURAL_PRIORITY_STATES
+                styling_applies = ds not in STRUCTURAL_PRIORITY_STATES
                 effects = []
                 if mods.fragility_index == "high":
                     effects.append("Fragility high → avoiding heavy manipulation, favouring protein/strengthening products")
@@ -901,7 +901,7 @@ else:
                     # Calls the real pipeline function — same query building (incl. active
                     # signal terms and texture modifier terms), reranking, and freshness
                     # logic a real user would get, instead of a hand-rolled reimplementation.
-                    candidate_products = run_async(_fetch_candidate_products(
+                    candidate_products = run_async(fetch_candidate_products(
                         strategy, session_signal=session_signal, shown_product_ids=st.session_state.shown_product_ids
                     ))
 

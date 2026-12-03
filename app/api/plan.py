@@ -14,8 +14,8 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
 
-from app.services.plans.models import CatalogBatch, EventBatch, Feedback, PlanRequest
-from app.services.plans.errors import public_error
+from app.plans.models import CatalogBatch, EventBatch, Feedback, PlanRequest
+from app.plans.errors import public_error
 
 router = APIRouter(tags=['Phase 1'])
 log = logging.getLogger(__name__)

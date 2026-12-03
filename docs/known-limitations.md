@@ -9,7 +9,7 @@ where it lives.
 - `elasticity` has no source. Onboarding does not collect it, and `user_metadata`
   has no column for it. The low-elasticity repair baseline in the hard override
   can never fire from onboarding data. See `_resolve_hard_override` in
-  `app/services/decision_state/decision_engine.py`.
+  `app/concierge/tools/build_strategy/decision_engine.py`.
 - `strand_thickness` is never set. The repair rule that bans heavy butters for
   fine hair reads it, but only `density` works today. See `_build_profile` in
   `app/api/advisor_chat.py`.
@@ -33,7 +33,7 @@ where it lives.
 - The index does not carry `variant_id` yet. The first-choice matching falls
   back to SKU plus a name hint. A re-index is needed to make the variant id
   authoritative. See `_is_expert_product` in
-  `app/services/decision_state/pipeline.py`.
+  `app/concierge/pipeline.py`.
 - The indexer never builds a `chelating` flag. The old flag check was dead code.
   The chelating product list is a short list of one: Kinky-Curly Come Clean.
   Eve plans a "Chelating" column in the product matrix. Until then, a second

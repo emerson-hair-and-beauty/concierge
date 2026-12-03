@@ -6,9 +6,9 @@ from app.api.models import (
     Recommendation, RecommendationsResponse, RecommendationDecisionRequest,
     PushSubscriptionRequest
 )
-from app.services.db_service import get_db
-from app.services.recommendations.recommendation_agent import generate_recommendations
-from app.services.recommendations.push_service import store_subscription
+from app.core.database import get_db
+from app.recommendations.recommendation_agent import generate_recommendations
+from app.recommendations.push_service import store_subscription
 
 router = APIRouter(tags=["recommendations"])
 

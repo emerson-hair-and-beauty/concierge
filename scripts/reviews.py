@@ -29,7 +29,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.services import prompt_version, review_store, tone_rules  # noqa: E402
+from app.review import prompt_version, review_store  # noqa: E402
+from app.tone import tone_rules
 
 
 async def _clean_reply(rc, prompt: str, temperature: float, attempts: int) -> tuple[str, list[dict]]:
@@ -57,7 +58,7 @@ async def _clean_reply(rc, prompt: str, temperature: float, attempts: int) -> tu
     seen: set[str] = set()
 
     for _ in range(max(1, attempts)):
-        text, _usage = await rc._collect(current, temperature)
+        text, _usage = await rc.collect_reply(current, temperature)
         if not text.strip():
             continue
         violations = tone_rules.check(text)
@@ -75,7 +76,7 @@ async def _clean_reply(rc, prompt: str, temperature: float, attempts: int) -> tu
                 "and start a new sentence."
             )
         seen.update(f for v in violations for f in v["found"])
-        current = rc._retry_prompt(prompt, guidance)
+        current = rc.retry_prompt(prompt, guidance)
 
     return text, violations
 
@@ -106,7 +107,7 @@ if _duplicates:
 def cmd_record(args) -> int:
     from review_scenarios import SCENARIOS
 
-    from app.services.decision_state import response_composer as rc
+    from app.concierge.tools.compose_response import response_composer as rc
 
     chosen = dict(SCENARIOS)
     if args.scenario:

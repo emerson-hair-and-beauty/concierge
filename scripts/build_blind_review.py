@@ -29,7 +29,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services import review_store, tone_rules  # noqa: E402
+from app.review import review_store  # noqa: E402
+from app.tone import tone_rules
 
 # Plain-English framing of the machine settings. She judges voice, so she gets
 # what the customer said and what we decided, never our vocabulary.

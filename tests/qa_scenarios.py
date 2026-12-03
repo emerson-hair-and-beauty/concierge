@@ -12,14 +12,14 @@ import os
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.decision_state.models import (
+from app.concierge.models import (
     SessionSignal, ResponseComposerInput,
 )
-from app.services.session_signal.signal_detector import detect_signals, SIGNAL_NAMES
-from app.services.decision_state.decision_engine import build_strategy_payload
-from app.services.decision_state.jte import resolve_delivery_plan
-from app.services.session_intent.session_intent_service import process_session_intent
-from app.services.decision_state.response_composer import compose_response
+from app.concierge.tools.detect_signals.signal_detector import detect_signals, SIGNAL_NAMES
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan
+from app.concierge.tools.detect_signals.session_intent_service import process_session_intent
+from app.concierge.tools.compose_response.response_composer import compose_response
 
 # Profiles and environments live in tests/routing_cases.py, so this suite and the
 # offline routing suite cannot drift apart. Two copies of P4B is how a scenario

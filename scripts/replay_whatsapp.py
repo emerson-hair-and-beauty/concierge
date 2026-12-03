@@ -39,13 +39,13 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services.decision_state.decision_engine import build_strategy_payload  # noqa: E402
-from app.services.decision_state.jte import resolve_delivery_plan  # noqa: E402
-from app.services.decision_state.models import (  # noqa: E402
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload  # noqa: E402
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan  # noqa: E402
+from app.concierge.models import (  # noqa: E402
     EnvironmentalContext, ProfileState, ResponseComposerInput, SessionSignal,
 )
-from app.services.session_intent.session_intent_service import process_session_intent  # noqa: E402
-from app.services.session_signal.signal_detector import SIGNAL_NAMES, detect_signals  # noqa: E402
+from app.concierge.tools.detect_signals.session_intent_service import process_session_intent  # noqa: E402
+from app.concierge.tools.detect_signals.signal_detector import SIGNAL_NAMES, detect_signals  # noqa: E402
 from enrichment.parse_export import read_export  # noqa: E402
 
 # What the customer states about her own hair, part way through the thread.
@@ -82,7 +82,7 @@ async def collect(rc, prompt, gate, temperature=0.7):
     for attempt in range(6):
         async with gate:
             try:
-                return (await rc._collect(prompt, temperature))[0]
+                return (await rc.collect_reply(prompt, temperature))[0]
             except Exception as exc:  # noqa: BLE001
                 if type(exc).__name__ != "RateLimitError" or attempt == 5:
                     raise
@@ -93,7 +93,7 @@ async def collect(rc, prompt, gate, temperature=0.7):
 
 
 async def run(points, dry_run):
-    from app.services.decision_state import response_composer as rc
+    from app.concierge.tools.compose_response import response_composer as rc
 
     gate = asyncio.Semaphore(1)
     delivered: set[str] = set()

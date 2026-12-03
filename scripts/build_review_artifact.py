@@ -31,7 +31,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.services import review_store, tone_rules  # noqa: E402
+from app.review import review_store  # noqa: E402
+from app.tone import tone_rules
 from build_blind_review import SETTINGS  # noqa: E402
 
 TICKETS = PROJECT_ROOT / "data" / "reviews" / "_tickets.json"

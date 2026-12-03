@@ -9,10 +9,11 @@ did not change: /api/event, /api/vitals/{user_id}, /api/events/{user_id}, and
 from fastapi import APIRouter, HTTPException, status
 
 from app.api.errors import ChatDatabaseError, ChatValidationError
-from app.api.models import HairEvent, SaveEventRequest, VitalsPayload
-from app.services.db_service import get_db
-from app.services.librarian_service import get_librarian
-from app.utils.error_logger import log_error
+from app.api.models import SaveEventRequest
+from app.hair_events.models import HairEvent, VitalsPayload
+from app.core.database import get_db
+from app.hair_events.librarian import get_librarian
+from app.core.error_logger import log_error
 
 router = APIRouter(tags=["events"])
 

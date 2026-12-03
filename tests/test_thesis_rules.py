@@ -11,7 +11,7 @@ Run: python tests/test_thesis_rules.py
 import sys
 sys.path.insert(0, ".")
 
-from app.services.thesis.thesis_reasoner import MAX_QUESTIONS, should_ask
+from app.concierge.tools.generate_thesis.thesis_reasoner import MAX_QUESTIONS, should_ask
 
 OPEN = {
     "thesis": "reset_first",

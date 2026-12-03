@@ -10,8 +10,8 @@ Everything here runs offline.
 import unittest
 from unittest.mock import patch
 
-from app.services.decision_state import turn_record
-from app.services.decision_state.turn_record import TurnRecorder
+from app.concierge import turn_record
+from app.concierge.turn_record import TurnRecorder
 
 
 def _actions(record, action_type):

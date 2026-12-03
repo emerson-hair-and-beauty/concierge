@@ -3,7 +3,7 @@ import os
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.search import router as search_router
-from app.api.orchestrator import router as orchestrator_router
+from app.api.routine import router as orchestrator_router
 from app.api.events import router as events_router
 from app.api.scenarios import router as scenarios_router
 from app.api.user import router as user_router
@@ -31,7 +31,7 @@ app.include_router(user_router, prefix="/api/user")
 app.include_router(recommendations_router, prefix="/api")
 app.include_router(advisor_chat_router, prefix="/api/advisor")
 
-from app.services.plans.runtime import install as install_plans
+from app.plans.runtime import install as install_plans
 install_plans(app, enabled=os.getenv("PHASE1_ENABLED", "false").lower() == "true")
 
 @app.get("/")

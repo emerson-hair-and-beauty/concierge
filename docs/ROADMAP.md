@@ -33,7 +33,7 @@ Unified pipeline replacing the parallel `pending_alerts` + `scenarios.py` system
   - `sweat_*` → 7 days (weather changes)
   - hair-state rules (breakage, absorption, hold_loss, coated) → 14 days
 - `filter_unsent` honours per-rule cooldown via `sent_at` comparison
-- `app/web_chat_agent/orchestrator.py` runs `process_session_signals` + `process_alerts` between Observer and Triage passes
+- `app/web_chat_agent/orchestrator.py` ran `process_session_signals` + `process_alerts` between Observer and Triage passes. That chat was deleted on 3 December 2026; the code is now `app/alerts/chat_alerts.py`, which no chat calls yet.
 - Env context: user `location` from `user_metadata` → weather service → `temp_c`/`humidity`/`country` passed to rules. Best-effort; failures don't block the reply
 - Alerts emitted as `{"type": "alert", ...}` SSE events
 - Fixed: `session_id` now passed through `app/web_chat_agent/router.py` (was always defaulting to `"default"`)

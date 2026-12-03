@@ -153,9 +153,9 @@ class DetectWiring(unittest.TestCase):
         # detect.py imports private names from signal_detector so that app/ stays
         # untouched and the six signal definitions live in one file. A rename
         # there breaks this package, and this test is the thing that says so.
-        from app.services.session_signal import signal_detector
+        from app.concierge.tools.detect_signals import signal_detector
 
-        for name in ("_DETECTION_PROMPT", "_FALLBACK_PROMPT", "SIGNAL_NAMES", "detect_signals"):
+        for name in ("DETECTION_PROMPT", "FALLBACK_PROMPT", "SIGNAL_NAMES", "detect_signals"):
             self.assertTrue(hasattr(signal_detector, name), f"signal_detector.{name} is gone")
 
     def test_asks_for_the_evidence_the_prompts_never_request(self):

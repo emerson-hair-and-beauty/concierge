@@ -5,7 +5,7 @@ import os
 # Add the project root to sys.path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.environmental_factors.weather_service import get_city_environmental_data
+from app.core.environment.weather import get_city_environmental_data
 
 async def main():
     city = "Sharjah"

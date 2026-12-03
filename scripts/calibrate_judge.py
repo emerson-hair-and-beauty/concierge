@@ -26,7 +26,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services import tone_judge  # noqa: E402
+from app.tone import tone_judge  # noqa: E402
 
 SHORT = "1-3 sentences. One decision, one next step. Nothing else."
 MEDIUM = "3-5 sentences. One brief explanation of why, then the action."

@@ -52,7 +52,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services.decision_state import response_composer as rc  # noqa: E402
+from app.concierge.tools.compose_response import response_composer as rc  # noqa: E402
 
 # What counts as "giving orders about" a concern. Patterns, not exact words, so a
 # rewording does not slip past. Add to this when a new kind of clash bites you.

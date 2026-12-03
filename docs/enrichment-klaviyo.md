@@ -26,7 +26,7 @@ app itself writes: open a chat → "Export chat" → "Without media."
    questions** (`compare.py`):
    - **`detect.py`** — runs the live detector's two layers
      (`_DETECTION_PROMPT` and `_FALLBACK_PROMPT`, imported directly from
-     `app/services/session_signal/signal_detector.py`) over the *whole*
+     `app/concierge/tools/detect_signals/signal_detector.py`) over the *whole*
      transcript and merges them. This exists because the live gate only
      runs the fallback layer when the first layer finds nothing — true for
      one message, almost never true over a 30-message transcript, so a

@@ -27,7 +27,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services import prompt_version as pv  # noqa: E402
+from app.review import prompt_version as pv  # noqa: E402
 
 STORE = PROJECT_ROOT / "data" / "prompt_versions"
 

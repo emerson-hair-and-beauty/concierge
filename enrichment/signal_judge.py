@@ -1,14 +1,14 @@
 """Signal detection by reading the conversation, with no example phrases.
 
-Same shape as app/services/session_signal/signal_detector.py: one prompt string,
+Same shape as app/concierge/tools/detect_signals/signal_detector.py: one prompt string,
 one runner, one entry point. The difference is the prompt, which gives each
 signal a meaning and an edge instead of a list of phrases to match.
 """
 
 from typing import List, Dict
 
-from app.agents.llm_call.provider import generate_json
-from app.services.session_signal.signal_detector import SIGNAL_NAMES
+from app.core.llm import generate_json
+from app.concierge.tools.detect_signals.signal_detector import SIGNAL_NAMES
 
 _JUDGE_PROMPT = """\
 Role: You are an expert Hair Health Analyst reading a support conversation for a curl brand.

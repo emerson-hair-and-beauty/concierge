@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import httpx
 import uvicorn
 from tests.test_phase1 import app_for, payload
-from app.services.plans.mock import MockGenerator
+from app.plans.mock import MockGenerator
 
 
 async def main():

@@ -21,7 +21,7 @@ changes, so check a citation before you edit it.
 - The old chat systems are deleted (commit `b9598a5`), before phase 6. You
   confirmed that the website and the app call only the advisor chat (D2).
 - The alerts code of the old web chat is now in
-  `app/services/alerts/chat_alerts.py`. Nothing calls it yet.
+  `app/alerts/chat_alerts.py`. Nothing calls it yet.
 - The routes `/api/event`, `/api/vitals`, `/api/events`, and `/api/session`
   moved to `app/api/events.py`, with the same web addresses.
 - The files at the top level moved into `docs/` and `data/` (the moves in
@@ -42,11 +42,14 @@ changes, so check a citation before you edit it.
   of real chats through the pipeline of today, and records each turn in
   `data/baselines/`, which git ignores. It writes nothing to Supabase.
 - The live advisor chat now records each turn for the `executions` table
-  (`app/services/decision_state/turn_record.py`, `sql/create_executions.sql`),
+  (`app/concierge/turn_record.py`, `sql/create_executions.sql`),
   before phase 4a. The record holds the signals, the earlier states, the
   decision, the delivery plan, the question, every product that the search
   returned, the products shown, the token use, and the timing. It holds no
   message text.
+- The code moved into feature folders (`README.md`, "Where things live"). The
+  citations in this plan still use the paths at commit `9f7865d`. Appendix A
+  maps each old path to its new path, and lists what the move left for later.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 
 ---
@@ -1058,7 +1061,7 @@ This phase follows the other steps of the build order in the design (design §15
 
 1. Add `call_with_tools()` to `app/core/llm.py` for `o3` at low effort.
 2. Write `system_prompt.py`, `loop.py`, and `harness.py`.
-3. Connect `app/services/alerts/chat_alerts.py` to the harness, for both
+3. Connect `app/alerts/chat_alerts.py` to the harness, for both
    engines.
 4. Change the product limits: `search_products` for each step, and the writer
    groups up to N products for each step (D3).
@@ -1134,3 +1137,82 @@ the code as it is.
 | D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Done. It was deleted on 3 December 2026. The result of its test stays in `data/reports/chained_comparison_v2.md`. |
 | D7 | Do you rebuild in TypeScript, in a new codebase? | The design assumes Python and Pydantic (design §14), and this plan follows it. A new codebase suits the A/B test, because the old app stays as the control. If you choose TypeScript, record the answers of the Python engine and JTE for many sample inputs. The TypeScript tools must give the same answers before the switch. The tools stay the same. The folder layout and phases 1 to 3 change. |
 | D8 | Who writes the readiness requirements for each decision state? | I draft them from the engine rules and the focus-group problems. Rita approves them before phase 4b. |
+
+---
+
+## Appendix A. Where the files moved (3 December 2026)
+
+The refactor followed `CLAUDE.md`. It changed where code lives, not what the
+chat does: the route list, the test results, and a replay of focus-group
+sessions were the same before and after.
+
+| Old path (the citations above) | New path |
+|---|---|
+| `app/config.py` | `app/core/config.py` |
+| `app/agents/llm_call/provider.py` | `app/core/llm.py` |
+| `app/agents/llm_call/llm_call.py` | deleted; callers use `app/core/llm.py` |
+| `app/pinecone_config.py` + `app/agents/recommendation/lib/knowledge_base/query_products.py` | `app/core/catalogue.py` |
+| `app/services/supabase_service.py` | `app/core/supabase.py` |
+| `app/services/db_service.py` | `app/core/database.py` |
+| `app/services/resilience.py` | `app/core/resilience.py` |
+| `app/services/environmental_factors/*_service.py` | `app/core/environment/{weather,hard_water,sweat}.py` |
+| `app/utils/error_logger.py` | `app/core/error_logger.py` |
+| `app/services/decision_state/pipeline.py` | `app/concierge/pipeline.py`; the product search moved to `app/concierge/tools/search_products/search.py` and `cards.py` |
+| `app/services/decision_state/models.py` | `app/concierge/models.py` |
+| `app/services/decision_state/turn_record.py` | `app/concierge/turn_record.py` |
+| `advisor_chat.py` `_build_profile`, `_build_environmental_context` | `app/concierge/tools/get_history/profile.py` (`build_profile`, `build_environment_context`) |
+| `app/services/session_signal/signal_state.py` | `app/concierge/tools/get_history/signal_events.py` |
+| `app/services/decision_state/decision_state_history.py` | `app/concierge/tools/get_history/decision_state_events.py` |
+| `app/services/thesis/thesis_answers.py` | `app/concierge/tools/get_history/thesis_answers.py` |
+| `app/services/session_signal/*`, `app/services/session_intent/*` | `app/concierge/tools/detect_signals/` |
+| `app/services/thesis/thesis_reasoner.py`, `app/services/clarification/clarification_generator.py` | `app/concierge/tools/generate_thesis/` |
+| `decision_engine.py`, `texture_modifiers.py` | `app/concierge/tools/build_strategy/` |
+| `jte.py` | `app/concierge/tools/delivery_plan/jte.py` |
+| `stock_check.py` | `app/concierge/tools/search_products/stock_check.py` |
+| `response_composer.py` | `app/concierge/tools/compose_response/response_composer.py` |
+| `app/agents/orchestrator.py` | `app/routine/generator.py` |
+| `app/agents/input/lib/*`, `app/agents/routine/lib/routine_prompt.py`, `app/agents/recommendation/lib/create_recommendations.py`, `app/utils/cost_calculator.py` | `app/routine/` |
+| `app/api/orchestrator.py` | `app/api/routine.py` (same web address) |
+| `OrchestratorInput` in `app/api/models.py` | `app/routine/models.py` |
+| `HairEvent`, `VitalsPayload` in `app/api/models.py` | `app/hair_events/models.py` |
+| `app/services/librarian_service.py` | `app/hair_events/librarian.py` |
+| `app/services/{alerts,plans,recommendations}/` | `app/{alerts,plans,recommendations}/` |
+| `app/services/tone_rules.py`, `tone_judge.py` | `app/tone/` |
+| `app/services/review_store.py`, `prompt_version.py` | `app/review/` |
+| `…/knowledge_base/index_product_matrix.py` | `scripts/index_product_matrix.py` |
+| `app/services/*.sql` | `sql/` |
+
+The folders in `app/concierge/tools/` carry the tool names of section 4.4:
+`get_history`, `detect_signals`, `generate_thesis`, `build_strategy`,
+`delivery_plan`, `search_products`, and `compose_response`. The product cards
+are harness work (section 4.5), so they are in `app/concierge/product_cards.py`.
+The registry and the tool contracts of section 8.2 come with the loop. For
+now, `get_history` also holds the writes for its tables; the plan moves those
+writes to the harness.
+
+**Also done in the move:**
+
+- Business code no longer imports from `app/api/`.
+- One list of signal names (`signals/signal_detector.py`).
+- Names that other files use are public: `DETECTION_PROMPT`,
+  `FALLBACK_PROMPT`, `STRUCTURAL_PRIORITY_STATES`, `collect_reply`,
+  `retry_prompt`, `fetch_candidate_products`, `rerank_products`,
+  `build_product_query`, `first_choice_products`, `mentions_scalp`.
+- A wrong index size now stops with an error. It no longer deletes the
+  product index (`app/core/catalogue.py`).
+- Dead code deleted: `llm_call.py`, `save_response.py`, `processRoutine`,
+  `finalizeOutput`, `clean_llm_response`, and the November 2025 product index
+  files.
+
+**Left for later:**
+
+- `app/core/database.py` (503 lines) holds one class for 8 tables. Split it
+  by feature. It still imports `HairEvent` from `app/hair_events/`.
+- `app/concierge/tools/compose_response/response_composer.py` (about 520 lines) holds the
+  prompt text and the code. The prompt-version tool reads its private names,
+  so `thesis_reasoner.py` still imports the private `_DECISION_EXPLANATIONS`.
+  The three decision-state dictionaries can move to one file (phase 2, step 4).
+- `app/recommendations/recommendation_agent.py` awaits a stream, so every
+  adaptive-nudge request fails, and the error is caught. Fixing it changes
+  behaviour.
+- The 2 failing tests in `tests/test_form_strategy.py`.

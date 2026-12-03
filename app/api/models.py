@@ -1,69 +1,16 @@
+"""Request and response bodies of the web routes.
+
+The models that business code also uses live with that code:
+OrchestratorInput in app/routine/models.py, and HairEvent and VitalsPayload in
+app/hair_events/models.py.
+"""
+
 from pydantic import BaseModel, Field
-from typing import Dict, List, Optional
-from uuid import uuid4
-from datetime import datetime
+from typing import List, Optional
 
 # ============================================
-# Existing Orchestrator Models
+# Hair event routes (app/api/events.py)
 # ============================================
-
-class OrchestratorInput(BaseModel):
-    # Core hair profile (classifiers / guardrails)
-    texture: str
-    density: str
-    moisture_behaviour: str         # Renamed from 'porosity' — maps to classify_porosity internally
-    porosity: Optional[str] = None  # Kept for backward compatibility; overrides moisture_behaviour if provided
-    scalp: Optional[str] = None     # Kept for backward compatibility; not surfaced in new onboarding
-    damage: Optional[str] = None    # Kept for backward compatibility; not surfaced in new onboarding
-
-    # New onboarding fields
-    humidity_response: Optional[str] = None  # Climate-specific field (GCC context)
-    hair_goals: Optional[List[str]] = None   # Primary routine objective (multi-select)
-    # What the hair does now (checkboxes). Each value is a SessionSignal flag name:
-    # breakage_active, buildup_present, coated_feel, absorption_blocked, hold_loss,
-    # scalp_sensitivity. The decision engine reads these in place of chat signals.
-    concerns: Optional[List[str]] = None
-
-    # User identity fields (persisted to user_metadata)
-    first_name: Optional[str] = None
-    location: Optional[str] = None
-    gender: Optional[str] = None
-    email: Optional[str] = None
-    hair_length: Optional[str] = None
-
-    user_id: Optional[str] = None  # Firebase user ID
-
-# ============================================
-# Empath Diagnostic Engine Models
-# ============================================
-
-class VitalsPayload(BaseModel):
-    """The 4 core hair health metrics (1-10 scale)"""
-    moisture: Optional[int] = Field(None, ge=1, le=10)
-    definition: Optional[int] = Field(None, ge=1, le=10)
-    scalp: Optional[int] = Field(None, ge=1, le=10)
-    breakage: Optional[int] = Field(None, ge=1, le=10)
-
-class HairEvent(BaseModel):
-    """Structured diagnostic output from a chat session"""
-    id: str = Field(default_factory=lambda: str(uuid4()))
-    user_id: str
-    session_id: str
-    
-    # Structured data
-    wash_day_number: Optional[int] = Field(None, description="Day number in wash cycle")
-    day_in_cycle: Optional[int] = Field(None, description="Current day in hair cycle")
-    vitals_payload: VitalsPayload = Field(default_factory=VitalsPayload)
-    
-    # Unstructured data
-    conversation_summary: str = Field(..., description="Dense diagnostic summary of the chat")
-    keywords: List[str] = Field(default_factory=list, description="Extracted technical hair terms")
-    
-    # Categorization (for Librarian LTM)
-    primary_label: Optional[str] = Field(None, description="Event category (e.g., MOISTURE, SCALP, DEFINITION, BREAKAGE)")
-    
-    # Metadata
-    created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
 
 class SaveEventRequest(BaseModel):
     """Input schema for POST /api/event"""

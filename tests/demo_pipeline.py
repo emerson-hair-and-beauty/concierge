@@ -9,15 +9,15 @@ import os
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.decision_state.models import ProfileState, EnvironmentalContext
-from app.services.session_signal.signal_detector import detect_signals
-from app.services.session_intent.intent_detector import detect_intent
-from app.services.decision_state.decision_engine import build_strategy_payload
-from app.services.decision_state.jte import resolve_delivery_plan
-from app.services.decision_state.models import SessionSignal
-from app.services.decision_state.response_composer import compose_response
-from app.services.decision_state.models import ResponseComposerInput
-from app.agents.recommendation.lib.knowledge_base.query_products import query_products
+from app.concierge.models import ProfileState, EnvironmentalContext
+from app.concierge.tools.detect_signals.signal_detector import detect_signals
+from app.concierge.tools.detect_signals.intent_detector import detect_intent
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan
+from app.concierge.models import SessionSignal
+from app.concierge.tools.compose_response.response_composer import compose_response
+from app.concierge.models import ResponseComposerInput
+from app.core.catalogue import query_products
 
 # ---------------------------------------------------------------------------
 # Demo scenario — change this to show different paths
@@ -123,7 +123,7 @@ async def run_demo():
         if k in signals_raw
     })
 
-    from app.services.session_intent.session_intent_service import process_session_intent
+    from app.concierge.tools.detect_signals.session_intent_service import process_session_intent
     session_intent = await process_session_intent(messages)
 
     strategy = build_strategy_payload(profile, session_signal, env, session_intent)

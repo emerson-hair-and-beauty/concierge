@@ -17,13 +17,13 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from app.api.plan import router
-from app.services.decision_state.models import EnvironmentalContext, ProductFilters, SessionSignal
-from app.services.plans.generator import (DETECTION_TIMEOUT_SECONDS, PlanGenerator, detect, eligible,
+from app.concierge.models import EnvironmentalContext, ProductFilters, SessionSignal
+from app.plans.generator import (DETECTION_TIMEOUT_SECONDS, PlanGenerator, detect, eligible,
                                           profile_for, retry_call, validate_prose)
-from app.services.plans.mock import MockGenerator, MockStore
-from app.services.plans.models import CatalogBatch, EventBatch, PlanRequest
-from app.services.plans.service import PlanService
-from app.services.plans.store import PlanStore, now
+from app.plans.mock import MockGenerator, MockStore
+from app.plans.models import CatalogBatch, EventBatch, PlanRequest
+from app.plans.service import PlanService
+from app.plans.store import PlanStore, now
 
 
 def payload(**overrides):
@@ -350,7 +350,7 @@ class StoreTests(unittest.IsolatedAsyncioTestCase):
                 request=httpx.Request('POST', 'https://provider.example/secret-token'),
                 response=httpx.Response(401, text='secret-token'))
         generator = type('Generator', (), {'build': staticmethod(build)})()
-        with self.assertLogs('app.services.plans.service', level='ERROR') as logs:
+        with self.assertLogs('app.plans.service', level='ERROR') as logs:
             await PlanService(store, generator).generate(request, dict(row))
         details = row['diagnostics'][-1]
         self.assertEqual(details['http_status'], 401)

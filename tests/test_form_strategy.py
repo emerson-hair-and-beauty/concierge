@@ -21,8 +21,8 @@ from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.agents.orchestrator import build_form_strategy  # noqa: E402
-from app.agents.routine.lib.routine_prompt import routine_prompt  # noqa: E402
+from app.routine.generator import build_form_strategy  # noqa: E402
+from app.routine.routine_prompt import routine_prompt  # noqa: E402
 
 # No location: get_water_hardness returns "hard" for every country today, so
 # any location forces reset_first. Without a location, the tests reach the

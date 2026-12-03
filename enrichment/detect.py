@@ -5,7 +5,7 @@ Why this exists
 `detect_signals` runs the fallback layer only when the first layer finds nothing:
 
     if _all_clear(signals):
-        fallback = await _run_detection(_FALLBACK_PROMPT...)
+        fallback = await _run_detection(FALLBACK_PROMPT...)
 
 Over one message that gate is right. Over a transcript of thirty messages at
 least one signal fires almost every time, so `_all_clear` returns false and the
@@ -15,13 +15,11 @@ would keep the layer that matches text and silently lose the layer that infers.
 So this module runs both layers every time and merges the results. That costs one
 extra call for a whole session, which is nothing when no customer waits for it.
 
-On the private imports
-----------------------
-This reaches into `_DETECTION_PROMPT` and `_FALLBACK_PROMPT`. That is deliberate.
-The chat pipeline is tested and works, and changing shared code to add a flag
-risks it. Reaching in keeps the six signal definitions in one file, which matters
-more. The cost is that a rename in `signal_detector` breaks this module.
-`tests/test_enrichment.py` catches that.
+On the shared prompts
+---------------------
+This uses the chat's own `DETECTION_PROMPT` and `FALLBACK_PROMPT`, so the six
+signal definitions stay in one file. A rename in `signal_detector` breaks this
+module. `tests/test_enrichment.py` catches that.
 """
 
 from __future__ import annotations
@@ -30,13 +28,13 @@ import asyncio
 import contextlib
 import io
 
-from app.agents.llm_call.provider import generate_json
-from app.services.session_signal.signal_detector import (
-    _DETECTION_PROMPT,
-    _FALLBACK_PROMPT,
+from app.concierge.tools.detect_signals.signal_detector import (
+    DETECTION_PROMPT,
+    FALLBACK_PROMPT,
+    SIGNAL_NAMES,
     detect_signals,
 )
-from app.services.session_signal.signal_detector import SIGNAL_NAMES
+from app.core.llm import generate_json
 
 # Appended after the transcript, so the stable prefix stays cacheable.
 #
@@ -144,8 +142,8 @@ async def detect_once(messages: list[dict[str, str]]) -> dict:
     text = _conversation(window)
 
     primary, fallback = await asyncio.gather(
-        _run_with_evidence(_DETECTION_PROMPT.format(conversation=text)),
-        _run_with_evidence(_FALLBACK_PROMPT.format(conversation=text)),
+        _run_with_evidence(DETECTION_PROMPT.format(conversation=text)),
+        _run_with_evidence(FALLBACK_PROMPT.format(conversation=text)),
         return_exceptions=True,
     )
 

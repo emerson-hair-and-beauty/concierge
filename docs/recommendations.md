@@ -5,33 +5,29 @@ codebase. Don't conflate them.
 
 ## 1. Product search (live, widely used)
 
-`app/agents/recommendation/lib/knowledge_base/query_products.py`'s
+`app/core/catalogue.py`'s
 `query_products()` embeds a text query and searches a Pinecone index for
 matching products. This is live and used by several different callers:
 
-- The web chat agents that are actually wired to `/api/web/chat` —
-  `discovery_agent.py`, `faq_agent.py`, `hair_advisor_agent.py` (see
-  [`chat-orchestration.md`](chat-orchestration.md))
+- The advisor chat's product search (`app/concierge/tools/search_products/search.py`)
 - `POST /search/products` (`app/api/search.py`)
-- `app/agents/recommendation/lib/create_recommendations.py`'s
+- `app/routine/create_recommendations.py`'s
   `createRecommendations()`, which turns each step of a generated routine
   into a product query — used by the quiz-based routine generator
-  (`app/agents/orchestrator.py`, see `chat-orchestration.md`)
-- The not-live decision-state pipeline and `response_handlers.py`
+  (`app/routine/generator.py`, see `chat-orchestration.md`)
 
 **Ingestion:**
-`app/agents/recommendation/lib/knowledge_base/index_product_matrix.py`
+`scripts/index_product_matrix.py`
 reads the "Summary" sheet of
 `data/catalogue/Emerson Product Matrix_Merged_2026-11-27.xlsx` and
 re-indexes the entire Pinecone index from it (full replace, not an
-incremental update). `create_json_knowledge_base.py` and
-`embed_knowledge_base.py` are earlier/alternative steps in the same
-ingestion job — check which one is actually current before relying on
-either; this doc does not resolve that.
+incremental update). It is the only indexer. The older MiniLM build
+(`create_json_knowledge_base.py` and its JSON files, last changed in November
+2025) was deleted on 3 December 2026.
 
 ## 2. Adaptive nudges (live, unrelated to product search)
 
-`app/services/recommendations/recommendation_agent.py`'s
+`app/recommendations/recommendation_agent.py`'s
 `generate_recommendations()` is a single LLM call that reads a user's
 current routine, their last 3 unread alerts, and a vitals summary, and
 returns 2-3 short nudges (`{title, message, reasoning, routine_step_ref,
@@ -42,7 +38,7 @@ to use the same word.
 
 ## Push notifications
 
-`app/services/recommendations/push_service.py` stores Web Push
+`app/recommendations/push_service.py` stores Web Push
 subscriptions (endpoint + encryption keys) in Supabase and sends
 notifications via `pywebpush`. Wired to `POST /api/push/subscribe` and
 `DELETE /api/push/subscribe` in `app/api/recommendations.py`. Setup details

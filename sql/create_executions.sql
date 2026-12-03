@@ -1,5 +1,5 @@
 -- One row for each chat turn: what the pipeline decided, and how long it took.
--- app/services/decision_state/turn_record.py writes it. The name and the fields
+-- app/concierge/turn_record.py writes it. The name and the fields
 -- follow the Execution entity of the design (docs/REBUILD_PLAN.md, section 5.2).
 -- `actions` holds the steps of the turn, in order, each with its time in ms.
 -- The row holds no message text; that is in chat_messages.

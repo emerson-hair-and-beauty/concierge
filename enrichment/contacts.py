@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from app.agents.llm_call.provider import generate_json
+from app.core.llm import generate_json
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 

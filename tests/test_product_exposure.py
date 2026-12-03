@@ -9,14 +9,14 @@ import sys
 
 sys.path.insert(0, ".")
 
-from app.services.decision_state.models import (
+from app.concierge.models import (
     JTEInput,
     JTEDeliveryPlan,
     ProfileState,
     ResponseComposerInput,
     StrategyPayload,
 )
-from app.services.decision_state.response_composer import _build_products_section
+from app.concierge.tools.compose_response.response_composer import _build_products_section
 
 
 def make_input(exposure, product_count=5):

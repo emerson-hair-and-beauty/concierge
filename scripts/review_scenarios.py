@@ -14,8 +14,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services.decision_state.jte import resolve_delivery_plan  # noqa: E402
-from app.services.decision_state.models import (  # noqa: E402
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan  # noqa: E402
+from app.concierge.models import (  # noqa: E402
     EnvironmentalContext,
     JTEInput,
     ProductFilters,

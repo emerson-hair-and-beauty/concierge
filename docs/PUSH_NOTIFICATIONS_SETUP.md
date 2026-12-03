@@ -91,7 +91,7 @@ pip install -r requirements.txt
 To manually send a test push notification:
 
 ```python
-from app.services.recommendations.push_service import send_push_notification
+from app.recommendations.push_service import send_push_notification
 import asyncio
 
 async def test():

@@ -1,20 +1,12 @@
 # Decision state and tone composition
 
-Lives in `app/services/decision_state/`. This is the most sophisticated
-subsystem in the codebase, and it is the engine behind **mode 4** in
-`README.md`'s architecture overview: the interactive chat built into
-`dashboard.py` (`streamlit run dashboard.py`), not any of the three
-customer-facing routes. It is also exercised by offline evaluation scripts,
-and partially reused by Phase 1 plan generation
-(`app/services/plans/generator.py`, which uses only
-`build_strategy_payload`, not the full chain below).
-
-Concretely: when someone types a message into the dashboard's chat box,
-it runs every layer described below — signal detection, session intent,
-the decision engine, the JTE, and the response composer — and the Simasia
-tone guard scores the result. That is a real, working, conversational
-chat experience. It is just one a customer never sees, because nothing in
-`app/api/` or `app/web_chat_agent/` calls into this folder.
+Lives in `app/concierge/`, one folder for each tool in `tools/` (see
+[`chat-orchestration.md`](chat-orchestration.md)). This is the most
+sophisticated subsystem in the codebase. It serves customers through
+`POST /api/advisor/chat/stream`, and the dashboard (`streamlit run
+dashboard.py`) drives it by hand. Phase 1 plan generation
+(`app/plans/generator.py`) reuses only `build_strategy_payload`, not the full
+chain below.
 
 It is a four-layer pipeline, each layer a plain Python model in `models.py`:
 
@@ -100,24 +92,13 @@ Two things worth knowing if you touch this file:
 
 The composer used to import the Simasia tone model (`tone_guard`) for ranked
 and retried replies. That model was deleted on 3 December 2026. The word
-checks (`app/services/tone_rules.py`) and the reply judge
-(`app/services/tone_judge.py`) stay, and the review scripts use them.
-
-## A second, simpler, also-dead router
-
-`router.py` and `decision_state_resolver.py` are a separate, much simpler
-path through this same folder: `resolve_decision_state()` checks only two
-signals (breakage → `repair_first`, buildup/absorption-blocked →
-`reset_first`) and dispatches to canned prompts in `response_handlers.py`,
-falling back to `app/agents/orchestrator.py` for everything else. **Nothing
-in the codebase calls `router.route()`** — not even `dashboard.py` or the
-test suite. This appears to be an earlier, abandoned version of the same
-idea the four-layer pipeline above now does more completely.
+checks (`app/tone/tone_rules.py`) and the reply judge
+(`app/tone/tone_judge.py`) stay, and the review scripts use them.
 
 ## Persistence
 
-`decision_state_history.py` logs each session's `decision_state` values to
-Supabase's `decision_state_events` table, read back via
-`get_session_decision_states()` — this is what lets the decision engine
+`app/concierge/tools/get_history/decision_state_events.py` logs each session's
+`decision_state` values to Supabase's `decision_state_events` table, read back
+via `get_session_decision_states()` — this is what lets the decision engine
 avoid repeating `climate_control_first` twice in one session. Same
-degrade-to-empty-on-outage pattern as `signal_state.py`.
+degrade-to-empty-on-outage pattern as `memory/signal_events.py`.

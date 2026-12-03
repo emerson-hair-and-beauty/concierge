@@ -8,7 +8,7 @@
 > `tests/test_tone.py`. The text below is the history, kept as it was.
 
 Everything below was built in one session. Read this before changing anything in
-`app/services/decision_state/response_composer.py`.
+`app/concierge/tools/compose_response/response_composer.py`.
 
 **Next piece of work, already planned and approved:** per-pipeline testing, built
 one pipeline at a time. Plan at
@@ -111,7 +111,7 @@ explanatory writing about hair"**, not "is this Emerson":
 It is a reasonable gate (on-brand vs clearly off-brand separates by ~0.69) and a
 poor ranker (good replies separate by 0.02-0.09). `pick_best` on several
 candidates buys almost nothing. It cannot see single-word hedges at all, which is
-why `app/services/tone_rules.py` exists.
+why `app/tone/tone_rules.py` exists.
 
 The model was retrained on hand-written negatives after the original bootstrap
 turned out to score **0.543 on unseen text** — a coin flip. It will only get

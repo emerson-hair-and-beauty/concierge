@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException, status
 from app.api.models import WashEventRequest, LocationUpdateRequest
-from app.services.db_service import get_db
+from app.core.database import get_db
 
 router = APIRouter(tags=["user_telemetry"])
 

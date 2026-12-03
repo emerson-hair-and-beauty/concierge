@@ -4,8 +4,8 @@ import uuid
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.services.alerts.alert_service import process_alerts
-from app.services.alerts.alert_state import get_sent_alert_types
+from app.alerts.alert_service import process_alerts
+from app.alerts.alert_state import get_sent_alert_types
 
 USER_ID = f"test-alert-user-{uuid.uuid4().hex[:8]}"
 

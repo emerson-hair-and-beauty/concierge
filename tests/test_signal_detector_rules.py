@@ -5,30 +5,30 @@ These tests do not call an LLM; live classification still needs the QA runner.
 
 import unittest
 
-from app.services.session_signal.signal_detector import _DETECTION_PROMPT, _FALLBACK_PROMPT
+from app.concierge.tools.detect_signals.signal_detector import DETECTION_PROMPT, FALLBACK_PROMPT
 
 
 class DetectorPromptRulesTests(unittest.TestCase):
     def test_detection_prompt_requires_specific_absorption_evidence(self):
-        self.assertIn("Use high precision", _DETECTION_PROMPT)
-        self.assertIn("products physically bead/repel", _DETECTION_PROMPT)
-        self.assertIn("products sit on top\" alone are not enough", _DETECTION_PROMPT)
-        self.assertIn("Do not infer buildup from dryness", _DETECTION_PROMPT)
+        self.assertIn("Use high precision", DETECTION_PROMPT)
+        self.assertIn("products physically bead/repel", DETECTION_PROMPT)
+        self.assertIn("products sit on top\" alone are not enough", DETECTION_PROMPT)
+        self.assertIn("Do not infer buildup from dryness", DETECTION_PROMPT)
 
     def test_fallback_prompt_does_not_treat_sitting_on_top_as_absorption_alone(self):
-        self.assertIn("products sitting on top alone", _FALLBACK_PROMPT)
-        self.assertIn("low porosity", _FALLBACK_PROMPT)
+        self.assertIn("products sitting on top alone", FALLBACK_PROMPT)
+        self.assertIn("low porosity", FALLBACK_PROMPT)
 
     def test_reset_and_mineral_facts_are_explicitly_separate(self):
-        self.assertIn("clarified_recently", _DETECTION_PROMPT)
-        self.assertIn("chelated_recently", _DETECTION_PROMPT)
-        self.assertIn("mineral_buildup", _DETECTION_PROMPT)
-        self.assertIn("Do not infer minerals from dryness, roughness, or GCC residence alone", _DETECTION_PROMPT)
+        self.assertIn("clarified_recently", DETECTION_PROMPT)
+        self.assertIn("chelated_recently", DETECTION_PROMPT)
+        self.assertIn("mineral_buildup", DETECTION_PROMPT)
+        self.assertIn("Do not infer minerals from dryness, roughness, or GCC residence alone", DETECTION_PROMPT)
 
     def test_clarifying_and_chelating_are_distinct_jobs(self):
-        self.assertIn("A clarifying wash removes product and sebum residue", _DETECTION_PROMPT)
-        self.assertIn("A chelating wash removes mineral deposits", _DETECTION_PROMPT)
-        self.assertIn("Do not set this for a clarifying or detox wash", _DETECTION_PROMPT)
+        self.assertIn("A clarifying wash removes product and sebum residue", DETECTION_PROMPT)
+        self.assertIn("A chelating wash removes mineral deposits", DETECTION_PROMPT)
+        self.assertIn("Do not set this for a clarifying or detox wash", DETECTION_PROMPT)
 
 
 if __name__ == "__main__":

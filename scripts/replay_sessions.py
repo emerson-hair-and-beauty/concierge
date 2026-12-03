@@ -4,7 +4,7 @@ Phase 0 of docs/REBUILD_PLAN.md needs a starting point: what today's chat
 decides for real guest messages. This script reads the sessions of one day from
 chat_messages, sends each guest message through the same pipeline that the
 advisor chat runs, and records each turn with the same TurnRecorder that the
-live chat uses (app/services/decision_state/turn_record.py).
+live chat uses (app/concierge/turn_record.py).
 
 Each turn replays on the real transcript. The history is what the guest saw,
 with the replies they really got, cut to the last 10 messages as the live chat
@@ -44,14 +44,14 @@ from unittest.mock import patch
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.api.advisor_chat import _build_environmental_context, _build_profile  # noqa: E402
-from app.services.db_service import get_db  # noqa: E402
-from app.services.decision_state import pipeline  # noqa: E402
-from app.services.decision_state.turn_record import TurnRecorder  # noqa: E402
-from app.services.session_signal import session_signal_service  # noqa: E402
-from app.services.session_signal.signal_detector import SIGNAL_NAMES  # noqa: E402
-from app.services.supabase_service import get_supabase  # noqa: E402
-from app.services.thesis import thesis_answers  # noqa: E402
+from app.concierge.tools.get_history.profile import build_environment_context, build_profile  # noqa: E402
+from app.core.database import get_db  # noqa: E402
+from app.concierge import pipeline  # noqa: E402
+from app.concierge.turn_record import TurnRecorder  # noqa: E402
+from app.concierge.tools.detect_signals import session_signal_service  # noqa: E402
+from app.concierge.tools.detect_signals.signal_detector import SIGNAL_NAMES  # noqa: E402
+from app.core.supabase import get_supabase  # noqa: E402
+from app.concierge.tools.get_history import thesis_answers  # noqa: E402
 
 # The advisor chat sends the last 10 messages as history (advisor_chat.py, _get_history).
 HISTORY_LIMIT = 10
@@ -114,7 +114,7 @@ class MemoryStore:
 async def replay_session(session_id: str, rows: list[dict], budget: list[int]) -> dict:
     user_id = next((r["user_id"] for r in rows if r.get("user_id")), None)
     metadata = (await asyncio.to_thread(get_db().get_user_metadata, user_id) if user_id else None) or {}
-    profile, env = _build_profile(metadata), _build_environmental_context(metadata)
+    profile, env = build_profile(metadata), build_environment_context(metadata)
     # A separate id keeps the in-memory pending question apart from any live session.
     replay_id = f"replay-{session_id}"
     shown: set[str] = set()

@@ -14,10 +14,10 @@ Run from the project root: python tests/test_first_choice_products.py
 import sys
 
 sys.path.insert(0, ".")
-from app.services.decision_state.pipeline import (
-    _MINERAL_FIRST_CHOICE_FILTER,
-    _first_choice_products,
-    _mentions_scalp,
+from app.concierge.tools.search_products.search import (
+    MINERAL_FIRST_CHOICE_FILTER,
+    first_choice_products,
+    mentions_scalp,
 )
 
 
@@ -47,7 +47,7 @@ CATALOG = [
 
 
 def names(path, scalp, minerals=False):
-    return [p["id"] for p in _first_choice_products(CATALOG, path, scalp, minerals=minerals)]
+    return [p["id"] for p in first_choice_products(CATALOG, path, scalp, minerals=minerals)]
 
 
 CASES = [
@@ -71,11 +71,11 @@ CASES = [
      "As I Am Bond Hair Mask" not in names("repair_first", False)[:2],
      True),
     ("mineral candidate query includes Cleanser category",
-     _MINERAL_FIRST_CHOICE_FILTER["$or"][1],
+     MINERAL_FIRST_CHOICE_FILTER["$or"][1],
      {"category": {"$eq": "Cleanser"}}),
     ("the guest's words decide scalp",
-     [_mentions_scalp([{"role": "user", "content": "My SCALP feels coated"}]),
-      _mentions_scalp([{"role": "user", "content": "my curls feel coated"},
+     [mentions_scalp([{"role": "user", "content": "My SCALP feels coated"}]),
+      mentions_scalp([{"role": "user", "content": "my curls feel coated"},
                        {"role": "assistant", "content": "Is it your scalp?"}])],
      [True, False]),
 ]

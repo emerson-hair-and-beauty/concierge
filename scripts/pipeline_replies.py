@@ -42,10 +42,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from app.services import prompt_version, review_store, tone_rules  # noqa: E402
-from app.services.decision_state.decision_engine import build_strategy_payload  # noqa: E402
-from app.services.decision_state.jte import resolve_delivery_plan  # noqa: E402
-from app.services.decision_state.models import ResponseComposerInput  # noqa: E402
+from app.review import prompt_version, review_store  # noqa: E402
+from app.tone import tone_rules
+from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload  # noqa: E402
+from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan  # noqa: E402
+from app.concierge.models import ResponseComposerInput  # noqa: E402
 from tests.routing_cases import CASES  # noqa: E402
 
 RUNS = PROJECT_ROOT / "data" / "pipeline_runs"
@@ -83,7 +84,7 @@ async def _collect(rc, prompt: str, temperature: float, gate: asyncio.Semaphore)
     for attempt in range(6):
         async with gate:
             try:
-                return await rc._collect(prompt, temperature)
+                return await rc.collect_reply(prompt, temperature)
             except Exception as exc:  # noqa: BLE001 - provider-specific class, matched by name
                 if type(exc).__name__ != "RateLimitError" or attempt == 5:
                     raise
@@ -128,7 +129,7 @@ async def one_reply(rc, prompt: str, temperature: float, attempts: int, gate: as
                 "and start a new sentence."
             )
         seen.update(f for v in violations for f in v["found"])
-        current = rc._retry_prompt(prompt, guidance)
+        current = rc.retry_prompt(prompt, guidance)
 
     return {
         "reply": text.strip(),
@@ -251,7 +252,7 @@ def main() -> int:
         print("\nNothing selected. Try --list.\n")
         return 1
 
-    from app.services.decision_state import response_composer as rc
+    from app.concierge.tools.compose_response import response_composer as rc
 
     version = prompt_version.version_id()
     calls = 0 if args.dry_run else len(chosen) * args.runs

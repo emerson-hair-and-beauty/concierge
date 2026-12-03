@@ -10,8 +10,9 @@ import pathlib
 import sys
 import unittest
 
-from app.services import prompt_version, tone_judge, tone_rules
-from app.services.decision_state import response_composer
+from app.review import prompt_version
+from app.tone import tone_judge, tone_rules
+from app.concierge.tools.compose_response import response_composer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 

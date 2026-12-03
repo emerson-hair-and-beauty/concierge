@@ -2,9 +2,9 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks
 
-from app.services.alerts.alert_service import process_alerts
-from app.services.db_service import get_db
-from app.services.environmental_factors.weather_service import get_city_environmental_data
+from app.alerts.alert_service import process_alerts
+from app.core.database import get_db
+from app.core.environment.weather import get_city_environmental_data
 
 router = APIRouter(tags=["scenarios"])
 

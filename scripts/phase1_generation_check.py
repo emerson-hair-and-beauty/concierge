@@ -15,9 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).resolve().parents[1] / 'app' / '.env')
 
-from app.services.plans.generator import PlanGenerator
-from app.services.plans.models import PlanRequest
-from app.services.plans.store import now
+from app.plans.generator import PlanGenerator
+from app.plans.models import PlanRequest
+from app.plans.store import now
 
 
 class NoCatalog:
