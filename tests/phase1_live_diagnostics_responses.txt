@@ -1,0 +1,53 @@
+
+GET https://concierge-jzf8.onrender.com/api/phase1/health
+HTTP 200
+{
+  "enabled": true,
+  "mode": "live",
+  "configured": false,
+  "missing_settings": [
+    "CATALOG_INGEST_TOKEN",
+    "KLAVIYO_API_KEY",
+    "PLAN_PUBLIC_URL_TEMPLATE"
+  ]
+}
+
+GET https://concierge-jzf8.onrender.com/api/plan/f7212adf-2e4a-4ed2-ad3c-3bca16b12af9
+HTTP 200
+{
+  "plan_id": "f7212adf-2e4a-4ed2-ad3c-3bca16b12af9",
+  "status": "failed"
+}
+
+POST https://concierge-jzf8.onrender.com/api/plan
+Request: {
+  "submission_id": "ee387084-3084-48af-9a0e-b716c9403b08",
+  "quiz_id": "6d581ff8-b4d9-47e5-ade7-cda35b5045c9",
+  "texture": "3B",
+  "density": "medium",
+  "porosity": "low",
+  "strand_thickness": "fine",
+  "concern_text": "My curls lose definition by midday and heavy creams weigh my fine hair down. I want a simple routine for better hold.",
+  "email": "personalization-test@example.invalid",
+  "marketing_consent": false,
+  "source": "failure_diagnostics_https_test"
+}
+HTTP 202
+{
+  "plan_id": "33680827-1ff2-42c1-b0b1-35e25004cc1a",
+  "status": "pending"
+}
+
+GET https://concierge-jzf8.onrender.com/api/plan/33680827-1ff2-42c1-b0b1-35e25004cc1a
+HTTP 200
+{
+  "plan_id": "33680827-1ff2-42c1-b0b1-35e25004cc1a",
+  "status": "pending"
+}
+
+GET https://concierge-jzf8.onrender.com/api/plan/33680827-1ff2-42c1-b0b1-35e25004cc1a
+HTTP 200
+{
+  "plan_id": "33680827-1ff2-42c1-b0b1-35e25004cc1a",
+  "status": "failed"
+}

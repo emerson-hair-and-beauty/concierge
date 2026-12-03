@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Curl Concierge Phase 1",
-    "version": "1.0.0"
+    "version": "0.1.0",
+    "description": "Phase 1 plan and catalog API. Import this file into Postman or Insomnia."
   },
   "paths": {
     "/api/plan": {
@@ -323,22 +324,6 @@
           }
         }
       }
-    },
-    "/health": {
-      "get": {
-        "summary": "Health",
-        "operationId": "health_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
@@ -379,6 +364,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",

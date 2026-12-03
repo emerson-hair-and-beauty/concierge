@@ -1,0 +1,233 @@
+[
+  {
+    "profile": {
+      "texture": "3B",
+      "density": "medium",
+      "porosity": "low",
+      "concern_text": "My curls drop by noon."
+    },
+    "plan": {
+      "plan_id": "7c4be69f-cfa2-41f9-a6e0-330561717e37",
+      "status": "ready",
+      "created_at": "2026-09-17T16:55:25.626068Z",
+      "you_told_us": "My curls drop by noon.",
+      "summary": "This plan focuses on cleansing, conditioning, defining, and sealing your curls to maintain hold and definition throughout the day.",
+      "concerns": [
+        {
+          "code": "hold_loss",
+          "label": "Loss of hold"
+        }
+      ],
+      "climate_note": null,
+      "steps": [
+        {
+          "order": 1,
+          "step": "cleanse",
+          "title": "Cleanse",
+          "why": "Cleansing removes dirt and product buildup, preparing your hair for conditioning and styling.",
+          "products": []
+        },
+        {
+          "order": 2,
+          "step": "condition",
+          "title": "Condition",
+          "why": "Conditioning helps to hydrate and soften your hair, making it more manageable and enhancing curl definition.",
+          "products": []
+        },
+        {
+          "order": 3,
+          "step": "gel_or_cast",
+          "title": "Build definition and hold",
+          "why": "Using a gel or product to create a cast helps to define your curls and provide hold, preventing them from dropping throughout the day.",
+          "products": []
+        },
+        {
+          "order": 4,
+          "step": "seal",
+          "title": "Seal",
+          "why": "Sealing locks in moisture and helps to maintain the definition and hold of your curls, ensuring they look great longer.",
+          "products": []
+        }
+      ]
+    }
+  },
+  {
+    "profile": {
+      "texture": "4C",
+      "density": "high",
+      "porosity": "high",
+      "concern_text": "My hair snaps when I detangle."
+    },
+    "plan": {
+      "plan_id": "d730c11a-ddce-4772-af7f-d37cd06c4433",
+      "status": "ready",
+      "created_at": "2026-09-17T16:55:39.491061Z",
+      "you_told_us": "My hair snaps when I detangle.",
+      "summary": "This plan focuses on repairing and strengthening high-density, high-porosity 4C hair. It includes a gentle cleanse, a protein treatment, and sealing in moisture to address breakage and enhance hair health.",
+      "concerns": [
+        {
+          "code": "breakage_active",
+          "label": "Active breakage"
+        }
+      ],
+      "climate_note": null,
+      "steps": [
+        {
+          "order": 1,
+          "step": "gentle_cleanse",
+          "title": "Gentle cleanse",
+          "why": "A gentle cleanse helps remove dirt and buildup without stripping the hair of its natural oils, which is essential for maintaining moisture and preventing further breakage.",
+          "products": []
+        },
+        {
+          "order": 2,
+          "step": "protein_treatment",
+          "title": "Protein treatment",
+          "why": "A protein treatment is crucial for reinforcing the hair structure, especially for high-porosity hair that is prone to breakage. It helps to rebuild and strengthen the hair strands.",
+          "products": []
+        },
+        {
+          "order": 3,
+          "step": "moisture_seal",
+          "title": "Seal in moisture",
+          "why": "Sealing in moisture is important to lock hydration into the hair, preventing dryness and brittleness, which can lead to breakage. This step ensures that the hair remains soft and manageable.",
+          "products": []
+        }
+      ]
+    }
+  },
+  {
+    "profile": {
+      "texture": "2C",
+      "density": "low",
+      "porosity": null,
+      "concern_text": ""
+    },
+    "plan": {
+      "plan_id": "8702ae29-19c9-49cd-8635-2c76448e3e63",
+      "status": "ready",
+      "created_at": "2026-09-17T16:55:50.272214Z",
+      "you_told_us": null,
+      "summary": "This plan outlines a routine for maintaining defined waves in 2C textured hair. It includes cleansing, conditioning, moisturizing, and styling steps to achieve healthy, well-defined curls.",
+      "concerns": [],
+      "climate_note": null,
+      "steps": [
+        {
+          "order": 1,
+          "step": "cleanse",
+          "title": "Cleanse",
+          "why": "Cleansing removes dirt, oil, and product buildup from the hair and scalp, preparing it for conditioning.",
+          "products": []
+        },
+        {
+          "order": 2,
+          "step": "condition",
+          "title": "Condition",
+          "why": "Conditioning helps to hydrate and detangle the hair, making it softer and more manageable.",
+          "products": []
+        },
+        {
+          "order": 3,
+          "step": "moisturise",
+          "title": "Moisturise",
+          "why": "Moisturizing adds hydration and helps to maintain the hair's moisture balance, which is essential for defined waves.",
+          "products": [
+            {
+              "sku": "CUP-RMLIC-237",
+              "shopify_id": "577025967265",
+              "variant_id": "341792149065",
+              "handle": "curls-potions-rice-milk-leave-in-conditioner",
+              "name": "Curls & Potions Rice Milk Leave In Conditioner",
+              "price": "80.00",
+              "currency": "AED",
+              "why": "This leave-in conditioner provides moisture and nourishment, helping to define waves without weighing the hair down."
+            },
+            {
+              "sku": "CUB-RLC-237",
+              "shopify_id": "052250121101",
+              "variant_id": "389835345982",
+              "handle": "curls-blueberry-bliss-reparative-leave-in-conditioner",
+              "name": "Curls Blueberry Bliss Reparative Leave In Conditioner",
+              "price": "65.00",
+              "currency": "AED",
+              "why": "This reparative leave-in conditioner helps to strengthen and hydrate the hair, promoting healthy waves."
+            }
+          ]
+        },
+        {
+          "order": 4,
+          "step": "style",
+          "title": "Style",
+          "why": "Styling products help to define and hold the waves in place, enhancing the overall look.",
+          "products": [
+            {
+              "sku": "UFD-SUCUL-237",
+              "shopify_id": "726636823882",
+              "variant_id": "401499356476",
+              "handle": "uncle-funkys-daughter-supercurl",
+              "name": "Uncle Funky's Daughter Supercurl",
+              "price": "95.00",
+              "currency": "AED",
+              "why": "This styling product provides light hold and definition, perfect for enhancing 2C waves."
+            },
+            {
+              "sku": "TRX-CS4HC-237",
+              "shopify_id": "804504320558",
+              "variant_id": "329769789991",
+              "handle": "treluxe-curl-supreme-4-in-1-hydrating-creme",
+              "name": "TréLuxe Curl Supreme™ 4-in-1 Hydrating Crème",
+              "price": "110.00",
+              "currency": "AED",
+              "why": "This hydrating cream offers moisture and definition, helping to create soft, defined waves."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "profile": {
+      "texture": "4A",
+      "density": "medium",
+      "porosity": "medium",
+      "concern_text": "My hair feels waxy and coated."
+    },
+    "plan": {
+      "plan_id": "75d57810-b2dc-43e7-9ad5-6e8aa420a61c",
+      "status": "ready",
+      "created_at": "2026-09-17T16:56:00.822747Z",
+      "you_told_us": "My hair feels waxy and coated.",
+      "summary": "This plan focuses on clarifying, conditioning, and light styling your hair to address the coated feel while maintaining a healthy routine for your 4A texture. Each step is designed to enhance your hair's natural beauty without adding buildup.",
+      "concerns": [
+        {
+          "code": "coated_feel",
+          "label": "Coated feel"
+        }
+      ],
+      "climate_note": null,
+      "steps": [
+        {
+          "order": 1,
+          "step": "clarify",
+          "title": "Clarify",
+          "why": "Clarifying helps remove buildup and impurities from your hair, ensuring that your strands can absorb moisture and products effectively.",
+          "products": []
+        },
+        {
+          "order": 2,
+          "step": "condition",
+          "title": "Condition",
+          "why": "Conditioning replenishes moisture and nutrients, helping to restore softness and manageability to your hair after clarifying.",
+          "products": []
+        },
+        {
+          "order": 3,
+          "step": "light_styler",
+          "title": "Light styling",
+          "why": "Using a light styling product helps define your curls without weighing them down or contributing to buildup, allowing for a natural look.",
+          "products": []
+        }
+      ]
+    }
+  }
+]
