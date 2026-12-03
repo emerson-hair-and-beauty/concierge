@@ -193,8 +193,8 @@ browser.
 
 ## How the response gets built
 
-**Code assembles the envelope. The model fills named prose fields.** This is the rule in
-`CLAUDE.md` — the model is for judgment calls, not for transforms code can do.
+**Code assembles the envelope. The model fills named prose fields.** The model is for
+judgment calls, not for transforms code can do.
 
 Structured, no LLM needed:
 

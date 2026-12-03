@@ -28,6 +28,9 @@ changes, so check a citation before you edit it.
   section 9.11 and phase 2, step 7, except the SQL files). `README.dev.md` is
   deleted. `_chat.txt` is no longer in git, but older commits still hold it
   (D4).
+- `CLAUDE.md` is deleted, so its rules no longer limit this work. The
+  `Dockerfile`, `.dockerignore`, and `.devcontainer/` are deleted too: Render
+  builds with pip (`render.yaml:4-6`), and nothing used the other two.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 
 ---
@@ -83,14 +86,6 @@ design and does not change it (section 7).
 
 ### 2.2 Conflicts to settle before the work starts
 
-- **`CLAUDE.md` rule 5 conflicts with this plan.** The rule says: "Use the model
-  only for judgment calls … not for routing." A ReAct loop uses the model to pick
-  the next step. Your instruction is more recent, so this plan follows it. Rule 5
-  needs new words. A proposal: "The model picks which tool to use. Code enforces
-  the limits, writes the data, and holds the expert rules."
-- **`CLAUDE.md` rule 6 sets a budget of 4,000 tokens for each task.** A rebuild
-  of this size cannot fit in that budget. Change the budget for this work, or
-  treat each phase in section 11 as one task.
 - **A real customer chat is in git.** `_chat.txt` (5,653 bytes, added in commit
   `2cf16a1`) is a WhatsApp export with customer names in it. Phase 2 removes it.
   You must decide if the git history must also change (decision D4).
@@ -138,7 +133,7 @@ design and does not change it (section 7).
 ### 3.3 What runs today
 
 **Live entry points.** The main API is `app/main.py:14-45` (deploy:
-`render.yaml:1-22`, `Dockerfile:1-17`). The Phase 1 plan API is
+`render.yaml:1-22`). The Phase 1 plan API is
 `app/phase1_main.py:13-22` (deploy: `render.phase1.yaml:1-14`).
 `app/main.py:27-34` mounts eight routers.
 
@@ -1079,7 +1074,6 @@ The live site still uses the fixed plan.
    `b9598a5`). After D2, delete `/search` and the files that only it uses.
 2. Delete `clarification_generator.py` and the gate at `pipeline.py:362-371`.
 3. Rewrite the README architecture and the docs in section 9.11.
-4. Update `CLAUDE.md` rules 5 and 6.
 
 **Done when:** the route list holds only the routes that stay. The docs describe
 the code as it is.
