@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from app.services.decision_state.models import ProfileState, EnvironmentalContext
 from app.services.decision_state.pipeline import run_concierge_pipeline
+from app.services.decision_state.turn_record import TurnRecorder, save_turn_in_background
 from app.services.environmental_factors.hard_water_service import get_water_hardness
 from app.services.db_service import get_db
 
@@ -137,12 +138,14 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
 
         full_reply = ""
         shown = _advisor_shown_products[request.session_id]
+        recorder = TurnRecorder(request.user_id, request.session_id)
         try:
             async for line in run_concierge_pipeline(
                 request.user_id, request.session_id, messages, profile, env,
-                shown_product_ids=shown,
+                shown_product_ids=shown, recorder=recorder,
             ):
                 event = json.loads(line)
+                recorder.observe(event)
                 if event.get("type") == "content":
                     full_reply += event.get("content", "")
                 elif event.get("type") == "clarification":
@@ -159,11 +162,15 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
             # the client one clean, parseable event instead.
             print(f"[AdvisorChat] Pipeline failed for session {request.session_id}:")
             print(traceback.format_exc())
+            recorder.observe({"type": "error", "content": traceback.format_exc(limit=3)})
+            save_turn_in_background(recorder.finish())
             yield json.dumps({
                 "type": "error",
                 "content": "Something went wrong generating a response. Please try again.",
             }) + "\n"
             return
+
+        save_turn_in_background(recorder.finish())
 
         if full_reply:
             _append_history(request.session_id, "assistant", full_reply)

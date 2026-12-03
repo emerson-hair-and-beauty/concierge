@@ -344,7 +344,12 @@ async def run_concierge_pipeline(
     env: EnvironmentalContext,
     conversation_summary: str | None = None,
     shown_product_ids: set = None,
+    recorder=None,
 ) -> AsyncGenerator:
+    # `recorder` (a turn_record.TurnRecorder) receives the facts that the stream
+    # does not carry: the signals, the intent, the earlier states, and every
+    # product that the search returned. The stream itself does not change.
+
     # --- Phase 1: Run all input services in parallel ---
     yield json.dumps({"type": "status", "content": "Analysing your situation..."}) + "\n"
 
@@ -356,6 +361,8 @@ async def run_concierge_pipeline(
     signal_snapshot, session_intent = await asyncio.gather(signal_task, intent_task)
 
     print(f"[Pipeline] signal={signal_snapshot} | intent={session_intent}")
+    if recorder:
+        recorder.note("detect_signals", {"signals": signal_snapshot, "intent": session_intent.model_dump()})
 
     # --- Clarification gate: ask if we genuinely can't read the signal ---
     # The thesis step replaces this gate when it is on.
@@ -379,7 +386,13 @@ async def run_concierge_pipeline(
     })
 
     delivered_states = await states_task
+    if recorder:
+        recorder.note("read_history", {"prior_decision_states": sorted(delivered_states)})
     strategy_payload = build_strategy_payload(profile, session_signal, env, session_intent, frozenset(delivered_states))
+    if recorder:
+        # Noted here, not from the "strategy" event: a question turn ends before
+        # that event, but the engine has already chosen a state.
+        recorder.note("build_strategy", strategy_payload.model_dump())
 
     # Save the guest's answer to the last thesis question, also when the engine cannot use it.
     pending = thesis_answers.take_pending(session_id)
@@ -430,6 +443,11 @@ async def run_concierge_pipeline(
     if delivery_plan.product_exposure != "hidden":
         yield json.dumps({"type": "status", "content": "Finding relevant products..."}) + "\n"
         candidate_products = await _fetch_candidate_products(strategy_payload, session_signal=session_signal, shown_product_ids=shown_product_ids or set(), messages=messages)
+        if recorder:
+            recorder.note("search_products", [
+                {"id": p.get("id"), "name": (p.get("metadata") or {}).get("name")}
+                for p in candidate_products
+            ])
 
     # --- Phase 5: Response Composer (LLM call, streamed) ---
     yield json.dumps({"type": "status", "content": "Composing response..."}) + "\n"

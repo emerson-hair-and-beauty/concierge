@@ -158,3 +158,6 @@ vite.config.ts.timestamp-*
 
 # A real customer chat export. Keep it out of git.
 _chat.txt
+
+# Replays of real guest chats (scripts/replay_sessions.py). They hold guest messages.
+data/baselines/

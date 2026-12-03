@@ -38,6 +38,15 @@ changes, so check a citation before you edit it.
   and the tone tests to `tests/test_tone.py`.
 - Section 3.1 now quotes the product limits as they are at `9f7865d`. The
   first version of this plan quoted an older text.
+- Phase 0, step 3 is partly done. `scripts/replay_sessions.py` replays one day
+  of real chats through the pipeline of today, and records each turn in
+  `data/baselines/`, which git ignores. It writes nothing to Supabase.
+- The live advisor chat now records each turn for the `executions` table
+  (`app/services/decision_state/turn_record.py`, `sql/create_executions.sql`),
+  before phase 4a. The record holds the signals, the earlier states, the
+  decision, the delivery plan, the question, every product that the search
+  returned, the products shown, the token use, and the timing. It holds no
+  message text.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 
 ---
@@ -444,7 +453,7 @@ contracts in `app/concierge/contracts.py` do not change.
 |---|---|---|
 | `situation_records` | SituationRecord (§8.3) | Rows are only added. Code changes only the `status` of a row. |
 | `situation_fields` | SituationField (§8.4) | The current state. One row for each field. |
-| `executions` | Execution (§12) | One row for each turn. For now, a JSON column `actions` holds the InvestigationAction list. This table is also the trace. |
+| `executions` | Execution (§12) | One row for each turn. For now, a JSON column `actions` holds the InvestigationAction list. This table is also the trace. It came early: `sql/create_executions.sql`, written by the live chat since phase 0. |
 | `hypotheses` | Hypothesis (§9.1) | For now, a JSON column `assessments` holds the HypothesisAssessment versions. |
 | `evidence` | Evidence (§9.3) | For now, the source fields (`source_type`, `reference`, `published_at`) are on the row. |
 | `evidence_links` | EvidenceLink (§9.4) | One evidence item can support one hypothesis and contradict another. |
@@ -971,8 +980,10 @@ before the previous phase meets its "done when" line.
 1. Add `pytest` config and one command: `python -m pytest tests`.
 2. Convert the PASS/FAIL files in section 9.12 to asserts. Mark live tests so
    they skip with no API key.
-3. Write `scripts/eval/replay_baseline.py`. It sends the A/B scenario set through
-   the pipeline of today and saves every event to `data/baselines/`.
+3. Record the pipeline of today. Partly done: `scripts/replay_sessions.py`
+   replays the focus-group day, and the live chat records each turn in
+   `executions`. Still to do: the three new focus-group cases and the other
+   scenarios in section 10, three runs each.
 
 **Done when:** one command runs all offline tests and exits with code 1 on any
 failure. A baseline file exists with the latency of each turn.
@@ -1027,7 +1038,8 @@ has its own tests. The boundary test passes.
 This phase follows the first two steps of the build order in the design
 (design §15).
 
-1. Create the tables in `sql/create_situation_model.sql` (section 5.2).
+1. Create the tables in `sql/create_situation_model.sql` (section 5.2), except
+   `executions`, which exists already.
 2. Add the Situation Model reads to `get_history`: the current state, the open
    hypotheses, and the open gaps.
 3. Change `detect_signals` for the loop: it reads the full session and the
