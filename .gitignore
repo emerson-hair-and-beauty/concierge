@@ -158,3 +158,6 @@ _chat.txt
 
 # Replays of real guest chats (scripts/replay_sessions.py). They hold guest messages.
 data/baselines/
+
+# Focus-group transcripts. They hold guest names and emails.
+data/focus_group_*
