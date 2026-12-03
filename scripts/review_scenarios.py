@@ -1,34 +1,19 @@
-"""Score real composer output with the tone model, so you can judge the ranking yourself.
+"""The fixed customer cases that the review scripts and the tone tests use.
 
-Every check so far has been circular: the off-brand corpus, the model trained on
-it, and the test sentences used to praise it all came from the same head. A model
-can look excellent on text written to make it look excellent.
-
-This runs the actual pipeline instead. Real prompts, real generations, real
-scores — printed in full so the only question left is the one that matters: does
-the reply Simasia put first actually read better than the one it put last?
-
-Nothing here is asserted automatically. The point is to put real output in front
-of a person, because "sounds like Emerson" is not a thing a test can decide.
-
-Cost: scenarios x candidates generations, plus one embedding each.
-
-Usage:
-    python scripts/evaluate_tone_ranking.py
-    python scripts/evaluate_tone_ranking.py --candidates 5 --scenario climate
+reviews.py and build_blind_review.py generate replies for these cases, and
+tests/test_tone.py checks the judge and the prompt versions against them. They
+came from scripts/evaluate_tone_ranking.py, which was deleted with the Simasia
+tone model.
 """
 
 from __future__ import annotations
 
-import argparse
-import asyncio
 import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services import tone_guard  # noqa: E402
 from app.services.decision_state.jte import resolve_delivery_plan  # noqa: E402
 from app.services.decision_state.models import (  # noqa: E402
     EnvironmentalContext,
@@ -38,11 +23,6 @@ from app.services.decision_state.models import (  # noqa: E402
     ResponseComposerInput,
     StrategyPayload,
     TextureModifiers,
-)
-from app.services.decision_state.response_composer import (  # noqa: E402
-    CANDIDATE_TEMPERATURE,
-    _collect,
-    render_response_prompt,
 )
 
 
@@ -160,68 +140,3 @@ SCENARIOS = {
         message="ive tried everything and nothing works, im honestly ready to just cut it all off",
     ),
 }
-
-
-async def run(name: str, composer_input: ResponseComposerInput, n: int) -> None:
-    prompt = render_response_prompt(composer_input)
-    results = await asyncio.gather(
-        *(_collect(prompt, CANDIDATE_TEMPERATURE) for _ in range(n)),
-        return_exceptions=True,
-    )
-
-    texts = [t for r in results if not isinstance(r, BaseException) for t, _ in [r] if t.strip()]
-    failed = sum(1 for r in results if isinstance(r, BaseException))
-
-    print(f"\n{'=' * 78}")
-    print(f"SCENARIO: {name}")
-    print(f"  user says      : {composer_input.recent_messages[0]['content']}")
-    plan = composer_input.jte_delivery_plan
-    print(f"  decision state : {composer_input.strategy_payload.decision_state}")
-    print(f"  tone / depth   : {plan.tone_profile} / {plan.response_depth}")
-    print(f"{'=' * 78}")
-
-    if not texts:
-        print(f"  all {n} generations failed")
-        return
-    if failed:
-        print(f"  ({failed} of {n} generations failed)")
-
-    scored = sorted(((tone_guard.score(t), t) for t in texts), key=lambda p: -(p[0] or 0))
-
-    for rank, (score, text) in enumerate(scored, 1):
-        marker = "  <-- SHIPPED" if rank == 1 else ""
-        label = f"{score:.3f}" if score is not None else "  n/a"
-        print(f"\n  [{rank}] score {label}{marker}")
-        for line in text.strip().splitlines():
-            if line.strip():
-                print(f"      {line.strip()}")
-
-    values = [s for s, _ in scored if s is not None]
-    if len(values) > 1:
-        print(f"\n  spread across candidates: {max(values) - min(values):.3f}")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Score real composer output.")
-    parser.add_argument("--candidates", type=int, default=4)
-    parser.add_argument("--scenario", choices=sorted(SCENARIOS), default=None)
-    args = parser.parse_args()
-
-    if not tone_guard.is_available():
-        print("Tone model unavailable — nothing to evaluate.")
-        return 1
-
-    chosen = {args.scenario: SCENARIOS[args.scenario]} if args.scenario else SCENARIOS
-    for name, composer_input in chosen.items():
-        asyncio.run(run(name, composer_input, args.candidates))
-
-    print(
-        "\n\nRead the replies, not the numbers. The question is whether [1] is\n"
-        "genuinely better than the last one. If the ordering looks arbitrary, the\n"
-        "model is not ready to gate anything — regardless of what it scored.\n"
-    )
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

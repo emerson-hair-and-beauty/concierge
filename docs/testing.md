@@ -4,13 +4,18 @@ There is no `pytest.ini` or `conftest.py` anywhere in this repo. Nothing in
 `tests/` is pytest-style in practice, even where the filename suggests it.
 Here is what's actually there, grouped by what it really is.
 
-## The 14 `test_*.py` files — read-the-console-output scripts
+> **Note (3 December 2026):** this page is older than several test files, and
+> some files below now use real asserts. `docs/REBUILD_PLAN.md`, section 9.12,
+> has the newer list. `test_decomposer.py` and `test_simasia.py` are deleted,
+> and `test_tone_guard.py` is now `test_tone.py`.
+
+## The `test_*.py` files — read-the-console-output scripts
 
 `test_alerts_e2e.py`, `test_alerts_pipeline.py`, `test_classifiers_new.py`,
-`test_decision_routing.py`, `test_decomposer.py`, `test_enrichment.py`,
+`test_decision_routing.py`, `test_enrichment.py`,
 `test_full_weather.py`, `test_hard_water.py`, `test_phase1.py`,
-`test_session_signals.py`, `test_signal_scenarios.py`, `test_simasia.py`,
-`test_sweat_logic.py`, `test_tone_guard.py`.
+`test_session_signals.py`, `test_signal_scenarios.py`,
+`test_sweat_logic.py`, `test_tone.py`.
 
 Checked directly: **zero of these contain a single `assert` statement.**
 Three define a function named `test_...()` (`test_decomposer.py`,

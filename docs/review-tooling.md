@@ -67,8 +67,7 @@ automatic. Related: `scripts/blind_review_template.py`,
 
 ## Where this feeds back in
 
-`scripts/retrain_tone_from_feedback.py` is the path from these verdicts
-into Simasia's `train_from_feedback()` — see
-[`tone-guard-and-simasia.md`](tone-guard-and-simasia.md). That is also the
-documented way out of the "trained on synthetic data, scored a coin flip"
-problem: real approve/reject data, not generated paraphrases.
+The verdicts used to retrain the Simasia tone model. That model and its
+scripts were deleted on 3 December 2026. The verdicts now guide changes to
+the composer's instructions: `python scripts/reviews.py rejected` lists every
+reply that the expert turned down.

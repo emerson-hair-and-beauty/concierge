@@ -159,21 +159,6 @@ def stats(records: list[dict[str, Any]] | None = None) -> dict[str, list[dict[st
 
 
 def rejected(records: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Every reply a human turned down. The raw material for retraining."""
+    """Every reply a human turned down."""
     source = records if records is not None else load_all()
     return [r for r in source if r.get("verdict") == "no"]
-
-
-def training_pairs(records: list[dict[str, Any]] | None = None) -> list[tuple[str, int]]:
-    """Judged replies as (text, 1 for approved / 0 for rejected).
-
-    Feeds scripts/retrain_tone_from_feedback.py. These are far better negatives
-    than anything hand-written: genuinely rejected, genuinely about hair, and in
-    the exact register the pipeline actually produces.
-    """
-    source = records if records is not None else load_all()
-    return [
-        (r["reply"], 1 if r["verdict"] == "yes" else 0)
-        for r in source
-        if r.get("verdict") in ("yes", "no")
-    ]

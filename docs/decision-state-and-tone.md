@@ -98,8 +98,10 @@ Two things worth knowing if you touch this file:
   against the current version's 5/8. Check `TONE_HANDOFF.md` before
   changing `_RESPONSE_STRUCTURES` or `_SHORT_STRUCTURES` again.
 
-The composer imports `tone_guard` and `tone_rules` — see
-[`tone-guard-and-simasia.md`](tone-guard-and-simasia.md).
+The composer used to import the Simasia tone model (`tone_guard`) for ranked
+and retried replies. That model was deleted on 3 December 2026. The word
+checks (`app/services/tone_rules.py`) and the reply judge
+(`app/services/tone_judge.py`) stay, and the review scripts use them.
 
 ## A second, simpler, also-dead router
 

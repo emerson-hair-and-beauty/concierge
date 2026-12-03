@@ -5,10 +5,9 @@ with them.
 Originally this covered only Supabase-backed session state (signal history,
 decision-state history): best-effort persistence for cross-turn memory, not the
 source of truth for a single turn's response, so an outage should degrade to
-stateless behaviour rather than crash the conversation. The tone guardrail
-(app/services/tone_guard.py) has the same shape — losing it costs reply quality,
-not the reply — so it reports here too, which is why `subsystem` and
-`consequence` are parameters rather than baked into the message.
+stateless behaviour rather than crash the conversation. Other optional
+subsystems can report here too, which is why `subsystem` and `consequence` are
+parameters rather than baked into the message.
 
 Every degradation is logged loudly and recorded so it's visible during testing
 and demos instead of silently eating the outage — session memory loss is a real,

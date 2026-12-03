@@ -1,5 +1,12 @@
 # Emerson tone work — handoff
 
+> **Update (3 December 2026):** the Simasia tone model was deleted:
+> `tone_guard.py`, its model file, `simasia.toml`, and its training scripts.
+> So were the ranked and retried reply modes in the composer, and the two-call
+> writer that lost its test. The word checks (`tone_rules.py`), the reply judge
+> (`tone_judge.py`), and the review scripts stay. The tests are now in
+> `tests/test_tone.py`. The text below is the history, kept as it was.
+
 Everything below was built in one session. Read this before changing anything in
 `app/services/decision_state/response_composer.py`.
 

@@ -27,6 +27,6 @@ httpx
 # Web Push notifications
 pywebpush
 
-# Per-brand tone guardrails for LLM responses and blog-text extraction.
-# 0.3.0 is the floor: pick_best / train_from_labeled do not exist in 0.2.x.
-simasia[urls]==0.3.0
+# Extracts the article text in scripts/build_emerson_simasia_corpus.py. It used to
+# arrive with simasia[urls], which was removed with the Simasia tone model.
+trafilatura

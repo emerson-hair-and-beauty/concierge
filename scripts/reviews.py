@@ -104,7 +104,7 @@ if _duplicates:
 
 
 def cmd_record(args) -> int:
-    from evaluate_tone_ranking import SCENARIOS
+    from review_scenarios import SCENARIOS
 
     from app.services.decision_state import response_composer as rc
 

@@ -1,15 +1,7 @@
-import asyncio
 from typing import AsyncGenerator
 
 from app.agents.llm_call.llm_call import run_llm_agent
-from app.services import tone_guard, tone_rules
 from app.services.decision_state.models import ResponseComposerInput
-
-# Temperature used when sampling several candidates to rank. The single-response
-# path stays at 0.1 for consistency, but ranking N near-identical replies buys
-# nothing — candidates have to actually differ before picking between them means
-# anything, so the sampling path deliberately runs hotter.
-CANDIDATE_TEMPERATURE = 0.7
 
 # ---------------------------------------------------------------------------
 # Tone: warmth only.
@@ -416,88 +408,6 @@ the next step and drop the rest. Never run long to complete the structure.
 
 
 # ---------------------------------------------------------------------------
-# Two-call variant: work out what to say, then say it in Emerson's voice.
-#
-# The single-call prompt asks one model to satisfy about a dozen rule sets at
-# once. That is what produced the clashes an audit of this file turned up: four
-# separate instructions about how to open a reply, five restatements of the
-# resolution rule. When a model cannot obey every instruction it averages them,
-# and an average of several instructions reads as a formula.
-#
-# Splitting means neither call has to average anything. The first sees the
-# diagnosis and none of the voice rules. The second sees the voice rules and no
-# diagnosis, so it cannot tangle them together.
-#
-# The obvious risk is the second call quietly changing the facts, so the
-# comparison in scripts/compare_chained.py checks for that specifically rather
-# than only comparing scores.
-# ---------------------------------------------------------------------------
-
-_SUBSTANCE_PROMPT = """\
-You are working out what a curly hair specialist should tell this customer. Someone
-else will handle the wording, so write plainly and do not worry about style.
-
-─── GCC CLIMATE CONTEXT ───────────────────────────────────────────────────────
-{climate_context}
-Where these apply, they are the cause. Say so. Do not invent a climate factor that
-is not listed above.
-
-─── USER PROFILE ──────────────────────────────────────────────────────────────
-Hair type        : {texture_label} ({texture_type})
-Porosity         : {porosity}
-Density          : {density}
-Texture traits   : {texture_traits}
-Humidity response: {humidity_response}
-Active flags     : {routine_flags}
-
-─── SYSTEM DIAGNOSIS (internal notes) ─────────────────────────────────────────
-Decision state : {decision_state}
-{decision_explanation}
-
-─── THE CONVERSATION ──────────────────────────────────────────────────────────
-{conversation}
-
-─── WHAT TO PRODUCE ───────────────────────────────────────────────────────────
-Cover, in this order: {response_structure}
-Length: {depth_instruction}
-Products: {cta_instruction}
-Exposure: {exposure_instruction}
-{products_section}
-
-Say what is actually happening to this person's hair and what they should do. Name
-the specific cause. Answer what they asked, using their own details. Plain
-sentences, no styling, no internal labels."""
-
-
-_VOICE_PROMPT = """\
-Rewrite the draft below in Emerson's voice.
-
-─── EMERSON CHAT VOICE ────────────────────────────────────────────────────────
-{voice_block}
-
-─── HOW TO DELIVER ────────────────────────────────────────────────────────────
-Tone  : {tone_instruction}
-Length: {depth_instruction}
-Keep this order: {response_structure}
-
-─── THE CUSTOMER'S MESSAGE ────────────────────────────────────────────────────
-{conversation}
-
-─── THE DRAFT ─────────────────────────────────────────────────────────────────
-{draft}
-
-Rewrite it. Keep every fact, every cause, and every recommended action exactly as
-they are: you are changing how this reads, not what it says.
-
-Add nothing. No extra cause, no extra product, no climate factor, no mechanism
-that is not already in the draft above. If the draft does not mention hard water,
-neither do you. Anything you add here is unverified, because you cannot see the
-customer's profile or environment.
-
-Return only the rewritten reply."""
-
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -591,9 +501,6 @@ async def compose_response(
     overrides: dict[str, str] | None = None,
     temperature: float = 0.1,
     prompt_override: str | None = None,
-    candidates: int = 1,
-    tone_floor: float | None = None,
-    max_attempts: int = 2,
 ) -> AsyncGenerator:
     """`overrides` may set any of: brand_framing, voice_block, philosophy_block,
     diagnostic_reasoning_block, task_footer, tone_instruction, depth_instruction,
@@ -601,27 +508,7 @@ async def compose_response(
     falls back to the fixed default (scaffold sections) or the JTE-computed
     value (the four per-decision knobs and response structure).
 
-    `candidates` > 1 generates that many replies and ships the one the Emerson
-    tone model rates most on-brand (see app/services/tone_guard.py). This costs N
-    generations per reply and cannot stream — the full text has to exist before it
-    can be scored — so the winner arrives as a single content chunk. It also
-    emits a final ``{"type": "tone"}`` chunk carrying the score and the full
-    ranking; consumers that only read ``content`` chunks are unaffected.
-
-    `tone_floor` is the cheaper alternative and the one measurement supports:
-    generate one reply, score it, and only regenerate if it falls below the
-    floor — with feedback naming what went wrong. Most turns cost one generation
-    plus one embedding. Evaluated on real pipeline output, the tone model
-    separates on-brand from off-brand well (~0.69) but barely distinguishes
-    already-good replies from each other (0.02–0.09 across candidates), so
-    spending N generations to rank them buys very little. Catching the
-    occasional weak reply is where the signal actually is.
-
-    `candidates` and `tone_floor` are alternatives; if both are set, ranking runs
-    first and the winner is then held to the floor.
-
-    The default keeps the original streaming path exactly as it was: one
-    generation, no embedding calls, no dependency on a trained model."""
+    One generation, streamed."""
     overrides = overrides or {}
 
     prompt = render_response_prompt(composer_input, overrides)
@@ -629,16 +516,6 @@ async def compose_response(
     # canonical template. Production callers do not pass this argument.
     if prompt_override is not None:
         prompt = prompt_override
-
-    if candidates > 1:
-        async for chunk in _compose_ranked(prompt, candidates, temperature, tone_floor):
-            yield chunk
-        return
-
-    if tone_floor is not None:
-        async for chunk in _compose_with_floor(prompt, temperature, tone_floor, max_attempts):
-            yield chunk
-        return
 
     async for chunk in run_llm_agent(prompt, temperature=temperature):
         yield chunk
@@ -669,226 +546,6 @@ def _retry_prompt(prompt: str, guidance: str) -> str:
         f"{guidance}\n"
         "Write the reply again from scratch, correcting this. Do not mention this note."
     )
-
-
-async def _compose_with_floor(
-    prompt: str, temperature: float, floor: float, max_attempts: int
-) -> AsyncGenerator:
-    """Generate, score, and retry with feedback only if the reply falls short.
-
-    Ships the best attempt rather than the last — a retry can come back worse,
-    and having paid for both there is no reason to send the weaker one.
-    """
-    attempts: list[tuple[float | None, str, list[dict]]] = []
-    usage_chunks: list[dict] = []
-    current_prompt = prompt
-    register: str | None = None
-
-    for _ in range(max(1, max_attempts)):
-        text, usage = await _collect(current_prompt, temperature)
-        usage_chunks.extend(usage)
-        if not text.strip():
-            continue
-
-        # Word-list rules first. They are exact where the model is only
-        # approximate — it cannot reliably see a single "likely" — and their
-        # feedback can name the offending word instead of describing a register.
-        violations = tone_rules.check(text)
-
-        result = tone_guard.diagnose(text)
-        if result is None:
-            # No tone model. The lexical rules still apply: they need no model.
-            attempts.append((None, text, violations))
-            if not violations:
-                break
-            current_prompt = _retry_prompt(prompt, tone_rules.guidance(violations))
-            continue
-
-        attempts.append((result["score"], text, violations))
-        if result["score"] >= floor and not violations:
-            break
-
-        register = result["register"]
-        # A concrete broken rule beats a fuzzy register match, so lead with it.
-        feedback = tone_rules.guidance(violations) if violations else result["guidance"]
-        current_prompt = _retry_prompt(prompt, feedback)
-
-    if not attempts:
-        raise RuntimeError("No response was generated.")
-
-    # A clean reply beats a higher-scoring one that breaks an explicit rule —
-    # the rules are Emerson's own, stated outright, and not up for trading off.
-    best_score, best_text, best_violations = max(
-        attempts, key=lambda a: (not a[2], a[0] is not None, a[0] or 0)
-    )
-
-    yield {"type": "content", "content": best_text}
-
-    for chunk in _merged_usage(usage_chunks):
-        yield chunk
-
-    yield {
-        "type": "tone",
-        "score": best_score,
-        "guarded": best_score is not None,
-        "attempts": len(attempts),
-        "passed": (best_score is None or best_score >= floor) and not best_violations,
-        "floor": floor,
-        "register": register,
-        "violations": best_violations,
-    }
-
-
-async def _compose_ranked(
-    prompt: str,
-    candidates: int,
-    temperature: float,
-    tone_floor: float | None = None,
-) -> AsyncGenerator:
-    """Generate N replies in parallel, ship the most on-brand one.
-
-    When a floor is set this makes a single corrective retry, not max_attempts of
-    them: N candidates have already been paid for, so the cheaper move is one
-    directed rewrite rather than another round of sampling.
-
-    Generations run concurrently so N candidates cost roughly one generation's
-    latency rather than N. If the tone model is unavailable the first candidate
-    ships unranked — a tone model outage must never cost the user a reply.
-    """
-    # A caller who explicitly raised the temperature meant it; otherwise sampling
-    # at the 0.1 default would produce N copies of the same reply.
-    sampling_temperature = CANDIDATE_TEMPERATURE if temperature <= 0.1 else temperature
-
-    results = await asyncio.gather(
-        *(_collect(prompt, sampling_temperature) for _ in range(candidates)),
-        return_exceptions=True,
-    )
-
-    texts: list[str] = []
-    usage_chunks: list[dict] = []
-    failures = [r for r in results if isinstance(r, BaseException)]
-    for result in results:
-        if isinstance(result, BaseException):
-            continue
-        text, usage = result
-        if text.strip():
-            texts.append(text)
-        usage_chunks.extend(usage)
-
-    if not texts:
-        # Every candidate failed. Surface the first error rather than yielding an
-        # empty reply that looks like the model simply had nothing to say.
-        raise failures[0] if failures else RuntimeError("No candidate responses were generated.")
-
-    best = tone_guard.pick_best(texts)
-
-    # Ranking only orders candidates against each other, so the winner of a weak
-    # field can still be weak. When a floor is set, hold it to that too.
-    if tone_floor is not None and best["score"] is not None and best["score"] < tone_floor:
-        result = tone_guard.diagnose(best["text"])
-        if result is not None:
-            retry, usage = await _collect(_retry_prompt(prompt, result["guidance"]), temperature)
-            usage_chunks.extend(usage)
-            retry_score = tone_guard.score(retry) if retry.strip() else None
-            if retry_score is not None and retry_score > best["score"]:
-                best = {**best, "text": retry, "score": retry_score}
-
-    yield {"type": "content", "content": best["text"]}
-
-    for chunk in _merged_usage(usage_chunks):
-        yield chunk
-
-    yield {
-        "type": "tone",
-        "score": best["score"],
-        "guarded": best["guarded"],
-        "candidates": len(texts),
-        "ranked": best["ranked"],
-        "passed": tone_floor is None or (best["score"] is not None and best["score"] >= tone_floor),
-        "floor": tone_floor,
-    }
-
-
-def _merged_usage(chunks: list[dict]) -> list[dict]:
-    """Sum token usage per model so N candidates report their true combined cost."""
-    totals: dict[str, dict[str, int]] = {}
-    for chunk in chunks:
-        model = chunk.get("model", "unknown")
-        usage = chunk.get("usage", {})
-        running = totals.setdefault(
-            model, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
-        )
-        for field in running:
-            running[field] += usage.get(field, 0)
-
-    return [
-        {"type": "token_usage", "model": model, "usage": usage}
-        for model, usage in totals.items()
-    ]
-
-
-def render_substance_prompt(composer_input: ResponseComposerInput) -> str:
-    """First call of the chain: what to say, with none of the voice rules."""
-    profile = composer_input.profile_state
-    payload = composer_input.strategy_payload
-    plan = composer_input.jte_delivery_plan
-    decision_state = payload.decision_state or "balanced_routine_first"
-
-    return _SUBSTANCE_PROMPT.format(
-        climate_context=_build_climate_context(composer_input),
-        texture_label=profile.texture_label,
-        texture_type=profile.texture_type,
-        porosity=profile.porosity,
-        density=profile.density,
-        texture_traits=_build_texture_traits(composer_input),
-        humidity_response=profile.humidity_response or "not specified",
-        routine_flags=", ".join(profile.routine_flags) or "none",
-        decision_state=decision_state,
-        decision_explanation=_DECISION_EXPLANATIONS.get(decision_state, "Proceed with standard advisory."),
-        conversation=_build_conversation_block(composer_input.recent_messages),
-        response_structure=_resolve_structure(plan),
-        depth_instruction=_DEPTH_INSTRUCTIONS.get(plan.response_depth, ""),
-        cta_instruction=_CTA_INSTRUCTIONS.get(plan.cta_pressure, ""),
-        exposure_instruction=_EXPOSURE_INSTRUCTIONS.get(plan.product_exposure, ""),
-        products_section=_build_products_section(composer_input),
-    )
-
-
-def render_voice_prompt(composer_input: ResponseComposerInput, draft: str) -> str:
-    """Second call of the chain: how to say it, with none of the diagnosis."""
-    plan = composer_input.jte_delivery_plan
-    return _VOICE_PROMPT.format(
-        voice_block=_VOICE_BLOCK,
-        tone_instruction=_TONE_INSTRUCTIONS.get(plan.tone_profile, ""),
-        depth_instruction=_DEPTH_INSTRUCTIONS.get(plan.response_depth, ""),
-        # Without this the rewrite scrambled the draft's ordering: the judge
-        # scored follows_structure 3.2 for the chain against 5.0 for one call.
-        response_structure=_resolve_structure(plan),
-        conversation=_build_conversation_block(composer_input.recent_messages),
-        draft=draft.strip(),
-    )
-
-
-async def compose_chained(
-    composer_input: ResponseComposerInput,
-    temperature: float = 0.7,
-) -> dict:
-    """Run both calls and return the draft alongside the final reply.
-
-    Returns ``{"draft", "text", "usage"}``. The draft is kept so a caller can
-    check whether the voice pass altered the facts, which is the specific way
-    this approach can fail.
-    """
-    draft, usage_a = await _collect(render_substance_prompt(composer_input), temperature)
-    if not draft.strip():
-        raise RuntimeError("The substance call produced nothing.")
-
-    final, usage_b = await _collect(render_voice_prompt(composer_input, draft), temperature)
-    if not final.strip():
-        # Better a plain correct reply than no reply.
-        return {"draft": draft, "text": draft, "usage": _merged_usage(usage_a)}
-
-    return {"draft": draft, "text": final, "usage": _merged_usage(usage_a + usage_b)}
 
 
 def render_response_prompt(

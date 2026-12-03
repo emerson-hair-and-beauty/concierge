@@ -31,6 +31,13 @@ changes, so check a citation before you edit it.
 - `CLAUDE.md` is deleted, so its rules no longer limit this work. The
   `Dockerfile`, `.dockerignore`, and `.devcontainer/` are deleted too: Render
   builds with pip (`render.yaml:4-6`), and nothing used the other two.
+- The two-call writer and `scripts/compare_chained.py` are deleted (D6). So is
+  the Simasia tone model: `tone_guard.py`, `tone_registers.py`, the model file,
+  `simasia.toml`, 5 scripts, and the ranked and retried reply modes in the
+  composer. The shared review cases moved to `scripts/review_scenarios.py`,
+  and the tone tests to `tests/test_tone.py`.
+- Section 3.1 now quotes the product limits as they are at `9f7865d`. The
+  first version of this plan quoted an older text.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 
 ---
@@ -108,7 +115,7 @@ design and does not change it (section 7).
 |---|---|
 | The concierge jumps to buildup. It does not look at the porosity, the density, or what the guest already tried. | The signal detector sees only the last 10 messages and no profile (`app/services/session_signal/session_signal_service.py:15`, `signal_detector.py:118-123`). The engine then turns `buildup_present` or `coated_feel` into `reset_first` (`decision_engine.py:76-82`). The profile can only shape the result after the signal fires. Also, a hair type that the app does not have becomes "3B", and an unknown porosity or density becomes "medium" (`app/api/advisor_chat.py:88-94`). The engine then treats these guesses as facts. |
 | It ignores "I clarified last week." | The signal `clarified_recently` exists (`app/services/decision_state/models.py:33`), and the engine uses it (`decision_engine.py:69-82`). The detector did not set it. A separate small model reads the chat without the full context. |
-| It shows one product for each step. | The JTE sets `product_exposure = "selective"` on almost every path (`jte.py:37-121`). The writer then gives the model only the first product (`response_composer.py:571`) and says "You may reference one product only" (`response_composer.py:75`). The search keeps only 5 products for the whole turn (`pipeline.py:302`). |
+| It shows one product for each step. | The JTE sets `product_exposure = "selective"` on almost every path (`jte.py:37-121`). For "selective", the writer passes at most 3 products (`response_composer.py:571`) and says "You may reference up to three products, one per routine step" (`response_composer.py:75`). The search keeps only 5 products for the whole turn, and it does not search each routine step (`pipeline.py:302`). |
 
 ### 3.2 Problems in the code
 
@@ -117,14 +124,14 @@ design and does not change it (section 7).
 | One file fixes the order of every step, so a change to one step can break the turn. | `pipeline.py:339-461` |
 | Three chat systems, and four files that look like orchestrators. | Section 3.3; `docs/chat-orchestration.md:3-56` |
 | Dead code with no callers. | Section 9 marks each file with **DELETE**. |
-| Private names are imported across modules. | `thesis_reasoner.py:27` imports `_DECISION_EXPLANATIONS`; `app/services/plans/generator.py:88` imports `_DETECTION_PROMPT`; `dashboard.py:25, 33` import `_STRUCTURAL_PRIORITY_STATES` and `_fetch_candidate_products`; `scripts/train_emerson_tone.py` and `scripts/check_corpus_separation.py` import `_artifact_path`, `_embedding_key`, and `_read_config` from `tone_guard.py` |
+| Private names are imported across modules. | `thesis_reasoner.py:27` imports `_DECISION_EXPLANATIONS`; `app/services/plans/generator.py:88` imports `_DETECTION_PROMPT`; `dashboard.py:25, 33` import `_STRUCTURAL_PRIORITY_STATES` and `_fetch_candidate_products` |
 | Services import from the API layer. | `app/services/db_service.py:7` imports `app.api.models.HairEvent`; `app/agents/orchestrator.py:8` imports `_build_profile` from `app.api.advisor_chat` |
 | The same list is in two places. | `SIGNAL_NAMES` at `signal_detector.py:6-15` and `signal_state.py:9-18` |
 | Three dictionaries describe the same 8 decision states. | `pipeline.py:30-39` (search words), `response_composer.py:154` (notes for the writer), `thesis_reasoner.py:35-42` (the cause of each path) |
 | A read path can delete the product index. | `app/pinecone_config.py:30-39` deletes and creates the index again when the size is not 384. |
 | A route returns a coroutine, not a result. | `app/api/search.py:20` calls the async `query_products` without `await`. |
 | A wrapper ignores its arguments. | `app/agents/llm_call/llm_call.py:4` takes `model` and `max_retries` and ignores both. |
-| The tone check is not in the live path. | `pipeline.py:448` calls `compose_response` with no `tone_floor` and no `candidates`, so `tone_guard` and `tone_rules` never run on live replies (`response_composer.py:633-644`). |
+| The word checks are not in the live path. | `pipeline.py:448` calls `compose_response`, which streams one generation. `tone_rules` never runs on live replies. |
 | Climate advice cannot use the weather. | `advisor_chat.py:108-118` never sets `humidity_level`. `climate_control_first` can fire only from the profile (`decision_engine.py:355-358`). |
 | A conversation summary is never passed. | `run_concierge_pipeline` accepts `conversation_summary` (`pipeline.py:345`). `advisor_chat.py:142-145` never sends it. |
 | Tests do not fail loud. | 11 `test_*.py` files have no `assert`. They print PASS or FAIL. There is no single test command (section 9.12). |
@@ -206,8 +213,9 @@ them. It does not rewrite them.
   the facts survived the second call (`data/reports/chained_comparison_v2.md:3-5`).
 - The question rules (`thesis_reasoner.py:177-195`): a maximum of 2 questions in
   a row, at least 2 tap options, and a lead-in sentence.
-- The tone tools: `tone_rules.py`, `tone_guard.py` with its trained model, and
-  `tone_judge.py` (a `gpt-5` judge for offline tests, `tone_judge.py:48`).
+- The tone tools: `tone_rules.py` (the word checks) and `tone_judge.py` (a
+  `gpt-5` judge for offline tests, `tone_judge.py:48`). The Simasia tone model
+  is deleted.
 - The tables `chat_messages`, `signal_events`, `decision_state_events`, and
   `thesis_answers`.
 
@@ -396,8 +404,9 @@ The loop sends the same event types as today. The order changes a little.
    focus-group message.
 3. **One product for each step.** The model calls `search_products` once for each
    routine step. `compose_response` takes up to 3 products for each step
-   (decision D3). The two limits in the writer go away: `response_composer.py:571`
-   and `response_composer.py:75`. The JTE keeps its four exposure levels, but each
+   (decision D3). The two limits in the writer change: the cap of 3 products
+   (`response_composer.py:571`) and "one per routine step"
+   (`response_composer.py:75`). The JTE keeps its four exposure levels, but each
    level now sets a number of products for each step, not a total of one.
 
 ---
@@ -522,8 +531,8 @@ decides that (section 6.4).
 splits each post into passages and loads them into the Pinecone index, in the
 namespace `emerson_blogs`, apart from the products. It uses the same embedding
 model as the products (`text-embedding-3-small`, 384 dimensions). Each passage
-keeps its link and its post date. Do not move the blog file: `simasia.toml:25`
-and `scripts/train_emerson_tone.py:87` read it from its path.
+keeps its link and its post date. If you move the blog file, also change
+`scripts/build_emerson_simasia_corpus.py:23`, which writes it.
 
 > **Caution:** the blog posts name products. For example, line 9 names
 > "Kinky-Curly Curling Custard". The model must take products only from
@@ -679,7 +688,7 @@ app/
     resilience.py            no change
   services/
     alerts/, plans/, recommendations/    kept, not part of the chat
-    tone/                    tone_rules, tone_guard, tone_judge, tone_registers
+    tone/                    tone_rules, tone_judge
     review/                  prompt_version, review_store
 scripts/
   eval/  tone/  review/  catalogue/  phase1/  demo/
@@ -777,11 +786,11 @@ Labels:
 | `texture_modifiers.py:1-26` | TOOL | Part of `build_strategy`. |
 | `stock_check.py:1-69` | TOOL | Part of `search_products` (the "resync" in your list). The memory cache (`:28`) stays. |
 | `response_composer.py:25-206` the instruction tables | TOOL | `compose_response`. `_DECISION_EXPLANATIONS` (`:154`) moves to `knowledge/decision_states.py`. |
-| `response_composer.py:63-78` CTA and exposure | FIX | Line 75 says "one product only". Rewrite it per D3. |
+| `response_composer.py:63-78` CTA and exposure | FIX | Line 75 allows only one product for each routine step. Rewrite it per D3. |
 | `response_composer.py:219-357` voice blocks | TOOL | `compose_response`. No text change in this rebuild. Tone work stays separate. |
 | `response_composer.py:365-416` single-call prompt | TOOL + FIX | `compose_response`, `advise` mode. Add one slot for the handover (section 6.5). |
 | `response_composer.py:436-498, 830-891` two-call variant | KEEP (offline) | It lost the test (`data/reports/chained_comparison_v2.md:3-5`). Only `scripts/compare_chained.py` uses it. Delete it after D6 if nobody needs it. |
-| `response_composer.py:564-582` products section | FIX | Remove `limit = 1` at `:571`. Group the products by step. |
+| `response_composer.py:564-582` products section | FIX | Change the total cap of 3 at `:571` to a cap for each step. Group the products by step. |
 | `response_composer.py:589-811` ranked and floor modes | KEEP | `scripts/evaluate_tone_ranking.py` uses them. The A/B test can turn on the floor mode as a third arm. |
 | `models.py:1-182` | KEEP | Becomes `app/concierge/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
 | `decision_state_history.py:1-68` | TOOL + HARNESS | The read (`:67`) moves to `get_history`. The write stays in the harness and runs after advice. |
@@ -914,7 +923,8 @@ Labels:
 ## 10. The A/B test
 
 `scripts/eval/compare_engines.py` follows the pattern of
-`scripts/compare_chained.py`. It sends the same conversations through both
+`scripts/compare_chained.py`, which is deleted but kept in git at commit
+`9f7865d`. It sends the same conversations through both
 engines, three times each, because the model gives different answers on each run.
 
 **Scenario set:**
@@ -1109,6 +1119,6 @@ the code as it is.
 | D3 | How many products for each routine step? | Up to 3 for each step, for a maximum of 3 steps. `hidden` stays at 0. |
 | D4 | `_chat.txt` holds a real customer chat. Untrack it only, or also rewrite the git history? | It is untracked since 3 December 2026, and `.gitignore` keeps it out. Still open: a history rewrite. It changes every commit hash, so do it only if the repo is shared outside the team. |
 | D5 | Do you confirm the switch criteria in section 10? | Confirm them. The `executions` table holds the trace, so no separate trace table is necessary. |
-| D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Yes, after the A/B test. It lost its test. |
+| D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Done. It was deleted on 3 December 2026. The result of its test stays in `data/reports/chained_comparison_v2.md`. |
 | D7 | Do you rebuild in TypeScript, in a new codebase? | The design assumes Python and Pydantic (design §14), and this plan follows it. A new codebase suits the A/B test, because the old app stays as the control. If you choose TypeScript, record the answers of the Python engine and JTE for many sample inputs. The TypeScript tools must give the same answers before the switch. The tools stay the same. The folder layout and phases 1 to 3 change. |
 | D8 | Who writes the readiness requirements for each decision state? | I draft them from the engine rules and the focus-group problems. Rita approves them before phase 4b. |

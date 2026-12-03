@@ -41,8 +41,10 @@ The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
   cron runs the rules through `POST /api/scenarios/run`. The chat-time code
   is in `app/services/alerts/chat_alerts.py`, but no chat calls it yet.
   Documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
-- **The Simasia tone guard** is tested, but the live reply path does not run
-  it yet. See [`docs/tone-guard-and-simasia.md`](docs/tone-guard-and-simasia.md).
+- **Tone checks** — the word checks (`app/services/tone_rules.py`) and the
+  reply judge (`app/services/tone_judge.py`) serve the review scripts. The
+  live reply path does not run them yet. The Simasia tone model was deleted
+  on 3 December 2026.
 
 - **Recommendations** — a Pinecone-backed product search over Emerson's
   catalog. See [`docs/recommendations.md`](docs/recommendations.md).
@@ -141,7 +143,7 @@ unresolved rather than guessed at:
 - **"Empath" naming — resolved.** "Empath" was the internal name of the old
   `POST /api/chat`. That chat was deleted on 3 December 2026.
 - **The decision-state engine — resolved.** It now serves customers through
-  `POST /api/advisor/chat/stream`. The Simasia tone guard is not live yet.
+  `POST /api/advisor/chat/stream`.
 - **Two tables the code expected didn't exist in Supabase — fixed.** Confirmed
   missing by querying the live database directly (2026-10-21):
   `push_subscriptions` (read/written by

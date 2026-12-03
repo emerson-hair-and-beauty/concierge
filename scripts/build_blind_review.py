@@ -150,7 +150,7 @@ def main() -> int:
         records = [r for r in records if r["scenario"] in wanted]
         if unknown:
             print(f"\nNo recorded replies for: {', '.join(sorted(unknown))}")
-            print("Check the names against evaluate_tone_ranking.SCENARIOS, or run `reviews.py record` first.")
+            print("Check the names against review_scenarios.SCENARIOS, or run `reviews.py record` first.")
 
     records = [r for r in records if not r.get("verdict")]
     if not records:
