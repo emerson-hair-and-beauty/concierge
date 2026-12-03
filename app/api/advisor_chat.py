@@ -32,8 +32,7 @@ from app.services.db_service import get_db
 
 router = APIRouter(tags=["advisor_chat"])
 
-# In-memory chat history for this surface, same pattern as
-# app/web_chat_agent/router.py's _web_chat_history_cache. It is process-local,
+# In-memory chat history for this surface. It is process-local,
 # so a cold process reads the saved transcript back from chat_messages.
 _advisor_history_cache: Dict[str, List[Dict[str, str]]] = defaultdict(list)
 

@@ -275,22 +275,19 @@ async def main():
     for row in fetch_alert_log():
         print(f"  • {row['alert_type']:<28} [{row['source_type']}]  sent_at={row['sent_at']}")
 
-    # --- Optional Pass 2: orchestrator wiring --------------------------------
+    # --- Optional Pass 2: the chat alerts module (calls the signal model) -----
     if "--with-orchestrator" in args:
-        header("Optional — orchestrator wiring (Gemini-dependent)")
+        header("Optional — chat alerts module (model-dependent)")
         try:
-            from app.web_chat_agent.orchestrator import orchestrate_web_chat
+            from app.services.alerts.chat_alerts import stream_chat_alerts
+            messages = [{"role": "user", "content": "is my hair really salty after the beach today?"}]
             events = []
-            async for event in orchestrate_web_chat(
-                [], "is my hair really salty after the beach today?",
-                session_id=SESSION_ID, user_id=USER_ID
-            ):
+            async for event in stream_chat_alerts(USER_ID, SESSION_ID, messages):
                 events.append(event)
-            alert_events = [e for e in events if e.get("type") == "alert"]
-            info(f"orchestrator emitted {len(events)} event(s), {len(alert_events)} alert(s)")
-            ok("orchestrator ran to completion")
+            info(f"chat alerts emitted {len(events)} alert(s)")
+            ok("chat alerts ran to completion")
         except Exception as e:
-            info(f"orchestrator crashed (likely Gemini 503): {e}")
+            info(f"chat alerts crashed (likely a model outage): {e}")
             info("alerts pipeline itself is healthy — see passes above")
 
     # --- Summary --------------------------------------------------------------

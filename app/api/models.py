@@ -65,23 +65,6 @@ class HairEvent(BaseModel):
     # Metadata
     created_at: str = Field(default_factory=lambda: datetime.utcnow().isoformat())
 
-class ChatRequest(BaseModel):
-    """Input schema for POST /api/chat"""
-    user_id: str
-    message: str
-    session_id: str
-
-class ChatResponse(BaseModel):
-    """Output schema for POST /api/chat"""
-    message: str
-    handoff: bool = Field(default=False, description="True if ready for slider input")
-    target_vital: Optional[str] = Field(None, description="Which vital to collect: moisture|definition|scalp|breakage")
-    session_id: str
-    
-    # Backend-generated diagnostic data (populated only when handoff is True)
-    summary: Optional[str] = Field(None, description="Dense diagnostic summary of the chat")
-    keywords: List[str] = Field(default_factory=list, description="Extracted technical hair terms")
-
 class SaveEventRequest(BaseModel):
     """Input schema for POST /api/event"""
     user_id: str

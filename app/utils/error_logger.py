@@ -37,7 +37,3 @@ def log_error(
     
     # In a real production app, you might send this to Sentry, CloudWatch, or Datadog
     logger.error(json.dumps(log_payload))
-
-def log_chat_event(event_type: str, session_id: str, message: str):
-    """Log structured chat events for monitoring (hit/miss, etc)"""
-    logger.info(f"[CHAT_EVENT] {event_type} | Session: {session_id} | {message}")
