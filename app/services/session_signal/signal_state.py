@@ -80,8 +80,3 @@ def log_new_signals(
             "They will not be remembered on the next turn."
         ),
     )
-
-
-def get_session_snapshot(session_id: str) -> Dict[str, bool]:
-    active = _get_logged_signals(session_id)
-    return {signal: signal in active for signal in SIGNAL_NAMES}
