@@ -1,15 +1,16 @@
 """Product search for the advisor chat: build the query, search the catalogue,
 apply the expert's first choices, rerank, and keep products that are in stock.
 
-Step 6 of the chat (docs/REBUILD_PLAN.md, section 4.4). The pipeline calls
-fetch_candidate_products(). The routine generator reuses rerank_products().
+Step 6 of the chat (docs/REBUILD_PLAN.md, section 4.4). The search_products
+tool calls fetch_candidate_products(). The routine generator reuses
+rerank_products().
 """
 
 import asyncio
 from typing import Dict, List
 
+from app.chat.models import SIGNAL_NAMES
 from app.chat.tools.search_products import stock_check
-from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES
 from app.chat.knowledge.decision_states import SEARCH_TERMS
 from app.core.catalogue import query_products
 

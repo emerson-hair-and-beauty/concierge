@@ -1,7 +1,7 @@
-"""Send one guest turn through today's pipeline and record it, with no Supabase writes.
+"""Send one guest turn through the fixed plan and record it, with no Supabase writes.
 
 replay_sessions.py (real chats) and run_scenarios.py (the scenario set) both
-use it. The pipeline normally saves the signals, the decision states and the
+use it. The fixed plan normally saves the signals, the decision states and the
 thesis answers to Supabase, so that the next turn can read them. MemoryStore
 keeps them in memory instead.
 """
@@ -13,14 +13,12 @@ import json
 from collections import defaultdict
 from unittest.mock import patch
 
-from app.chat import pipeline
-from app.chat.models import EnvironmentalContext, ProfileState
-from app.chat.tools.detect_signals import signal_detector
-from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES
-from app.chat.tools.get_history import session_memory
-from app.chat.turn_record import TurnRecorder
+from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, TurnContext
+from app.chat.situation import read, write
+from app.chat.turn.fixed_plan import run_fixed_plan
+from app.chat.turn.turn_record import TurnRecorder
 
-# The advisor chat sends the last 10 messages as history (app/chat/route.py, _get_history).
+# The advisor chat sends the last 10 messages as history (app/chat/turn/harness.py, load_chat).
 HISTORY_LIMIT = 10
 
 
@@ -48,11 +46,11 @@ class MemoryStore:
 
     @contextlib.contextmanager
     def in_place_of_supabase(self):
-        with patch.object(signal_detector, "get_logged_signals", self.get_logged_signals), \
-             patch.object(signal_detector, "log_new_signals", self.log_new_signals), \
-             patch.object(pipeline, "get_session_decision_states", self.get_session_decision_states), \
-             patch.object(pipeline, "log_decision_state", self.log_decision_state), \
-             patch.object(session_memory, "save_answer", lambda *a, **k: None):
+        with patch.object(read, "get_logged_signals", self.get_logged_signals), \
+             patch.object(write, "log_new_signals", self.log_new_signals), \
+             patch.object(read, "get_session_decision_states", self.get_session_decision_states), \
+             patch.object(write, "log_decision_state", self.log_decision_state), \
+             patch.object(write, "save_answer", lambda *a, **k: None):
             yield
 
 
@@ -64,11 +62,11 @@ async def run_turn(
     env: EnvironmentalContext,
     shown: set[str],
 ) -> tuple[dict, str]:
-    """Send one turn through the pipeline. Return the turn record and the reply text.
+    """Send one turn through the fixed plan. Return the turn record and the reply text.
 
     Call it inside MemoryStore().in_place_of_supabase(). `shown` collects the
     product ids that the turn shows, so a later turn of the same chat prefers
-    new products, as live. Run the turns one at a time: the pipeline prints a
+    new products, as live. Run the turns one at a time: the fixed plan prints a
     lot, and the stdout swap that hides it is not safe for parallel tasks.
     """
     recorder = TurnRecorder(user_id, session_id)
@@ -78,10 +76,8 @@ async def run_turn(
     replay_id = f"replay-{session_id}"
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            async for line in pipeline.run_concierge_pipeline(
-                user_id, replay_id, messages, profile, env,
-                shown_product_ids=shown, recorder=recorder,
-            ):
+            ctx = TurnContext(user_id, replay_id, messages, profile, env, shown_product_ids=shown)
+            async for line in run_fixed_plan(ctx, recorder):
                 event = json.loads(line)
                 recorder.observe(event)
                 if event.get("type") == "content":

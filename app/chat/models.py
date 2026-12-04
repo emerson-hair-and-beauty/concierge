@@ -1,5 +1,6 @@
-from typing import List, Optional
-from pydantic import BaseModel
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ---------------------------------------------------------------------------
@@ -20,6 +21,20 @@ class ProfileState(BaseModel):
     chemical_treatment: Optional[str] = None  # onboarding answer, e.g. "Chemically Treated"
     routine_flags: List[str] = []           # active flags from lookup tables
                                              # e.g. frizz_control, seal_moisture, strong_hold
+
+
+# The signals that the session remembers. The signal detector, the harness, the
+# product search and the routine generator read this one list.
+SIGNAL_NAMES = [
+    "absorption_blocked",
+    "hold_loss",
+    "breakage_active",
+    "buildup_present",
+    "coated_feel",
+    "scalp_sensitivity",
+    "clarified_recently",
+    "chelated_recently",
+]
 
 
 class SessionSignal(BaseModel):
@@ -151,6 +166,45 @@ class JTEDeliveryPlan(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Products: search_products finds them, compose_response names them
+# ---------------------------------------------------------------------------
+
+class ProductMetadata(BaseModel):
+    """The catalogue facts of a product, as scripts/catalogue/index_product_matrix.py
+    writes them to the index. An older index can lack a field or carry another
+    one. Pydantic keeps the other fields as they are."""
+    model_config = ConfigDict(extra="allow")
+
+    content: str = ""
+    sku: str = ""
+    variant_id: str = ""
+    brand: str = ""
+    name: str = ""
+    category: str = ""
+    primary_focus: str = ""
+    hold: str = ""
+    porosity: List[str] = []
+    density: List[str] = []
+    flags: List[str] = []
+    product_url: str = ""
+    image_url: str = ""
+    routine_step: str = ""
+
+
+class Product(BaseModel):
+    """A catalogue product, as the catalogue search returns it (app/core/catalogue.py)."""
+    model_config = ConfigDict(extra="allow")
+
+    id: str
+    content: str = ""
+    metadata: ProductMetadata = Field(default_factory=ProductMetadata)
+
+    def as_dict(self) -> Dict:
+        """The product as the catalogue gave it: only the fields that it had."""
+        return self.model_dump(exclude_unset=True)
+
+
+# ---------------------------------------------------------------------------
 # Layer 4: Response Composer Input (everything the composer needs)
 # ---------------------------------------------------------------------------
 
@@ -180,3 +234,23 @@ class ClarificationOption(BaseModel):
 class ClarificationRequest(BaseModel):
     question: str
     options: List[ClarificationOption]
+
+
+# ---------------------------------------------------------------------------
+# The turn: the facts that every tool can read (docs/REBUILD_PLAN.md, section 8.2)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class TurnContext:
+    """The facts of one chat turn. Every tool reads them, and no tool changes them.
+
+    A dataclass, not a Pydantic model, so that the tools see the same objects as
+    the caller, not copies. The harness adds to shown_product_ids after a turn.
+    """
+    user_id: str
+    session_id: str
+    messages: List[Dict[str, str]]
+    profile: ProfileState
+    env: EnvironmentalContext
+    shown_product_ids: Set[str] = field(default_factory=set)
+    conversation_summary: Optional[str] = None

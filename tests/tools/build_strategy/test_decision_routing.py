@@ -6,22 +6,18 @@ run as "routing works". These tests check the decision engine, not the detectors
 that feed it.
 
 Run:
-    python -m unittest tests.test_decision_routing -v
+    python -m pytest tests/tools/build_strategy/test_decision_routing.py -v
 """
 
 from __future__ import annotations
 
 import io
-import os
-import sys
 import unittest
 from contextlib import redirect_stdout
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
-from app.chat.tools.build_strategy.decision_engine import build_strategy_payload  # noqa: E402
-from app.chat.models import ProfileState  # noqa: E402
-from tests.routing_cases import (  # noqa: E402
+from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
+from app.chat.models import ProfileState
+from tests.routing_cases import (
     CASES,
     ENV_GCC,
     ENV_HW,

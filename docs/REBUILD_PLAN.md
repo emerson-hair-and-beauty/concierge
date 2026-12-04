@@ -49,7 +49,7 @@ changes, so check a citation before you edit it.
   of real chats through the pipeline of today, and records each turn in
   `data/baselines/`, which git ignores. It writes nothing to Supabase.
 - The live advisor chat now records each turn for the `executions` table
-  (`app/chat/turn_record.py`, `scripts/sql/create_executions.sql`),
+  (`app/chat/turn/turn_record.py`, `scripts/sql/create_executions.sql`),
   before phase 4a. The record holds the signals, the earlier states, the
   decision, the delivery plan, the question, every product that the search
   returned, the products shown, the token use, and the timing. It holds no
@@ -60,8 +60,8 @@ changes, so check a citation before you edit it.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 - Phase 0 is done (4 December 2026). See its progress note in section 11.
 - Phase 2 is done (4 December 2026). See its progress note in section 11.
-- Version 3 of the design is written and approved (4 December 2026). Phase 3
-  is next.
+- Version 3 of the design is written and approved (4 December 2026).
+- Phase 3 is done (4 December 2026). See its progress note in section 11.
 
 ---
 
@@ -254,7 +254,7 @@ them. It does not rewrite them.
 
 Your order of the steps puts the thesis after the situation: chat → situation
 → thesis → strategy. The code runs it the other way round
-(`app/chat/pipeline.py`):
+(`app/chat/turn/fixed_plan.py`):
 
 1. The signal detector turns the chat into 9 yes/no labels.
 2. Mrs Eve's rules turn the labels into a decision state. This decision state is
@@ -360,7 +360,7 @@ The first column is the step in your list.
 
 | Step | Tool | What it does | Comes from | Who calls it | Model or code inside |
 |---|---|---|---|---|---|
-| 1 | `get_history` | Loads the last 10 messages, the curl profile, the environment, and the situation of the guest: the active records, the open guesses, and the past advice. | `app/chat/route.py` (history), `get_history/profile.py`, `get_history/session_memory.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
+| 1 | `get_history` | Loads the situation of the guest: the active records, the open guesses, and the past advice. The harness loads the last 10 messages and the curl profile before the turn starts, because it also saves the messages. | `app/chat/situation/read.py`, `get_history/profile.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
 | 2 | `detect_signals` | Runs the signal detector and the intent detector at the same time. The signal detector also gets the current situation. It returns each label with a quote, and each label that the guest corrected. | `signal_detector.py`, `intent_detector.py` | Code, on every turn (D1) | Model (`gpt-4.1-mini`) |
 | 3 | `generate_thesis` | The thesis step of today. | `thesis_reasoner.py` | `fixed_plan.py` only. In the loop, the model makes the guess itself. | Model (`o3`, low effort) |
 | 3 | `retrieve_evidence` | Takes one or more guesses. Searches the Emerson blog posts for each guess. Returns the passages, each with an id, a link, and a date. | New. Data: `data/simasia/emerson_blog_corpus.txt` | The model, when it wants them | Code (one embedding call for each guess) |
@@ -397,7 +397,7 @@ The model cannot skip these steps.
 | Run the guards, then `delivery_plan`, right after `build_strategy` | `pipeline.py` (`delivery_plan` only) |
 | After two blocks by a guard, use the engine's own pick for the turn | New (section 6.3) |
 | Save the guesses and the facts from `compose_response`. A fact needs a quote that is in the chat, word for word. Each id in the list of a guess must be a record of this guest or a passage from this turn. | New (section 5) |
-| Save an advice record on advice turns: the decision state and the products shown | `session_memory.log_decision_state` (per chat today) |
+| Save an advice record on advice turns: the decision state and the products shown | `app/chat/situation/write.py`, `log_decision_state` (per chat today) |
 | Count the questions in a row from `executions`, and refuse a third question | `thesis_reasoner.py` (in memory today) |
 | Accept product ids only from `search_products` results, never from blog passages | New |
 | Prefer products that were not shown before, from the advice records | `pipeline.py`, `route.py` (in memory today) |
@@ -523,7 +523,7 @@ the table on `customer_id` and `status`.
   this link, and code checks each id in it. A link table waits until we must
   search the links from both sides.
 
-The Pydantic contracts in `app/chat/contracts.py` keep the field names of the
+The Pydantic contracts in `app/chat/models.py` keep the field names of the
 design. Thus a later table can take a category out of this table, and the
 contracts do not change.
 
@@ -772,7 +772,7 @@ app/
   chat/
     route.py                 POST /api/advisor/chat/stream; picks the engine
     search_route.py          POST /search/products
-    contracts.py             the Pydantic models, including the situation record (was models.py)
+    models.py                the Pydantic models and the TurnContext; the situation record comes in phase 4a
     turn/
       fixed_plan.py          the order of today, built from the same tools (was pipeline.py)
       loop.py                the ReAct loop (o3, low effort)
@@ -812,7 +812,7 @@ scripts/
   phase1/  enrichment/
   sql/                       + create_situation_records.sql (new)
 tests/
-  tools/ (new)  loop/ (new)  the other tests stay at the top
+  tools/<tool>/  turn/  loop/ (phase 4b)  the other tests stay at the top
                 (a live test has the `live` mark and runs only with --live)
 ```
 
@@ -827,14 +827,14 @@ Each tool folder holds a `tool.py`, next to the files that do the work:
 
 Rules:
 
-1. A tool can import `app.core`, `app.chat.contracts`, `app.chat.knowledge`,
+1. A tool can import `app.core`, `app.chat.models`, `app.chat.knowledge`,
    and `app.chat.situation.read`. **A tool must not import another tool.**
 2. A tool does not write to the database. It returns data. The harness writes.
    The Situation Model writes are in `app/chat/situation/write.py`, which tools
    cannot import.
 3. A tool does not raise an error to the loop. It returns an `error` field. The
    loop shows the error to the model as an observation.
-4. A test in `tests/loop/test_boundaries.py` reads the imports of each tool and
+4. A test in `tests/tools/test_tool_boundaries.py` reads the imports of each tool and
    fails if rule 1 or rule 2 is broken.
 
 With these rules, a change to one tool can break only that tool and its own tests.
@@ -910,7 +910,7 @@ Labels:
 | `response_composer.py:436-498, 830-891` two-call variant | KEEP (offline) | It lost the test (`data/reports/chained_comparison_v2.md:3-5`). Only `scripts/compare_chained.py` uses it. Delete it after D6 if nobody needs it. |
 | `response_composer.py:564-582` products section | FIX | Change the total cap of 3 at `:571` to a cap for each step. Group the products by step. |
 | `response_composer.py:589-811` ranked and floor modes | KEEP | `scripts/evaluate_tone_ranking.py` uses them. The A/B test can turn on the floor mode as a third arm. |
-| `models.py:1-182` | KEEP | Becomes `app/chat/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
+| `models.py:1-182` | KEEP | Keeps its name, `app/chat/models.py`, like the models of every other feature. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
 | `decision_state_history.py:1-68` | TOOL + HARNESS | The read (`:67`) moves to `get_history`. The write stays in the harness and runs after advice. For the loop, the past advice is an `advice` record for the guest (section 5.1). |
 | `router.py:1-41` | DELETE | No file imports it. |
 | `decision_state_resolver.py:1-9` | DELETE | Only `router.py` imports it. |
@@ -1195,6 +1195,51 @@ were done on 3 December 2026 (Appendix A).
 **Done when:** the baseline replay gives the same structured events. Each tool
 has its own tests. The boundary test passes.
 
+**Progress (4 December 2026):** phase 3 is done, with no model calls.
+
+- Each tool folder has a `tool.py` with the tool's own `Input` and `Output`
+  models and `async def run(inp, ctx)`. `compose_response` streams, so its
+  `run` yields one `Output` for each piece of the reply.
+  `app/chat/tools/registry.py` lists the seven tools. `TurnContext` (in
+  `app/chat/models.py`) holds the facts of the turn that every tool reads.
+- Data that passes from one tool to the next uses the shared models in
+  `app/chat/models.py`, because a tool never imports another tool:
+  `SessionSignal`, `SessionIntent`, `StrategyPayload`, `JTEDeliveryPlan`, and
+  the new `Product`. No tool passes a loose dict. The thesis model's answer has
+  its own model, `ThesisReasoning`. An answer with the wrong shape now counts
+  as a failed call, so the concierge gives advice without a question. Before,
+  a wrong shape could give a broken question.
+- `app/chat/pipeline.py` became `app/chat/turn/fixed_plan.py`. The new
+  `app/chat/turn/harness.py` does every save: the chat messages, the signals,
+  the decision states, the thesis questions and answers. The route is now
+  thin. `turn_record.py` and `product_cards.py` moved into `app/chat/turn/`.
+- The session memory moved out of `get_history`: `app/chat/situation/read.py`
+  holds the reads and `write.py` the writes. Phase 4a adds the situation
+  records to the same two files.
+- Two imports between tools are gone. `SIGNAL_NAMES` moved to
+  `app/chat/models.py`, so the product search no longer imports the signal
+  detector. The signal detector no longer reads or saves the memory. The
+  harness does, in `remember_signals()`, and `process_session_signals()` is
+  now in the harness for the dashboard and the demo scripts.
+- `app/tracking/alerts/chat_alerts.py` now takes the signal snapshot from its
+  caller. Before, it detected the signals a second time. Nothing calls it yet.
+- `models.py` keeps its name. Section 8.1 called it `contracts.py`, but every
+  other feature has a `models.py`.
+- The check without model calls: before the move,
+  `tests/turn/test_fixed_plan.py` recorded six chats through the old pipeline,
+  with fake models, a fake database and a fake search. The recording
+  (`tests/turn/fixed_plan_golden.json`) holds every event, the turn record,
+  every database write, every search, and a fingerprint of every prompt. The
+  fixed plan matches it exactly. The test also failed, as it must, when a step
+  was broken on purpose. The route list is the same (32 routes).
+- The tests of each tool are in `tests/tools/<tool>/`, and
+  `tests/tools/test_tool_boundaries.py` checks the rules of section 8.2,
+  including that each tool defines its own `Input` and `Output`. 193 offline
+  tests pass.
+- Left for later: the dashboard still reads the composer's private
+  instruction tables. Their names stay private, because the prompt version
+  reads the private names, and a new name would change the version id.
+
 ### Phase 4a: the Situation Model (no change to replies)
 
 1. Write `scripts/sql/create_situation_records.sql` (section 5.2). You run it
@@ -1325,13 +1370,13 @@ sessions were the same before and after.
 | `app/services/resilience.py` | `app/core/resilience.py` |
 | `app/services/environmental_factors/*_service.py` | `app/core/environment.py` |
 | `app/utils/error_logger.py` | `app/core/error_logger.py` |
-| `app/services/decision_state/pipeline.py` | `app/chat/pipeline.py`; the product search moved to `app/chat/tools/search_products/search.py` and `cards.py` |
+| `app/services/decision_state/pipeline.py` | `app/chat/turn/fixed_plan.py` (phase 3); the product search moved to `app/chat/tools/search_products/search.py` and `cards.py` |
 | `app/services/decision_state/models.py` | `app/chat/models.py` |
-| `app/services/decision_state/turn_record.py` | `app/chat/turn_record.py` |
+| `app/services/decision_state/turn_record.py` | `app/chat/turn/turn_record.py` (phase 3) |
 | `advisor_chat.py` `_build_profile`, `_build_environmental_context` | `app/chat/tools/get_history/profile.py` (`build_profile`, `build_environment_context`) |
-| `app/services/session_signal/signal_state.py` | `app/chat/tools/get_history/session_memory.py` |
-| `app/services/decision_state/decision_state_history.py` | `app/chat/tools/get_history/session_memory.py` |
-| `app/services/thesis/thesis_answers.py` | `app/chat/tools/get_history/session_memory.py` |
+| `app/services/session_signal/signal_state.py` | `app/chat/situation/read.py` and `write.py` (phase 3) |
+| `app/services/decision_state/decision_state_history.py` | `app/chat/situation/read.py` and `write.py` (phase 3) |
+| `app/services/thesis/thesis_answers.py` | `app/chat/situation/write.py` (phase 3) |
 | `app/services/session_signal/*`, `app/services/session_intent/*` | `app/chat/tools/detect_signals/` |
 | `app/services/thesis/thesis_reasoner.py`, `app/services/clarification/clarification_generator.py` | `app/chat/tools/generate_thesis/` |
 | `decision_engine.py`, `texture_modifiers.py` | `app/chat/tools/build_strategy/` |
@@ -1354,7 +1399,7 @@ sessions were the same before and after.
 The folders in `app/chat/tools/` carry the tool names of section 4.4:
 `get_history`, `detect_signals`, `generate_thesis`, `build_strategy`,
 `delivery_plan`, `search_products`, and `compose_response`. The product cards
-are harness work (section 4.5), so they are in `app/chat/product_cards.py`.
+are harness work (section 4.5), so they are in `app/chat/turn/product_cards.py`.
 The registry and the tool contracts of section 8.2 come with the loop. For
 now, `get_history` also holds the writes for its tables; the plan moves those
 writes to the harness.

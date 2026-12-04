@@ -4,7 +4,7 @@ The stock check removes sold-out products, and never removes a product without a
 Why: a guest must not get a product they cannot buy. But a slow or blocked shop must
 not empty the product list either, so a product without a clear answer stays.
 
-Run from the project root: python -m pytest tests/test_stock_check.py
+Run from the project root: python -m pytest tests/tools/search_products/test_stock_check.py
 """
 import asyncio
 import unittest

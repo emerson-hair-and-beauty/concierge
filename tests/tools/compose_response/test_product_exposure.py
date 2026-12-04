@@ -3,7 +3,7 @@ The composer shows one product on every selective turn. That cut the expert's
 shampoo-and-conditioner pairs down to the shampoo alone. These tests pin the
 new wider exposure: a selective turn sees up to three products.
 
-Run from the project root: python -m pytest tests/test_product_exposure.py
+Run from the project root: python -m pytest tests/tools/compose_response/test_product_exposure.py
 """
 import unittest
 

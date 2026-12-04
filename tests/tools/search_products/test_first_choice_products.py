@@ -9,7 +9,7 @@ and the search alone picked one by its name. The expert sets the first products:
 - Minerals: the chelating Come Clean shampoo, matched by catalogue identity, not name text.
 - Repair: the Blueberry Bliss Reparative Mask, then the Innersense Repair Mask.
 
-Run from the project root: python -m pytest tests/test_first_choice_products.py
+Run from the project root: python -m pytest tests/tools/search_products/test_first_choice_products.py
 """
 import unittest
 

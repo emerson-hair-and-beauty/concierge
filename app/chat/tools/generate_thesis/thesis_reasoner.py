@@ -15,7 +15,9 @@ The step is on by default. Set THESIS_CLARIFY=0 to turn it off. When it is off,
 the pipeline uses the old clarification gate.
 """
 import os
-from typing import Dict, List
+from typing import Dict, List, Optional
+
+from pydantic import BaseModel
 
 from app.core.llm import generate_reasoning_json
 from app.chat.models import (
@@ -30,6 +32,26 @@ THESIS_CLARIFY = os.getenv("THESIS_CLARIFY", "1") == "1"
 MAX_QUESTIONS = 2
 
 # THESIS_PATHS and RIVAL_PATHS live in app/chat/knowledge/decision_states.py.
+
+
+class ThesisReasoning(BaseModel):
+    """The model's answer: the JSON keys at the end of _PROMPT. Code adds `thesis`.
+
+    An answer with the wrong shape counts as a failed call: the concierge gives
+    advice without a question.
+    """
+    rival: Optional[str] = None
+    deciding_fact: Optional[str] = None
+    already_known: List[str] = []
+    confidence: Optional[str] = None          # "low", "medium" or "high"
+    decision: Optional[str] = None            # "ask" or "advise"
+    decision_reason: Optional[str] = None
+    user_wants_answer: bool = False
+    symptoms: List[str] = []
+    lead_in: Optional[str] = None
+    question: Optional[str] = None
+    options: List[str] = []
+    thesis: Optional[str] = None              # the engine's path, set by code, never by the model
 
 # Questions asked in a row for each session. The count goes back to 0 when the
 # concierge gives advice. It lives in memory, like the advisor chat history.
@@ -202,6 +224,7 @@ async def run_thesis_step(
         return {}, None
     try:
         reasoning = await generate_reasoning_json(build_prompt(messages, profile, env, asked, decision_state))
+        ThesisReasoning.model_validate(reasoning)   # an answer with the wrong shape counts as a failure
     except Exception as e:
         print(f"[Thesis] Reasoning failed, the concierge gives advice without it: {e}")
         return {}, None

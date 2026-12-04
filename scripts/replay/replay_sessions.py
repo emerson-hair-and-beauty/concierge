@@ -4,7 +4,7 @@ Phase 0 of docs/REBUILD_PLAN.md needs a starting point: what today's chat
 decides for real guest messages. This script reads the sessions of one day from
 chat_messages, sends each guest message through the same pipeline that the
 advisor chat runs, and records each turn with the same TurnRecorder that the
-live chat uses (app/chat/turn_record.py).
+live chat uses (app/chat/turn/turn_record.py).
 
 Each turn replays on the real transcript. The history is what the guest saw,
 with the replies they really got, cut to the last 10 messages as the live chat

@@ -33,7 +33,7 @@ where it lives.
 - The index does not carry `variant_id` yet. The first-choice matching falls
   back to SKU plus a name hint. A re-index is needed to make the variant id
   authoritative. See `_is_expert_product` in
-  `app/chat/pipeline.py`.
+  `app/chat/tools/search_products/search.py`.
 - The indexer never builds a `chelating` flag. The old flag check was dead code.
   The chelating product list is a short list of one: Kinky-Curly Come Clean.
   Mrs Eve plans a "Chelating" column in the product matrix. Until then, a second

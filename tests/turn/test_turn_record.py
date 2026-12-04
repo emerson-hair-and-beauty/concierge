@@ -10,8 +10,8 @@ Everything here runs offline.
 import unittest
 from unittest.mock import patch
 
-from app.chat import turn_record
-from app.chat.turn_record import TurnRecorder
+from app.chat.turn import turn_record
+from app.chat.turn.turn_record import TurnRecorder
 
 
 def _actions(record, action_type):

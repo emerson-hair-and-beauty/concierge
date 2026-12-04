@@ -1,54 +1,28 @@
-"""
-What the session remembers between turns, saved in Supabase.
+"""Writes of what the concierge remembers about a guest.
 
-- Signals: each signal the guest showed in this session, saved once.
-- Decision states: each decision state the engine served in this session, saved once.
-- Thesis answers: each answer to a thesis question, also the answers the engine
-  cannot use.
+Only the harness (app/chat/turn/harness.py) imports this module. A tool never
+writes to the database (docs/REBUILD_PLAN.md, section 8.2).
 
-A failed read gives an empty memory, and a failed write never stops the chat.
+- Signals: each signal that the guest showed in a chat, saved once.
+- Decision states: each decision state that the engine served in a chat, saved once.
+- Thesis answers: each answer to a thesis question, also the answers that the
+  engine cannot use.
+
+A failed write never stops the chat.
 """
 from datetime import datetime, timezone
 from typing import Dict, List, Set
 
+from app.chat.situation import read
 from app.core.resilience import safe_call
 from app.core.supabase import get_supabase
 
-SIGNAL_TABLE = "signal_events"
-DECISION_STATE_TABLE = "decision_state_events"
 THESIS_ANSWER_TABLE = "thesis_answers"
 
 
 # ---------------------------------------------------------------------------
 # Signals
 # ---------------------------------------------------------------------------
-
-def _get_logged_signals(session_id: str) -> List[str]:
-    def _fetch() -> List[str]:
-        supabase = get_supabase()
-        response = (
-            supabase.table(SIGNAL_TABLE)
-            .select("signal_type")
-            .eq("session_id", session_id)
-            .execute()
-        )
-        return [row["signal_type"] for row in (response.data or [])]
-
-    return safe_call(
-        _fetch,
-        fallback=[],
-        source="signal_state._get_logged_signals",
-        detail=(
-            f"Cannot read prior signals for session={session_id!r}. The concierge "
-            "will lose memory of anything the user mentioned in earlier turns — e.g. "
-            "breakage mentioned once, then forgotten by the next message."
-        ),
-    )
-
-
-def get_logged_signals(session_id: str) -> List[str]:
-    return _get_logged_signals(session_id)
-
 
 def log_new_signals(
     user_id: str,
@@ -58,19 +32,19 @@ def log_new_signals(
 ) -> List[str]:
     """Save each signal in `detected` that is true and not saved yet.
 
-    `detected` holds signal names only. The signal detector removes the other
-    keys first, so this file does not need to know the signal names.
+    `detected` holds signal names only. The harness removes the other keys
+    first, so this file does not need to know the signal names.
     """
     # Callers that already read the logged signals pass them in to skip a second read.
     if already_logged is None:
-        already_logged = _get_logged_signals(session_id)
+        already_logged = read.get_logged_signals(session_id)
 
     def _write() -> List[str]:
         supabase = get_supabase()
         newly_logged = []
         for signal_type, is_present in detected.items():
             if is_present and signal_type not in already_logged:
-                supabase.table(SIGNAL_TABLE).insert({
+                supabase.table(read.SIGNAL_TABLE).insert({
                     "user_id": user_id,
                     "session_id": session_id,
                     "signal_type": signal_type,
@@ -94,29 +68,6 @@ def log_new_signals(
 # Decision states
 # ---------------------------------------------------------------------------
 
-def _get_logged_states(session_id: str) -> List[str]:
-    def _fetch() -> List[str]:
-        supabase = get_supabase()
-        response = (
-            supabase.table(DECISION_STATE_TABLE)
-            .select("decision_state")
-            .eq("session_id", session_id)
-            .execute()
-        )
-        return [row["decision_state"] for row in (response.data or [])]
-
-    return safe_call(
-        _fetch,
-        fallback=[],
-        source="decision_state_history._get_logged_states",
-        detail=(
-            f"Cannot read prior decision states for session={session_id!r}. "
-            "Repeat-state suppression breaks this turn — e.g. climate_control_first "
-            "may be served again instead of progressing to hold_and_definition_first."
-        ),
-    )
-
-
 def log_decision_state(
     user_id: str,
     session_id: str,
@@ -127,13 +78,13 @@ def log_decision_state(
         return
     # Callers that already read the logged states pass them in to skip a second read.
     if already_logged is None:
-        already_logged = set(_get_logged_states(session_id))
+        already_logged = read.get_session_decision_states(session_id)
     if decision_state in already_logged:
         return
 
     def _write() -> None:
         supabase = get_supabase()
-        supabase.table(DECISION_STATE_TABLE).insert({
+        supabase.table(read.DECISION_STATE_TABLE).insert({
             "user_id": user_id,
             "session_id": session_id,
             "decision_state": decision_state,
@@ -149,10 +100,6 @@ def log_decision_state(
             "This turn's diagnosis will not be remembered on the next turn."
         ),
     )
-
-
-def get_session_decision_states(session_id: str) -> Set[str]:
-    return set(_get_logged_states(session_id))
 
 
 # ---------------------------------------------------------------------------

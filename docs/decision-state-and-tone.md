@@ -98,8 +98,8 @@ checks (`scripts/review/tone_rules.py`) and the reply judge
 
 ## Persistence
 
-`app/chat/tools/get_history/session_memory.py` logs each session's
-`decision_state` values to Supabase's `decision_state_events` table, read back
-via `get_session_decision_states()` — this is what lets the decision engine
-avoid repeating `climate_control_first` twice in one session. Same
-degrade-to-empty-on-outage pattern as the saved signals in the same file.
+`app/chat/situation/write.py` logs each session's `decision_state` values to
+Supabase's `decision_state_events` table, and `app/chat/situation/read.py`
+reads them back via `get_session_decision_states()` — this is what lets the
+decision engine avoid repeating `climate_control_first` twice in one session.
+Same degrade-to-empty-on-outage pattern as the saved signals in the same files.

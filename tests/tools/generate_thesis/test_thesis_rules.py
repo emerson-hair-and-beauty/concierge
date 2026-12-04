@@ -6,7 +6,7 @@ and it must not question the guest without end. A guest who gets 3 questions in 
 or a question after "just tell me", has a worse experience than a guest who gets a best
 guess. These tests fail if a change lets the model's view override those limits.
 
-Run: python -m pytest tests/test_thesis_rules.py
+Run: python -m pytest tests/tools/generate_thesis/test_thesis_rules.py
 """
 import unittest
 

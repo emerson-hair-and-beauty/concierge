@@ -1,0 +1,1926 @@
+{
+ "advice_reset": {
+  "db_writes": [
+   [
+    "decision_state_events",
+    {
+     "decision_state": "reset_first",
+     "session_id": "golden-advice_reset",
+     "user_id": "golden-user"
+    }
+   ],
+   [
+    "signal_events",
+    {
+     "session_id": "golden-advice_reset",
+     "signal_type": "coated_feel",
+     "user_id": "golden-user"
+    }
+   ]
+  ],
+  "model_calls": [
+   [
+    "intent",
+    "4c1912ac2dbb"
+   ],
+   [
+    "reply",
+    "102d48d360bc"
+   ],
+   [
+    "signals",
+    "9ebf94fe3df6"
+   ],
+   [
+    "thesis",
+    "36eb61e2af9a"
+   ]
+  ],
+  "searches": [
+   [
+    "clarifying shampoo remove product and sebum residue deep cleanse silicone free lightweight film remover clarify waxy coating low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    15,
+    null
+   ],
+   [
+    "clarifying shampoo remove product and sebum residue deep cleanse silicone free lightweight film remover clarify waxy coating low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    30,
+    {
+     "$or": [
+      {
+       "category": {
+        "$eq": "Detox"
+       }
+      },
+      {
+       "brand": {
+        "$eq": "As I Am"
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "already_known": [],
+       "confidence": "high",
+       "deciding_fact": "residue",
+       "decision": "advise",
+       "decision_reason": "the guest describes a coating",
+       "lead_in": "",
+       "options": [],
+       "question": "",
+       "rival": "repair_first",
+       "symptoms": [
+        "waxy and coated"
+       ],
+       "thesis": "reset_first",
+       "user_wants_answer": false
+      },
+      "type": "thesis"
+     },
+     {
+      "content": {
+       "decision_state": "reset_first",
+       "jte_input": {
+        "confidence_level": "unsure",
+        "emotional_state": "neutral",
+        "friction_score": "low",
+        "intent_clarity": "high",
+        "journey_state": "diagnosing"
+       },
+       "product_filters": {
+        "forbidden_flags": [
+         "silicone",
+         "heavy_butter",
+         "wax"
+        ],
+        "ideal_hold_level": null,
+        "porosity_match": "low",
+        "required_flags": [
+         "low_buildup_risk"
+        ],
+        "texture_match": "3C",
+        "texture_modifiers": {
+         "definition_difficulty": "high",
+         "fragility_index": "medium",
+         "label": "Tight Curls",
+         "shrinkage_factor": "medium"
+        }
+       },
+       "routine_constraints": {
+        "forbidden_steps": [
+         "heavy_treatment",
+         "oil_pre_poo"
+        ],
+        "mandatory_steps": [
+         "clarify",
+         "condition",
+         "light_styler"
+        ],
+        "step_count_target": 4
+       }
+      },
+      "type": "strategy"
+     },
+     {
+      "content": {
+       "ask_strategy": "proceed_with_best_guess",
+       "cta_pressure": "none",
+       "product_exposure": "selective",
+       "readiness_band": "medium",
+       "readiness_score": 3,
+       "response_depth": "long",
+       "response_mode": "educate",
+       "tone_profile": "expert_calm"
+      },
+      "type": "delivery_plan"
+     },
+     {
+      "content": "Finding relevant products...",
+      "type": "status"
+     },
+     {
+      "content": "Composing response...",
+      "type": "status"
+     },
+     {
+      "content": "Start with the ",
+      "type": "content"
+     },
+     {
+      "content": "Curl Detox Clarifying Shampoo",
+      "type": "content"
+     },
+     {
+      "content": " this week.",
+      "type": "content"
+     },
+     {
+      "model": "fake-writer",
+      "type": "token_usage",
+      "usage": {
+       "completion_tokens": 5,
+       "prompt_tokens": 10
+      }
+     },
+     {
+      "content": [
+       {
+        "brand": "Emerson Lab",
+        "category": "Detox",
+        "id": "p-detox-1",
+        "image": "https://img.example/detox",
+        "name": "Curl Detox Clarifying Shampoo",
+        "primary_focus": "",
+        "url": "https://shop.example/detox"
+       }
+      ],
+      "type": "products"
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": true,
+         "confidence_score": 0.8,
+         "evidence_quote": "waxy and coated",
+         "fallback_used": false,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": false
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": []
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "reset_first",
+        "jte_input": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "silicone",
+          "heavy_butter",
+          "wax"
+         ],
+         "ideal_hold_level": null,
+         "porosity_match": "low",
+         "required_flags": [
+          "low_buildup_risk"
+         ],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "heavy_treatment",
+          "oil_pre_poo"
+         ],
+         "mandatory_steps": [
+          "clarify",
+          "condition",
+          "light_styler"
+         ],
+         "step_count_target": 4
+        }
+       }
+      },
+      {
+       "action_type": "generate_thesis",
+       "output": {
+        "already_known": [],
+        "confidence": "high",
+        "deciding_fact": "residue",
+        "decision": "advise",
+        "decision_reason": "the guest describes a coating",
+        "lead_in": "",
+        "options": [],
+        "question": "",
+        "rival": "repair_first",
+        "symptoms": [
+         "waxy and coated"
+        ],
+        "thesis": "reset_first",
+        "user_wants_answer": false
+       }
+      },
+      {
+       "action_type": "delivery_plan",
+       "output": {
+        "ask_strategy": "proceed_with_best_guess",
+        "cta_pressure": "none",
+        "product_exposure": "selective",
+        "readiness_band": "medium",
+        "readiness_score": 3,
+        "response_depth": "long",
+        "response_mode": "educate",
+        "tone_profile": "expert_calm"
+       }
+      },
+      {
+       "action_type": "search_products",
+       "output": [
+        {
+         "id": "p-detox-1",
+         "name": "Curl Detox Clarifying Shampoo"
+        },
+        {
+         "id": "p-detox-2",
+         "name": "Scalp Detox Scrub"
+        },
+        {
+         "id": "p-scalp-1",
+         "name": "Dry & Itchy Scalp Care Shampoo"
+        },
+        {
+         "id": "p-scalp-2",
+         "name": "Dry & Itchy Scalp Care Conditioner"
+        },
+        {
+         "id": "p-gel-1",
+         "name": "Strong Hold Curl Gel"
+        }
+       ]
+      },
+      {
+       "action_type": "show_products",
+       "output": [
+        {
+         "id": "p-detox-1",
+         "name": "Curl Detox Clarifying Shampoo"
+        }
+       ]
+      },
+      {
+       "action_type": "compose_response",
+       "output": {
+        "reply_chars": 55,
+        "token_usage": [
+         {
+          "model": "fake-writer",
+          "usage": {
+           "completion_tokens": 5,
+           "prompt_tokens": 10
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-advice_reset",
+     "status": "completed",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ },
+ "ask_then_answer": {
+  "db_writes": [
+   [
+    "decision_state_events",
+    {
+     "decision_state": "scalp_calm_first",
+     "session_id": "golden-ask_then_answer",
+     "user_id": "golden-user"
+    }
+   ],
+   [
+    "signal_events",
+    {
+     "session_id": "golden-ask_then_answer",
+     "signal_type": "buildup_present",
+     "user_id": "golden-user"
+    }
+   ],
+   [
+    "signal_events",
+    {
+     "session_id": "golden-ask_then_answer",
+     "signal_type": "scalp_sensitivity",
+     "user_id": "golden-user"
+    }
+   ],
+   [
+    "thesis_answers",
+    {
+     "answer": "Yes, slowly, over three days.",
+     "options": [
+      "Yes, slowly",
+      "No, right away"
+     ],
+     "path_after": "scalp_calm_first",
+     "path_changed": false,
+     "question": "Itching a few days after a wash usually comes from one of two things: a sensitive scalp, or residue. does the itch build up slowly over the days after a wash?",
+     "rival": "reset_first",
+     "session_id": "golden-ask_then_answer",
+     "signals_after": [
+      "buildup_present",
+      "scalp_sensitivity"
+     ],
+     "thesis": "scalp_calm_first",
+     "user_id": "golden-user"
+    }
+   ]
+  ],
+  "model_calls": [
+   [
+    "intent",
+    "361952d23f2c"
+   ],
+   [
+    "intent",
+    "73658a364ec1"
+   ],
+   [
+    "reply",
+    "1cbb1216457e"
+   ],
+   [
+    "signals",
+    "32f58244c14f"
+   ],
+   [
+    "signals",
+    "97b21fc3f9c4"
+   ],
+   [
+    "thesis",
+    "3b0cf4e57e88"
+   ],
+   [
+    "thesis",
+    "c54e6d0df71e"
+   ]
+  ],
+  "searches": [
+   [
+    "sensitive scalp soothing gentle cleanser anti-inflammatory fragrance free scalp cleanse clarify residue removal buildup sebum sensitive scalp gentle soothing mild fragrance free low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    15,
+    null
+   ],
+   [
+    "sensitive scalp soothing gentle cleanser anti-inflammatory fragrance free scalp cleanse clarify residue removal buildup sebum sensitive scalp gentle soothing mild fragrance free low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    30,
+    {
+     "$or": [
+      {
+       "category": {
+        "$eq": "Detox"
+       }
+      },
+      {
+       "brand": {
+        "$eq": "As I Am"
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "already_known": [],
+       "confidence": "medium",
+       "deciding_fact": "when the itch starts",
+       "decision": "ask",
+       "decision_reason": "the rival is open",
+       "lead_in": "Itching a few days after a wash usually comes from one of two things: a sensitive scalp, or residue.",
+       "options": [
+        "Yes, slowly",
+        "No, right away"
+       ],
+       "question": "does the itch build up slowly over the days after a wash?",
+       "rival": "reset_first",
+       "symptoms": [
+        "scalp itches a few days after I wash"
+       ],
+       "thesis": "scalp_calm_first",
+       "user_wants_answer": false
+      },
+      "type": "thesis"
+     },
+     {
+      "content": {
+       "options": [
+        {
+         "label": "Yes, slowly",
+         "signal_hint": null
+        },
+        {
+         "label": "No, right away",
+         "signal_hint": null
+        }
+       ],
+       "question": "Itching a few days after a wash usually comes from one of two things: a sensitive scalp, or residue. does the itch build up slowly over the days after a wash?"
+      },
+      "type": "clarification"
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.7,
+         "evidence_quote": "scalp itches",
+         "fallback_used": false,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": true
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": []
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "scalp_calm_first",
+        "jte_input": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "protein",
+          "heavy_butter",
+          "heavy_oil"
+         ],
+         "ideal_hold_level": null,
+         "porosity_match": "low",
+         "required_flags": [
+          "sulfate_free",
+          "silicone_free"
+         ],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "protein_mask",
+          "heavy_treatment",
+          "heat_style",
+          "manipulation_heavy"
+         ],
+         "mandatory_steps": [
+          "gentle_cleanse",
+          "scalp_treatment",
+          "light_condition"
+         ],
+         "step_count_target": 4
+        }
+       }
+      },
+      {
+       "action_type": "generate_thesis",
+       "output": {
+        "already_known": [],
+        "confidence": "medium",
+        "deciding_fact": "when the itch starts",
+        "decision": "ask",
+        "decision_reason": "the rival is open",
+        "lead_in": "Itching a few days after a wash usually comes from one of two things: a sensitive scalp, or residue.",
+        "options": [
+         "Yes, slowly",
+         "No, right away"
+        ],
+        "question": "does the itch build up slowly over the days after a wash?",
+        "rival": "reset_first",
+        "symptoms": [
+         "scalp itches a few days after I wash"
+        ],
+        "thesis": "scalp_calm_first",
+        "user_wants_answer": false
+       }
+      },
+      {
+       "action_type": "ask_customer",
+       "output": {
+        "options": [
+         {
+          "label": "Yes, slowly",
+          "signal_hint": null
+         },
+         {
+          "label": "No, right away",
+          "signal_hint": null
+         }
+        ],
+        "question": "Itching a few days after a wash usually comes from one of two things: a sensitive scalp, or residue. does the itch build up slowly over the days after a wash?"
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-ask_then_answer",
+     "status": "clarification",
+     "user_id": "golden-user"
+    }
+   },
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "already_known": [],
+       "confidence": "high",
+       "deciding_fact": "when the itch starts",
+       "decision": "advise",
+       "decision_reason": "the answer settles it",
+       "lead_in": "",
+       "options": [],
+       "question": "",
+       "rival": "reset_first",
+       "symptoms": [
+        "itches"
+       ],
+       "thesis": "scalp_calm_first",
+       "user_wants_answer": false
+      },
+      "type": "thesis"
+     },
+     {
+      "content": {
+       "decision_state": "scalp_calm_first",
+       "jte_input": {
+        "confidence_level": "unsure",
+        "emotional_state": "neutral",
+        "friction_score": "low",
+        "intent_clarity": "high",
+        "journey_state": "diagnosing"
+       },
+       "product_filters": {
+        "forbidden_flags": [
+         "protein",
+         "heavy_butter",
+         "heavy_oil"
+        ],
+        "ideal_hold_level": null,
+        "porosity_match": "low",
+        "required_flags": [
+         "sulfate_free",
+         "silicone_free"
+        ],
+        "texture_match": "3C",
+        "texture_modifiers": {
+         "definition_difficulty": "high",
+         "fragility_index": "medium",
+         "label": "Tight Curls",
+         "shrinkage_factor": "medium"
+        }
+       },
+       "routine_constraints": {
+        "forbidden_steps": [
+         "protein_mask",
+         "heavy_treatment",
+         "heat_style",
+         "manipulation_heavy"
+        ],
+        "mandatory_steps": [
+         "gentle_cleanse",
+         "scalp_treatment",
+         "light_condition"
+        ],
+        "step_count_target": 4
+       }
+      },
+      "type": "strategy"
+     },
+     {
+      "content": {
+       "ask_strategy": "one_clarifying_question",
+       "cta_pressure": "soft",
+       "product_exposure": "selective",
+       "readiness_band": "medium",
+       "readiness_score": 3,
+       "response_depth": "medium",
+       "response_mode": "reassure",
+       "tone_profile": "warm_reassuring"
+      },
+      "type": "delivery_plan"
+     },
+     {
+      "content": "Finding relevant products...",
+      "type": "status"
+     },
+     {
+      "content": "Composing response...",
+      "type": "status"
+     },
+     {
+      "content": "Try the ",
+      "type": "content"
+     },
+     {
+      "content": "Dry & Itchy Scalp Care Shampoo",
+      "type": "content"
+     },
+     {
+      "content": " twice a week.",
+      "type": "content"
+     },
+     {
+      "model": "fake-writer",
+      "type": "token_usage",
+      "usage": {
+       "completion_tokens": 5,
+       "prompt_tokens": 10
+      }
+     },
+     {
+      "content": [
+       {
+        "brand": "As I Am",
+        "category": "Cleanser",
+        "id": "p-scalp-1",
+        "image": "",
+        "name": "Dry & Itchy Scalp Care Shampoo",
+        "primary_focus": "",
+        "url": ""
+       }
+      ],
+      "type": "products"
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": true,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.7,
+         "evidence_quote": "over three days",
+         "fallback_used": false,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": true
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": []
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "scalp_calm_first",
+        "jte_input": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "protein",
+          "heavy_butter",
+          "heavy_oil"
+         ],
+         "ideal_hold_level": null,
+         "porosity_match": "low",
+         "required_flags": [
+          "sulfate_free",
+          "silicone_free"
+         ],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "protein_mask",
+          "heavy_treatment",
+          "heat_style",
+          "manipulation_heavy"
+         ],
+         "mandatory_steps": [
+          "gentle_cleanse",
+          "scalp_treatment",
+          "light_condition"
+         ],
+         "step_count_target": 4
+        }
+       }
+      },
+      {
+       "action_type": "generate_thesis",
+       "output": {
+        "already_known": [],
+        "confidence": "high",
+        "deciding_fact": "when the itch starts",
+        "decision": "advise",
+        "decision_reason": "the answer settles it",
+        "lead_in": "",
+        "options": [],
+        "question": "",
+        "rival": "reset_first",
+        "symptoms": [
+         "itches"
+        ],
+        "thesis": "scalp_calm_first",
+        "user_wants_answer": false
+       }
+      },
+      {
+       "action_type": "delivery_plan",
+       "output": {
+        "ask_strategy": "one_clarifying_question",
+        "cta_pressure": "soft",
+        "product_exposure": "selective",
+        "readiness_band": "medium",
+        "readiness_score": 3,
+        "response_depth": "medium",
+        "response_mode": "reassure",
+        "tone_profile": "warm_reassuring"
+       }
+      },
+      {
+       "action_type": "search_products",
+       "output": [
+        {
+         "id": "p-scalp-1",
+         "name": "Dry & Itchy Scalp Care Shampoo"
+        },
+        {
+         "id": "p-scalp-2",
+         "name": "Dry & Itchy Scalp Care Conditioner"
+        },
+        {
+         "id": "p-detox-1",
+         "name": "Curl Detox Clarifying Shampoo"
+        },
+        {
+         "id": "p-detox-2",
+         "name": "Scalp Detox Scrub"
+        },
+        {
+         "id": "p-gel-1",
+         "name": "Strong Hold Curl Gel"
+        }
+       ]
+      },
+      {
+       "action_type": "show_products",
+       "output": [
+        {
+         "id": "p-scalp-1",
+         "name": "Dry & Itchy Scalp Care Shampoo"
+        }
+       ]
+      },
+      {
+       "action_type": "compose_response",
+       "output": {
+        "reply_chars": 52,
+        "token_usage": [
+         {
+          "model": "fake-writer",
+          "usage": {
+           "completion_tokens": 5,
+           "prompt_tokens": 10
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-ask_then_answer",
+     "status": "completed",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ },
+ "hidden_products": {
+  "db_writes": [
+   [
+    "decision_state_events",
+    {
+     "decision_state": "simplify_and_reduce_friction",
+     "session_id": "golden-hidden_products",
+     "user_id": "golden-user"
+    }
+   ]
+  ],
+  "model_calls": [
+   [
+    "intent",
+    "e81b2d0ce964"
+   ],
+   [
+    "reply",
+    "6f517aeb417c"
+   ],
+   [
+    "signals",
+    "bd804bee624b"
+   ],
+   [
+    "signals_fallback",
+    "b3c8955de8ff"
+   ],
+   [
+    "thesis",
+    "6cf8fa19be2f"
+   ]
+  ],
+  "searches": [],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "already_known": [],
+       "confidence": "low",
+       "deciding_fact": "",
+       "decision": "advise",
+       "decision_reason": "the guest wants an answer",
+       "lead_in": "",
+       "options": [],
+       "question": "",
+       "rival": "reset_first",
+       "symptoms": [],
+       "thesis": "simplify_and_reduce_friction",
+       "user_wants_answer": true
+      },
+      "type": "thesis"
+     },
+     {
+      "content": {
+       "decision_state": "simplify_and_reduce_friction",
+       "jte_input": {
+        "confidence_level": "overwhelmed",
+        "emotional_state": "fatigued",
+        "friction_score": "high",
+        "intent_clarity": "low",
+        "journey_state": "reassurance"
+       },
+       "product_filters": {
+        "forbidden_flags": [
+         "heavy_butter",
+         "heavy_oil",
+         "silicone"
+        ],
+        "ideal_hold_level": "strong",
+        "porosity_match": "low",
+        "required_flags": [
+         "lightweight_formula"
+        ],
+        "texture_match": "3C",
+        "texture_modifiers": {
+         "definition_difficulty": "high",
+         "fragility_index": "medium",
+         "label": "Tight Curls",
+         "shrinkage_factor": "medium"
+        }
+       },
+       "routine_constraints": {
+        "forbidden_steps": [
+         "heavy_oil_pre_poo"
+        ],
+        "mandatory_steps": [
+         "cleanse",
+         "condition",
+         "moisturise",
+         "style",
+         "steam_or_heat_treatment",
+         "gel_or_cast"
+        ],
+        "step_count_target": 5
+       }
+      },
+      "type": "strategy"
+     },
+     {
+      "content": {
+       "ask_strategy": "one_clarifying_question",
+       "cta_pressure": "none",
+       "product_exposure": "hidden",
+       "readiness_band": "low",
+       "readiness_score": -3,
+       "response_depth": "short",
+       "response_mode": "reassure",
+       "tone_profile": "simplified_supportive"
+      },
+      "type": "delivery_plan"
+     },
+     {
+      "content": "Composing response...",
+      "type": "status"
+     },
+     {
+      "content": "One step: rinse with cool water after you condition.",
+      "type": "content"
+     },
+     {
+      "model": "fake-writer",
+      "type": "token_usage",
+      "usage": {
+       "completion_tokens": 5,
+       "prompt_tokens": 10
+      }
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "overwhelmed",
+         "emotional_state": "fatigued",
+         "friction_score": "high",
+         "intent_clarity": "low",
+         "journey_state": "reassurance"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.3,
+         "evidence_quote": "",
+         "fallback_used": true,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": false
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": []
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "simplify_and_reduce_friction",
+        "jte_input": {
+         "confidence_level": "overwhelmed",
+         "emotional_state": "fatigued",
+         "friction_score": "high",
+         "intent_clarity": "low",
+         "journey_state": "reassurance"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "heavy_butter",
+          "heavy_oil",
+          "silicone"
+         ],
+         "ideal_hold_level": "strong",
+         "porosity_match": "low",
+         "required_flags": [
+          "lightweight_formula"
+         ],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "heavy_oil_pre_poo"
+         ],
+         "mandatory_steps": [
+          "cleanse",
+          "condition",
+          "moisturise",
+          "style",
+          "steam_or_heat_treatment",
+          "gel_or_cast"
+         ],
+         "step_count_target": 5
+        }
+       }
+      },
+      {
+       "action_type": "generate_thesis",
+       "output": {
+        "already_known": [],
+        "confidence": "low",
+        "deciding_fact": "",
+        "decision": "advise",
+        "decision_reason": "the guest wants an answer",
+        "lead_in": "",
+        "options": [],
+        "question": "",
+        "rival": "reset_first",
+        "symptoms": [],
+        "thesis": "simplify_and_reduce_friction",
+        "user_wants_answer": true
+       }
+      },
+      {
+       "action_type": "delivery_plan",
+       "output": {
+        "ask_strategy": "one_clarifying_question",
+        "cta_pressure": "none",
+        "product_exposure": "hidden",
+        "readiness_band": "low",
+        "readiness_score": -3,
+        "response_depth": "short",
+        "response_mode": "reassure",
+        "tone_profile": "simplified_supportive"
+       }
+      },
+      {
+       "action_type": "compose_response",
+       "output": {
+        "reply_chars": 52,
+        "token_usage": [
+         {
+          "model": "fake-writer",
+          "usage": {
+           "completion_tokens": 5,
+           "prompt_tokens": 10
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-hidden_products",
+     "status": "completed",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ },
+ "old_question_gate": {
+  "db_writes": [],
+  "model_calls": [
+   [
+    "clarification",
+    "3b0b93908396"
+   ],
+   [
+    "intent",
+    "d6a35981ec5c"
+   ],
+   [
+    "signals",
+    "a6c989199fbc"
+   ],
+   [
+    "signals_fallback",
+    "fb2bce6c45cd"
+   ]
+  ],
+  "searches": [],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "options": [
+        {
+         "label": "Curls lose shape fast",
+         "signal_hint": "hold_loss"
+        },
+        {
+         "label": "Not sure — it just feels off",
+         "signal_hint": null
+        }
+       ],
+       "question": "When you say your hair is acting up, which is closest?"
+      },
+      "type": "clarification"
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.2,
+         "evidence_quote": "",
+         "fallback_used": true,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": false
+        }
+       }
+      },
+      {
+       "action_type": "ask_customer",
+       "output": {
+        "options": [
+         {
+          "label": "Curls lose shape fast",
+          "signal_hint": "hold_loss"
+         },
+         {
+          "label": "Not sure — it just feels off",
+          "signal_hint": null
+         }
+        ],
+        "question": "When you say your hair is acting up, which is closest?"
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-old_question_gate",
+     "status": "clarification",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ },
+ "prior_memory_climate": {
+  "db_writes": [
+   [
+    "decision_state_events",
+    {
+     "decision_state": "hold_and_definition_first",
+     "session_id": "golden-prior_memory_climate",
+     "user_id": "golden-user"
+    }
+   ]
+  ],
+  "model_calls": [
+   [
+    "intent",
+    "26e63bd8734c"
+   ],
+   [
+    "reply",
+    "13564b1c373a"
+   ],
+   [
+    "signals",
+    "84aa21e7eb4e"
+   ],
+   [
+    "thesis",
+    "4aef52d9f9cb"
+   ]
+  ],
+  "searches": [
+   [
+    "strong hold curl gel definition frizz control cast method curl keeper curl definition hold longevity frizz control structure low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    15,
+    null
+   ]
+  ],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "already_known": [],
+       "confidence": "high",
+       "deciding_fact": "",
+       "decision": "advise",
+       "decision_reason": "hold",
+       "lead_in": "",
+       "options": [],
+       "question": "",
+       "rival": "repair_first",
+       "symptoms": [
+        "frizz"
+       ],
+       "thesis": "hold_and_definition_first",
+       "user_wants_answer": false
+      },
+      "type": "thesis"
+     },
+     {
+      "content": {
+       "decision_state": "hold_and_definition_first",
+       "jte_input": {
+        "confidence_level": "unsure",
+        "emotional_state": "neutral",
+        "friction_score": "low",
+        "intent_clarity": "medium",
+        "journey_state": "evaluating"
+       },
+       "product_filters": {
+        "forbidden_flags": [
+         "humectant_heavy",
+         "heavy_butter"
+        ],
+        "ideal_hold_level": "strong",
+        "porosity_match": "low",
+        "required_flags": [
+         "anti_humectant"
+        ],
+        "texture_match": "3C",
+        "texture_modifiers": {
+         "definition_difficulty": "high",
+         "fragility_index": "medium",
+         "label": "Tight Curls",
+         "shrinkage_factor": "medium"
+        }
+       },
+       "routine_constraints": {
+        "forbidden_steps": [
+         "heavy_butter",
+         "heavy_oil_pre_poo"
+        ],
+        "mandatory_steps": [
+         "cleanse",
+         "condition",
+         "gel_or_cast",
+         "seal"
+        ],
+        "step_count_target": 5
+       }
+      },
+      "type": "strategy"
+     },
+     {
+      "content": {
+       "ask_strategy": "proceed_with_best_guess",
+       "cta_pressure": "soft",
+       "product_exposure": "selective",
+       "readiness_band": "low",
+       "readiness_score": 2,
+       "response_depth": "medium",
+       "response_mode": "educate",
+       "tone_profile": "expert_calm"
+      },
+      "type": "delivery_plan"
+     },
+     {
+      "content": "Finding relevant products...",
+      "type": "status"
+     },
+     {
+      "content": "Composing response...",
+      "type": "status"
+     },
+     {
+      "content": "A ",
+      "type": "content"
+     },
+     {
+      "content": "Soft Hold Curl Cream",
+      "type": "content"
+     },
+     {
+      "content": " will not hold in this humidity. Use a gel.",
+      "type": "content"
+     },
+     {
+      "model": "fake-writer",
+      "type": "token_usage",
+      "usage": {
+       "completion_tokens": 5,
+       "prompt_tokens": 10
+      }
+     },
+     {
+      "content": [
+       {
+        "brand": "Emerson Lab",
+        "category": "Styler",
+        "id": "p-gel-2",
+        "image": "",
+        "name": "Soft Hold Curl Cream",
+        "primary_focus": "",
+        "url": ""
+       }
+      ],
+      "type": "products"
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "medium",
+         "journey_state": "evaluating"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": false,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.6,
+         "evidence_quote": "drop by noon",
+         "fallback_used": false,
+         "hold_loss": true,
+         "mineral_buildup": false,
+         "scalp_sensitivity": false
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": [
+         "climate_control_first"
+        ]
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "hold_and_definition_first",
+        "jte_input": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "medium",
+         "journey_state": "evaluating"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "humectant_heavy",
+          "heavy_butter"
+         ],
+         "ideal_hold_level": "strong",
+         "porosity_match": "low",
+         "required_flags": [
+          "anti_humectant"
+         ],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "heavy_butter",
+          "heavy_oil_pre_poo"
+         ],
+         "mandatory_steps": [
+          "cleanse",
+          "condition",
+          "gel_or_cast",
+          "seal"
+         ],
+         "step_count_target": 5
+        }
+       }
+      },
+      {
+       "action_type": "generate_thesis",
+       "output": {
+        "already_known": [],
+        "confidence": "high",
+        "deciding_fact": "",
+        "decision": "advise",
+        "decision_reason": "hold",
+        "lead_in": "",
+        "options": [],
+        "question": "",
+        "rival": "repair_first",
+        "symptoms": [
+         "frizz"
+        ],
+        "thesis": "hold_and_definition_first",
+        "user_wants_answer": false
+       }
+      },
+      {
+       "action_type": "delivery_plan",
+       "output": {
+        "ask_strategy": "proceed_with_best_guess",
+        "cta_pressure": "soft",
+        "product_exposure": "selective",
+        "readiness_band": "low",
+        "readiness_score": 2,
+        "response_depth": "medium",
+        "response_mode": "educate",
+        "tone_profile": "expert_calm"
+       }
+      },
+      {
+       "action_type": "search_products",
+       "output": [
+        {
+         "id": "p-detox-1",
+         "name": "Curl Detox Clarifying Shampoo"
+        },
+        {
+         "id": "p-detox-2",
+         "name": "Scalp Detox Scrub"
+        },
+        {
+         "id": "p-scalp-1",
+         "name": "Dry & Itchy Scalp Care Shampoo"
+        },
+        {
+         "id": "p-scalp-2",
+         "name": "Dry & Itchy Scalp Care Conditioner"
+        },
+        {
+         "id": "p-gel-2",
+         "name": "Soft Hold Curl Cream"
+        }
+       ]
+      },
+      {
+       "action_type": "show_products",
+       "output": [
+        {
+         "id": "p-gel-2",
+         "name": "Soft Hold Curl Cream"
+        }
+       ]
+      },
+      {
+       "action_type": "compose_response",
+       "output": {
+        "reply_chars": 65,
+        "token_usage": [
+         {
+          "model": "fake-writer",
+          "usage": {
+           "completion_tokens": 5,
+           "prompt_tokens": 10
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-prior_memory_climate",
+     "status": "completed",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ },
+ "thesis_model_fails": {
+  "db_writes": [
+   [
+    "decision_state_events",
+    {
+     "decision_state": "repair_first",
+     "session_id": "golden-thesis_model_fails",
+     "user_id": "golden-user"
+    }
+   ],
+   [
+    "signal_events",
+    {
+     "session_id": "golden-thesis_model_fails",
+     "signal_type": "breakage_active",
+     "user_id": "golden-user"
+    }
+   ]
+  ],
+  "model_calls": [
+   [
+    "intent",
+    "0a28c910c4b7"
+   ],
+   [
+    "reply",
+    "e687ffec453d"
+   ],
+   [
+    "signals",
+    "855b56afe13d"
+   ],
+   [
+    "thesis",
+    "18807ea8b5ae"
+   ]
+  ],
+  "searches": [
+   [
+    "protein treatment bond repair breakage prevention elasticity restoration breakage repair strengthening protein fragile weak strands low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    15,
+    null
+   ],
+   [
+    "protein treatment bond repair breakage prevention elasticity restoration breakage repair strengthening protein fragile weak strands low porosity lightweight formula humectant 3C tight curls frizz definition strong definition curl clumping structure hold cast",
+    30,
+    {
+     "$or": [
+      {
+       "category": {
+        "$eq": "Deep Conditioner"
+       }
+      },
+      {
+       "category": {
+        "$eq": "Treatment"
+       }
+      }
+     ]
+    }
+   ]
+  ],
+  "turns": [
+   {
+    "events": [
+     {
+      "content": "Analysing your situation...",
+      "type": "status"
+     },
+     {
+      "content": {
+       "decision_state": "repair_first",
+       "jte_input": {
+        "confidence_level": "unsure",
+        "emotional_state": "neutral",
+        "friction_score": "low",
+        "intent_clarity": "high",
+        "journey_state": "diagnosing"
+       },
+       "product_filters": {
+        "forbidden_flags": [
+         "silicone",
+         "mineral_oil"
+        ],
+        "ideal_hold_level": "light",
+        "porosity_match": "low",
+        "required_flags": [],
+        "texture_match": "3C",
+        "texture_modifiers": {
+         "definition_difficulty": "high",
+         "fragility_index": "medium",
+         "label": "Tight Curls",
+         "shrinkage_factor": "medium"
+        }
+       },
+       "routine_constraints": {
+        "forbidden_steps": [
+         "heavy_styling",
+         "heat_style",
+         "manipulation_heavy"
+        ],
+        "mandatory_steps": [
+         "gentle_cleanse",
+         "moisture_seal"
+        ],
+        "step_count_target": 4
+       }
+      },
+      "type": "strategy"
+     },
+     {
+      "content": {
+       "ask_strategy": "proceed_with_best_guess",
+       "cta_pressure": "none",
+       "product_exposure": "selective",
+       "readiness_band": "medium",
+       "readiness_score": 3,
+       "response_depth": "long",
+       "response_mode": "educate",
+       "tone_profile": "expert_calm"
+      },
+      "type": "delivery_plan"
+     },
+     {
+      "content": "Finding relevant products...",
+      "type": "status"
+     },
+     {
+      "content": "Composing response...",
+      "type": "status"
+     },
+     {
+      "content": "Detangle with a ",
+      "type": "content"
+     },
+     {
+      "content": "Lightweight Leave-In Conditioner",
+      "type": "content"
+     },
+     {
+      "content": " on damp hair.",
+      "type": "content"
+     },
+     {
+      "model": "fake-writer",
+      "type": "token_usage",
+      "usage": {
+       "completion_tokens": 5,
+       "prompt_tokens": 10
+      }
+     }
+    ],
+    "record": {
+     "actions": [
+      {
+       "action_type": "detect_signals",
+       "output": {
+        "intent": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "signals": {
+         "absorption_blocked": false,
+         "breakage_active": true,
+         "buildup_present": false,
+         "chelated_recently": false,
+         "clarified_recently": false,
+         "coated_feel": false,
+         "confidence_score": 0.9,
+         "evidence_quote": "keeps snapping",
+         "fallback_used": false,
+         "hold_loss": false,
+         "mineral_buildup": false,
+         "scalp_sensitivity": false
+        }
+       }
+      },
+      {
+       "action_type": "read_history",
+       "output": {
+        "prior_decision_states": []
+       }
+      },
+      {
+       "action_type": "build_strategy",
+       "output": {
+        "decision_state": "repair_first",
+        "jte_input": {
+         "confidence_level": "unsure",
+         "emotional_state": "neutral",
+         "friction_score": "low",
+         "intent_clarity": "high",
+         "journey_state": "diagnosing"
+        },
+        "product_filters": {
+         "forbidden_flags": [
+          "silicone",
+          "mineral_oil"
+         ],
+         "ideal_hold_level": "light",
+         "porosity_match": "low",
+         "required_flags": [],
+         "texture_match": "3C",
+         "texture_modifiers": {
+          "definition_difficulty": "high",
+          "fragility_index": "medium",
+          "label": "Tight Curls",
+          "shrinkage_factor": "medium"
+         }
+        },
+        "routine_constraints": {
+         "forbidden_steps": [
+          "heavy_styling",
+          "heat_style",
+          "manipulation_heavy"
+         ],
+         "mandatory_steps": [
+          "gentle_cleanse",
+          "moisture_seal"
+         ],
+         "step_count_target": 4
+        }
+       }
+      },
+      {
+       "action_type": "delivery_plan",
+       "output": {
+        "ask_strategy": "proceed_with_best_guess",
+        "cta_pressure": "none",
+        "product_exposure": "selective",
+        "readiness_band": "medium",
+        "readiness_score": 3,
+        "response_depth": "long",
+        "response_mode": "educate",
+        "tone_profile": "expert_calm"
+       }
+      },
+      {
+       "action_type": "search_products",
+       "output": [
+        {
+         "id": "p-detox-1",
+         "name": "Curl Detox Clarifying Shampoo"
+        },
+        {
+         "id": "p-detox-2",
+         "name": "Scalp Detox Scrub"
+        },
+        {
+         "id": "p-scalp-1",
+         "name": "Dry & Itchy Scalp Care Shampoo"
+        },
+        {
+         "id": "p-scalp-2",
+         "name": "Dry & Itchy Scalp Care Conditioner"
+        },
+        {
+         "id": "p-gel-2",
+         "name": "Soft Hold Curl Cream"
+        }
+       ]
+      },
+      {
+       "action_type": "compose_response",
+       "output": {
+        "reply_chars": 62,
+        "token_usage": [
+         {
+          "model": "fake-writer",
+          "usage": {
+           "completion_tokens": 5,
+           "prompt_tokens": 10
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "engine": "fixed",
+     "execution_type": "chat_turn",
+     "session_id": "golden-thesis_model_fails",
+     "status": "completed",
+     "user_id": "golden-user"
+    }
+   }
+  ]
+ }
+}

@@ -7,8 +7,7 @@ from app.routine.quiz.models import OrchestratorInput
 from app.routine.quiz.cost_calculator import calculate_gemini_cost, calculate_embedding_cost
 from app.chat.tools.get_history.profile import build_environment_context, build_profile
 from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
-from app.chat.models import SessionIntent, SessionSignal
-from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES
+from app.chat.models import SIGNAL_NAMES, SessionIntent, SessionSignal
 
 # --------------------
 # Agent Functions

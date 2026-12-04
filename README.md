@@ -19,8 +19,8 @@ The backend is a FastAPI app (`app/main.py`). It has two live surfaces:
 **There are three ways to talk to this system.**
 
 1. `POST /api/advisor/chat/stream` — the customer chat. The website and the
-   app call only this chat route. It runs the decision-state pipeline
-   (`app/chat/pipeline.py`): signal and intent detection,
+   app call only this chat route. It runs the fixed plan
+   (`app/chat/turn/fixed_plan.py`): signal and intent detection,
    the decision engine, the thesis step, the JTE delivery plan, the product
    search, and the brand-voice reply writer. See
    [`docs/decision-state-and-tone.md`](docs/decision-state-and-tone.md),
@@ -86,15 +86,19 @@ app/
                     database helpers, the product catalogue (Pinecone),
                     environment (weather, hard water, sweat), error logging
   chat/             the advisor chat
-    route.py        POST /api/advisor/chat/stream
+    route.py        POST /api/advisor/chat/stream: saves the message, picks the engine
     search_route.py POST /search/products
-    pipeline.py     runs the tools below in order
-    models.py       the data models of the chat
-    turn_record.py  the record of each turn (Supabase `executions` table)
-    product_cards.py  the products that the reply names, shaped for the website
+    models.py       the data models of the chat, and the TurnContext that every tool reads
     knowledge/      Mrs Eve's rules as data: one entry for each decision state
-    tools/          one folder for each tool of the chat:
-      get_history/       1  profile, and the session memory (signals, states, questions)
+    situation/      what the concierge remembers: read.py (tools may read), write.py (harness only)
+    turn/           runs one turn:
+      fixed_plan.py     the tools below, in one fixed order
+      harness.py        the work of every turn: the chat messages, every save
+      turn_record.py    the record of each turn (Supabase `executions` table)
+      product_cards.py  the products that the reply names, shaped for the website
+    tools/          one folder for each tool, with a tool.py (input, output, run);
+                    registry.py lists them:
+      get_history/       1  the profile, and what earlier turns remember
       detect_signals/    2  signal detector and intent detector
       generate_thesis/   3  thesis step (one question when the cause is unclear)
       build_strategy/    4  decision engine (Mrs Eve's rules)
@@ -117,7 +121,7 @@ scripts/            tools that you run by hand
   enrichment/       WhatsApp enrichment for Klaviyo
   sql/              table definitions for Supabase
   dashboard.py      the internal test bench (streamlit)
-tests/              tests and demo scripts (see docs/testing.md)
+tests/              tests and demo scripts; tools/ and turn/ follow app/chat/ (see docs/testing.md)
 docs/               documentation, and the rebuild plan
 data/               recorded outputs and source data
 ```

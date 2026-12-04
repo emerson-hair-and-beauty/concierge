@@ -1,6 +1,6 @@
 # Signal detection
 
-Lives in `app/chat/tools/detect_signals/signal_detector.py`, with the saved signals in `app/chat/tools/get_history/session_memory.py`. Its job is to notice hair-health
+Lives in `app/chat/tools/detect_signals/signal_detector.py`, with the saved signals in `app/chat/situation/` (`read.py` and `write.py`). Its job is to notice hair-health
 problems the user mentions in passing during a chat, even if they never ask
 about them directly, so the alerts pipeline (`ROADMAP.md`) can follow up.
 
@@ -36,20 +36,23 @@ silently rather than breaking the chat turn.
 
 ## Persistence
 
-`process_session_signals()`, in `signal_detector.py`, is the entry
-point (called from the web chat orchestrator's Pass 1.5 — see
-[`chat-orchestration.md`](chat-orchestration.md)):
+On each turn of the fixed plan (`app/chat/turn/fixed_plan.py`):
 
-1. Runs `detect_signals()` on the last 10 messages of the conversation.
-2. `signal_state.log_new_signals()` writes any newly-seen signal to the
-   Supabase `signal_events` table — additive only, it never un-logs a
-   signal once seen in this session.
-3. `signal_state.get_session_snapshot()` reads back every signal ever
-   logged for this `session_id` and merges in anything detected this turn,
-   so a signal mentioned once early in a long conversation is still "on"
-   many turns later.
+1. The `get_history` tool reads the signals already logged for this
+   `session_id` (`app/chat/situation/read.py`, `get_logged_signals()`).
+2. The `detect_signals` tool runs `detect_signals()` on the last 10 messages
+   of the conversation, at the same time.
+3. The harness (`app/chat/turn/harness.py`, `remember_signals()`) writes any
+   newly-seen signal to the Supabase `signal_events` table
+   (`app/chat/situation/write.py`, `log_new_signals()`) — additive only, it
+   never un-logs a signal once seen in this session. Then it merges the logged
+   signals with anything detected this turn, so a signal mentioned once early
+   in a long conversation is still "on" many turns later.
 
-If Supabase is unreachable, `log_new_signals` and `get_session_snapshot`
+`process_session_signals()`, in the harness, does the same three steps in one
+call, for the dashboard and the demo scripts.
+
+If Supabase is unreachable, `get_logged_signals` and `log_new_signals`
 degrade to a no-op / all-false result via `app/core/resilience.py`'s
 `safe_call` rather than raising. The practical effect of an outage: the
 concierge loses memory of signals from *earlier* turns, but still acts on

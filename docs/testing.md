@@ -35,15 +35,34 @@ Most tests are `unittest.TestCase` classes. pytest runs them. A test with
 many cases checks each case in its own `subTest`, so one bad case does not hide
 the others.
 
-- Decision engine: `test_decision_routing.py`, `test_form_strategy.py`
-- Signals and questions: `test_signal_detector_rules.py`, `test_thesis_rules.py`
-- Products: `test_first_choice_products.py`, `test_product_exposure.py`,
-  `test_stock_check.py`
+The tests of the chat follow the folders of `app/chat/`:
+
+- `tests/tools/<tool>/`: the tests of one tool. Each folder has a
+  `test_<tool>_tool.py` that runs the tool's `run` with fakes, and the tests of
+  the rules inside the tool:
+  - `build_strategy/`: `test_decision_routing.py` (Mrs Eve's rules)
+  - `detect_signals/`: `test_signal_detector_rules.py`
+  - `generate_thesis/`: `test_thesis_rules.py`
+  - `search_products/`: `test_first_choice_products.py`, `test_stock_check.py`
+  - `compose_response/`: `test_product_exposure.py`
+- `tests/tools/test_tool_boundaries.py`: every tool keeps the rules of
+  `docs/REBUILD_PLAN.md`, section 8.2. A tool never imports another tool, and
+  it never writes to the database.
+- `tests/turn/test_fixed_plan.py`: the fixed plan runs six recorded chats with
+  fake models, a fake database and a fake search. Everything that each turn
+  produces must match `tests/turn/fixed_plan_golden.json`, which was recorded
+  from the pipeline before phase 3. After a change that is meant to alter the
+  turn, record the file again:
+  `FIXED_PLAN_GOLDEN=update python -m pytest tests/turn/test_fixed_plan.py`.
+- `tests/turn/test_turn_record.py`: the turn records.
+- `test_search_route.py`: `POST /search/products`.
+
+The other tests:
+
+- Routine quiz: `test_form_strategy.py`, `test_classifiers_new.py`
 - Environment and alerts: `test_hard_water.py`, `test_sweat_logic.py`,
   `test_alert_rules.py`
-- Routine quiz: `test_classifiers_new.py`
 - Tone and review: `test_tone.py`
-- Turn records: `test_turn_record.py`
 - Phase 1: `test_phase1.py`
 - WhatsApp enrichment: `test_enrichment.py`
 

@@ -20,7 +20,7 @@ On any detector exception, it returns a fixed neutral default
 (`discovering` / `low` / `unsure` / `low` / `neutral`) rather than raising.
 
 **Important:** this is not called from either customer-facing web-chat
-orchestrator. Its only caller is `app/chat/pipeline.py`.
+orchestrator. Its only caller is the `detect_signals` tool (`app/chat/tools/detect_signals/tool.py`).
 See [`decision-state-and-tone.md`](decision-state-and-tone.md) — that
 pipeline is the engine behind the dashboard's chat (mode 4 in `README.md`),
 so session intent detection does run live, just not during a real customer

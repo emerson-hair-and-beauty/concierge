@@ -22,9 +22,11 @@ sys.path.insert(0, PROJECT_ROOT)
 from app.chat.models import (
     ProfileState, EnvironmentalContext, SessionSignal, ResponseComposerInput
 )
-from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES, process_session_signals
+from app.chat.models import SIGNAL_NAMES
+from app.chat.turn.harness import process_session_signals
 from app.chat.tools.build_strategy.decision_engine import build_strategy_payload, STRUCTURAL_PRIORITY_STATES
-from app.chat.tools.get_history.session_memory import get_session_decision_states, log_decision_state
+from app.chat.situation.read import get_session_decision_states
+from app.chat.situation.write import log_decision_state
 from app.chat.tools.delivery_plan.jte import resolve_delivery_plan
 from app.chat.tools.detect_signals.intent_detector import process_session_intent
 from app.chat.tools.compose_response.response_composer import (
