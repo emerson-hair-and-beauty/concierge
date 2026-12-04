@@ -10,11 +10,11 @@ import pathlib
 import sys
 import unittest
 
-from app.review import prompt_version
-from app.tone import tone_judge, tone_rules
-from app.concierge.tools.compose_response import response_composer
+from scripts.review import prompt_version
+from scripts.review import tone_judge, tone_rules
+from app.chat.tools.compose_response import response_composer
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts" / "review"))
 
 
 class ToneRuleTests(unittest.TestCase):

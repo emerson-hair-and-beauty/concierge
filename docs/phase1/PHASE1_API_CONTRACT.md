@@ -42,7 +42,7 @@ sequence, product cards, and a reason per step cannot parse prose back into sect
 
 ## Endpoints
 
-All under the existing `/api` prefix in `app/main.py`. New router at `app/api/plan.py`.
+All under the existing `/api` prefix in `app/main.py`. New router at `app/routine/plans/route.py`.
 
 ### `POST /api/plan`
 
@@ -138,7 +138,7 @@ This is also the revisit link, reached from the email days later. The body never
 `status` is `ready` — the plan is a frozen snapshot, so what the customer opens on Friday matches
 what they were told on Tuesday.
 
-Unknown `plan_id` returns `404`. Errors use the existing shape in `app/api/errors.py`.
+Unknown `plan_id` returns `404`. Errors use the existing shape in `app/tracking/hair_events/errors.py`.
 
 ### `POST /api/plan/{plan_id}/feedback`
 
@@ -199,13 +199,13 @@ judgment calls, not for transforms code can do.
 Structured, no LLM needed:
 
 - `steps[].step` — from `RoutineConstraints.mandatory_steps`, built by
-  `app/concierge/tools/build_strategy/decision_engine.py`
+  `app/chat/tools/build_strategy/decision_engine.py`
 - `steps[].products` — Pinecone results filtered by `ProductFilters`, joined to the Shopify
   catalog on `sku`
 - `concerns` — from the detector
 - `decision_state`, and everything derived from it
 
-LLM-filled, from `app/concierge/tools/compose_response/response_composer.py`:
+LLM-filled, from `app/chat/tools/compose_response/response_composer.py`:
 
 - `summary`
 - `steps[].why`
@@ -217,18 +217,18 @@ fields and let code place them. That is where reliability holds.
 
 ## Server-side work
 
-1. **`app/api/plan.py`** — the plan endpoints. Register in `app/main.py`.
-2. **`sql/create_plans.sql`** —
+1. **`app/routine/plans/route.py`** — the plan endpoints. Register in `app/main.py`.
+2. **`scripts/sql/create_plans.sql`** —
    `plans(plan_id UUID PK, submission_id TEXT UNIQUE, quiz_id TEXT NULL, anonymous_user_id,
    email, marketing_consent, status, created_at, source, plan_json JSONB, prompt_version,
    ruleset_version)`. The plan body is a write-once JSONB snapshot. This is the one place derived
    output is stored, because the customer must see the same thing on revisit.
-3. **`sql/create_plan_feedback.sql`** — one row per feedback submission, keyed on `plan_id`.
+3. **`scripts/sql/create_plan_feedback.sql`** — one row per feedback submission, keyed on `plan_id`.
 4. **The Shopify catalog table** — `sku → shopify_id, variant_id, handle, title, price,
    available`, kept current by our own pipeline against the Shopify Admin API. Without it the plan can name a product but not link
    to it, and `ProductFilters` cannot honour the promise that we never recommend something
    unavailable.
-5. **Wire `concern_text` into the detector.** `app/concierge/tools/detect_signals/signal_detector.py`
+5. **Wire `concern_text` into the detector.** `app/chat/tools/detect_signals/signal_detector.py`
    reads conversation text. A single free-text answer is the conversation. Empty text must reach
    `_all_clear` and produce a plan, not an error.
 6. **Send the email** when the plan reaches `ready`.

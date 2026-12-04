@@ -12,7 +12,7 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from google import genai
 from app.core.config import GEMINI_API_KEY
-from app.concierge.tools.detect_signals.session_signal_service import process_session_signals
+from app.chat.tools.detect_signals.signal_detector import process_session_signals
 
 SESSION_COUNTER = 0
 

@@ -20,9 +20,9 @@ These are implementation requirements, not claims that the endpoints already exi
   Code supplies the ordered step IDs, titles and eligible product IDs. Validate the returned
   prose against those IDs and a schema before assembling the plan. The model cannot change
   the routine order or invent products.
-- The existing pattern is `app/routine/generator.py` -> `generateRoutine` in
-  `app/routine/routine_prompt.py` -> `createRecommendations` in
-  `app/routine/create_recommendations.py`. It requests JSON and attaches
+- The existing pattern is `app/routine/quiz/generator.py` -> `generateRoutine` in
+  `app/routine/quiz/routine_prompt.py` -> `createRecommendations` in
+  `app/routine/quiz/create_recommendations.py`. It requests JSON and attaches
   products per step. It does not enforce a response schema. Reuse this approach with the
   decision-state rules; do not adopt the older prompt's universal five-step routine.
 
@@ -112,7 +112,7 @@ Ordered by what blocks the front end first.
 **Why first.** The supplier quotes against the endpoints and starts building. They must not wait
 for the engine.
 
-Add `app/api/plan.py` and `app/api/events.py` with the exact request and response shapes from the
+Add `app/routine/plans/route.py` and `app/tracking/hair_events/route.py` with the exact request and response shapes from the
 brief. Return a fixed sample plan. Register both in `app/main.py`.
 
 Ship this in week one. Every later item replaces the inside of a function whose shape is already
@@ -132,10 +132,10 @@ third-party request. Ask for this. See "Questions for the supplier".
 
 ### 3. The tables
 
-Four files under `sql/`, following the existing style in `sql/create_signal_events.sql`.
+Four files under `scripts/sql/`, following the existing style in `scripts/sql/create_signal_events.sql`.
 
 ```sql
--- sql/create_plans.sql
+-- scripts/sql/create_plans.sql
 CREATE TABLE IF NOT EXISTS plans (
     plan_id           UUID        PRIMARY KEY,
     submission_id     TEXT        NOT NULL UNIQUE,
@@ -164,11 +164,11 @@ who opens the link on Friday must see what they were told on Tuesday.
 
 The other three tables:
 
-- `sql/create_journey_events.sql` — as specified in `PHASE1_FRONTEND_TRACKING.md`.
-- `sql/create_plan_feedback.sql` — one row per submission, keyed on `plan_id`. Last one wins on
+- `scripts/sql/create_journey_events.sql` — as specified in `PHASE1_FRONTEND_TRACKING.md`.
+- `scripts/sql/create_plan_feedback.sql` — one row per submission, keyed on `plan_id`. Last one wins on
   read, so keep every row and take the newest. Do not overwrite; a customer who changes their
   rating is itself a finding.
-- `sql/create_catalog.sql` — see item 7.
+- `scripts/sql/create_catalog.sql` — see item 7.
 
 ### 4. `POST /api/plan`
 
@@ -267,7 +267,7 @@ Do not put `available` or `price` in the vector index. Stock moves daily, and a 
 index costs a reindex to change. Query Pinecone for the semantics, then join by SKU for the rest.
 
 ```sql
--- sql/create_catalog.sql
+-- scripts/sql/create_catalog.sql
 CREATE TABLE IF NOT EXISTS catalog (
     sku         TEXT        PRIMARY KEY,
     shopify_id  TEXT        NOT NULL,
@@ -312,7 +312,7 @@ so the step-to-product map becomes a lookup rather than a repair job.
 1. Map each step slug onto one or more categories. Do this against the reindexed vocabulary, not
    against the `Type` field in `product_kb.json`, which needs normalising and may not be live.
 2. Add a `product_category` field to `ProductFilters` in
-   `app/concierge/models.py`, and query per step rather than once per plan.
+   `app/chat/models.py`, and query per step rather than once per plan.
 3. Join to `catalog` by SKU and drop anything with `available = false`.
 
 That join is what makes the promise in the brief true: we do not recommend a product the store
@@ -337,7 +337,7 @@ Do not ask the 928-line composer prompt to emit the whole JSON document.
 
 ### 11. Free text into the detector
 
-`app/concierge/tools/detect_signals/signal_detector.py` reads a message list. A single free-text answer
+`app/chat/tools/detect_signals/signal_detector.py` reads a message list. A single free-text answer
 is a one-message conversation, so pass it as one.
 
 Empty text must reach `_all_clear` at line 79 and produce a plan with `concerns: []`. It must not
@@ -348,7 +348,7 @@ climate alone.
 
 The brief says we build and send it.
 
-`enrichment/klaviyo.py` already exists and already writes profiles, list memberships and events
+`scripts/enrichment/klaviyo.py` already exists and already writes profiles, list memberships and events
 against the Klaviyo API. Use it. It removes a whole dependency: no new sending service, no domain
 authentication, no template system to build.
 
@@ -358,7 +358,7 @@ stays a separate property, and the plan email is transactional.
 
 Two things to sort out first:
 
-- The module lives in `enrichment/`, which is a scripts package. Moving it to `app/services/`
+- The module lives in `scripts/enrichment/`, which is a scripts package. Moving it to `app/services/`
   makes it part of the application. Decide which, and do not import across the boundary.
 - `_post` is synchronous. Wrap it, as item 6 requires.
 

@@ -171,7 +171,7 @@ weaker number is the one somebody quotes.
 ### The table
 
 ```sql
--- sql/create_journey_events.sql
+-- scripts/sql/create_journey_events.sql
 CREATE TABLE IF NOT EXISTS journey_events (
     id          UUID        PRIMARY KEY,
     quiz_id     TEXT        NULL,

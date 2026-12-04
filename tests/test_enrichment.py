@@ -2,13 +2,13 @@
 
 Everything here runs offline. No test makes a model call, so these check the
 wiring — parsing, role mapping, email selection — and not detection quality.
-Detection quality is a measurement, and `python -m enrichment.compare` is where
+Detection quality is a measurement, and `python -m scripts.enrichment.compare` is where
 it gets measured against real conversations.
 """
 
 import unittest
 
-from enrichment import contacts, detect, klaviyo, parse_export
+from scripts.enrichment import contacts, detect, klaviyo, parse_export
 
 ANDROID = """\
 17/08/2026, 14:30 - Messages and calls are end-to-end encrypted. No one outside of this chat can read them.
@@ -153,7 +153,7 @@ class DetectWiring(unittest.TestCase):
         # detect.py imports private names from signal_detector so that app/ stays
         # untouched and the six signal definitions live in one file. A rename
         # there breaks this package, and this test is the thing that says so.
-        from app.concierge.tools.detect_signals import signal_detector
+        from app.chat.tools.detect_signals import signal_detector
 
         for name in ("DETECTION_PROMPT", "FALLBACK_PROMPT", "SIGNAL_NAMES", "detect_signals"):
             self.assertTrue(hasattr(signal_detector, name), f"signal_detector.{name} is gone")

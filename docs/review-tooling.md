@@ -5,16 +5,16 @@ draft replies, and how those verdicts get traced back to the exact wording
 that produced them. This is the "ongoing data collection" discussed with
 your boss — it already exists; see the data-strategy doc you sent her.
 
-## The investigative loop (`scripts/reviews.py`)
+## The investigative loop (`scripts/review/reviews.py`)
 
 Four commands, run in sequence:
 
 ```
-python scripts/reviews.py record              generate replies, save against
+python scripts/review/reviews.py record              generate replies, save against
                                                 the current prompt version
-python scripts/reviews.py import verdicts.txt  paste back what the expert sent
-python scripts/reviews.py stats                which settings get rejected
-python scripts/reviews.py rejected             read every reply she turned down
+python scripts/review/reviews.py import verdicts.txt  paste back what the expert sent
+python scripts/review/reviews.py stats                which settings get rejected
+python scripts/review/reviews.py rejected             read every reply she turned down
 ```
 
 The expert's side of this is deliberately frictionless: she clicks through
@@ -23,7 +23,7 @@ No form, no format to learn — `import` parses that exact copied text.
 
 ## Why every reply is stamped with a prompt version
 
-`app/review/prompt_version.py` hashes everything in
+`scripts/review/prompt_version.py` hashes everything in
 `response_composer.py` that can shape a reply — every always-on block and
 every option in every table (each tone, each depth, each structure, each
 decision-state note) — into a single version id. The hashing is done by
@@ -40,7 +40,7 @@ wording changed between a batch that scored well and one that didn't. This
 is the mechanism behind the `ed7cedf1db2a` vs `847425ed0fc1` comparison in
 `TONE_HANDOFF.md`.
 
-## What a review record holds (`app/review/review_store.py`)
+## What a review record holds (`scripts/review/review_store.py`)
 
 Stored in `data/reviews/<version>.json`. Each record: the reply, the
 customer message that prompted it, the version id, and the exact options
@@ -52,7 +52,7 @@ docstring warns that one rejection out of two reads as "50% approval" and
 should be read as a pointer to what to investigate, never as a finding on
 its own.
 
-## Keeping it blind (`scripts/build_blind_review.py`)
+## Keeping it blind (`scripts/review/build_blind_review.py`)
 
 Builds the actual review page (`data/reports/blind_review.html` /
 `repair_review.html` / `breakage_review.html` are examples of its output).
@@ -62,12 +62,12 @@ reviewer can't tell which replies are "the new ones" and mark them
 accordingly. Every reply gets an opaque ticket (`r1`, `r2`, ...); her
 copied answers map tickets back to records, and because every record kept
 its real version internally, splitting her verdicts by version afterward is
-automatic. Related: `scripts/blind_review_template.py`,
-`scripts/build_review_artifact.py`.
+automatic. Related: `scripts/review/blind_review_template.py`,
+`scripts/review/build_review_artifact.py`.
 
 ## Where this feeds back in
 
 The verdicts used to retrain the Simasia tone model. That model and its
 scripts were deleted on 3 December 2026. The verdicts now guide changes to
-the composer's instructions: `python scripts/reviews.py rejected` lists every
+the composer's instructions: `python scripts/review/reviews.py rejected` lists every
 reply that the expert turned down.

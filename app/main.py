@@ -2,13 +2,13 @@ from fastapi import FastAPI
 import os
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.search import router as search_router
-from app.api.routine import router as orchestrator_router
-from app.api.events import router as events_router
-from app.api.scenarios import router as scenarios_router
-from app.api.user import router as user_router
-from app.api.recommendations import router as recommendations_router
-from app.api.advisor_chat import router as advisor_chat_router
+from app.chat.search_route import router as search_router
+from app.routine.quiz.route import router as orchestrator_router
+from app.tracking.hair_events.route import router as events_router
+from app.tracking.alerts.route import router as scenarios_router
+from app.tracking.user.route import router as user_router
+from app.routine.recommendations.route import router as recommendations_router
+from app.chat.route import router as advisor_chat_router
 
 app = FastAPI(title="Concierge API")
 
@@ -31,7 +31,7 @@ app.include_router(user_router, prefix="/api/user")
 app.include_router(recommendations_router, prefix="/api")
 app.include_router(advisor_chat_router, prefix="/api/advisor")
 
-from app.plans.runtime import install as install_plans
+from app.routine.plans.runtime import install as install_plans
 install_plans(app, enabled=os.getenv("PHASE1_ENABLED", "false").lower() == "true")
 
 @app.get("/")

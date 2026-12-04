@@ -1,6 +1,6 @@
 # Enrichment: WhatsApp → signals → Klaviyo
 
-Lives in `enrichment/`. This is an offline research pipeline, run by hand
+Lives in `scripts/enrichment/`. This is an offline research pipeline, run by hand
 via `python -m enrichment.<module>`, not a live service. **It is about
 WhatsApp support conversations, not the Klaviyo guest-export CSVs
 discussed earlier in this project's data-strategy conversation** — related
@@ -26,7 +26,7 @@ app itself writes: open a chat → "Export chat" → "Without media."
    questions** (`compare.py`):
    - **`detect.py`** — runs the live detector's two layers
      (`_DETECTION_PROMPT` and `_FALLBACK_PROMPT`, imported directly from
-     `app/concierge/tools/detect_signals/signal_detector.py`) over the *whole*
+     `app/chat/tools/detect_signals/signal_detector.py`) over the *whole*
      transcript and merges them. This exists because the live gate only
      runs the fallback layer when the first layer finds nothing — true for
      one message, almost never true over a 30-message transcript, so a
@@ -54,7 +54,7 @@ app itself writes: open a chat → "Export chat" → "Without media."
 5. **`calibrate_judge.py`** — audits `signal_judge.py` against real,
    previously-misjudged examples (several are Kety's actual words, pulled
    from `_chat.txt`) before trusting it to write to anyone's profile. Same
-   discipline `scripts/calibrate_judge.py` applies to the tone judge, and
+   discipline `scripts/review/calibrate_judge.py` applies to the tone judge, and
    for the same stated reason: an unaudited judge always looks fine until
    someone checks.
 

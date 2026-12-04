@@ -20,7 +20,7 @@ The backend is a FastAPI app (`app/main.py`). It has two live surfaces:
 
 1. `POST /api/advisor/chat/stream` — the customer chat. The website and the
    app call only this chat route. It runs the decision-state pipeline
-   (`app/concierge/pipeline.py`): signal and intent detection,
+   (`app/chat/pipeline.py`): signal and intent detection,
    the decision engine, the thesis step, the JTE delivery plan, the product
    search, and the brand-voice reply writer. See
    [`docs/decision-state-and-tone.md`](docs/decision-state-and-tone.md),
@@ -29,8 +29,8 @@ The backend is a FastAPI app (`app/main.py`). It has two live surfaces:
 2. `POST /orchestrator/run-orchestrator` — not a chat turn. A one-shot
    pipeline that turns quiz answers into a routine. See
    [`docs/chat-orchestration.md`](docs/chat-orchestration.md).
-3. **The dashboard chat** (`dashboard.py`, run with `streamlit run
-   dashboard.py`) — internal tooling. It drives the same pipeline by hand,
+3. **The dashboard chat** (`scripts/dashboard.py`, run with `streamlit run
+   scripts/dashboard.py`) — internal tooling. It drives the same pipeline by hand,
    with a blind A/B mode to compare tone variants.
 
 The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
@@ -39,10 +39,10 @@ The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
 
 - **Alerts** — turn signals plus weather into proactive prompts. The daily
   cron runs the rules through `POST /api/scenarios/run`. The chat-time code
-  is in `app/alerts/chat_alerts.py`, but no chat calls it yet.
+  is in `app/tracking/alerts/chat_alerts.py`, but no chat calls it yet.
   Documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
-- **Tone checks** — the word checks (`app/tone/tone_rules.py`) and the
-  reply judge (`app/tone/tone_judge.py`) serve the review scripts. The
+- **Tone checks** — the word checks (`scripts/review/tone_rules.py`) and the
+  reply judge (`scripts/review/tone_judge.py`) serve the review scripts. The
   live reply path does not run them yet. The Simasia tone model was deleted
   on 3 December 2026.
 
@@ -72,39 +72,50 @@ Phase 1 runs in `data/phase1_runs/`.
 
 ## Where things live
 
-Each folder in `app/` holds one feature. Code that is shared by many
-features lives in `app/core/`. Business code never imports from `app/api/`.
+The folders go from broad to narrow. `app/` holds three feature groups and
+`core/`. Each group holds its features, and each feature holds its own route
+(`route.py`), its own data models (`models.py`), and its other files. Code that
+many features use lives in `app/core/`, and code in `app/core/` never imports
+a feature.
 
 ```
 app/
   main.py, phase1_main.py   the two apps that Render starts
-  api/              web routes only
-  core/             shared plumbing: config, model calls (llm), Supabase,
-                    the database helpers, the product catalogue (Pinecone),
-                    weather and hard water, error logging
-  concierge/        the advisor chat
+  core/             shared code: config, model calls (llm), Supabase, the
+                    database helpers, the product catalogue (Pinecone),
+                    environment (weather, hard water, sweat), error logging
+  chat/             the advisor chat
+    route.py        POST /api/advisor/chat/stream
+    search_route.py POST /search/products
     pipeline.py     runs the tools below in order
     models.py       the data models of the chat
     turn_record.py  the record of each turn (Supabase `executions` table)
     product_cards.py  the products that the reply names, shaped for the website
     tools/          one folder for each tool of the chat:
-      get_history/       1  profile, past signals, past states, pending question
+      get_history/       1  profile, and the session memory (signals, states, questions)
       detect_signals/    2  signal detector and intent detector
       generate_thesis/   3  thesis step (one question when the cause is unclear)
       build_strategy/    4  decision engine (Rita's rules)
       delivery_plan/     5  JTE delivery plan
       search_products/   6  product search and stock check
       compose_response/  7  reply writer
-  routine/          the quiz-to-routine generator
-  alerts/           alert rules, chat alerts
-  plans/            Phase 1 personalised plans
-  recommendations/  push notifications and adaptive nudges
-  hair_events/      hair events and vitals
-  tone/             word checks and the reply judge
-  review/           Rita's review store and prompt versions
-scripts/            offline tools: replays, reviews, the catalogue indexer
+  routine/          builds routines and plans
+    quiz/             the quiz-to-routine generator
+    plans/            Phase 1 personalised plans
+    recommendations/  product picks and push messages
+  tracking/         follows the guest over time
+    hair_events/      hair events and vitals
+    alerts/           alert rules, chat alerts, the daily alert run
+    user/             wash log and location
+scripts/            tools that you run by hand
+  catalogue/        index and merge the product matrix, the Emerson blog corpus
+  replay/           replay real sessions
+  review/           Rita's reviews: the scripts, the word checks, the reply judge
+  phase1/           Phase 1 checks
+  enrichment/       WhatsApp enrichment for Klaviyo
+  sql/              table definitions for Supabase
+  dashboard.py      the internal test bench (streamlit)
 tests/              tests and demo scripts (see docs/testing.md)
-sql/                table definitions for Supabase
 docs/               documentation, and the rebuild plan
 data/               recorded outputs and source data
 ```
@@ -113,14 +124,14 @@ data/               recorded outputs and source data
 
 | Router | Mounted at | Routes |
 |---|---|---|
-| `app/api/advisor_chat.py` | `/api/advisor` | `POST /chat/stream` (the customer chat) |
-| `app/api/events.py` | `/api` | `POST /event`, `GET /vitals/{user_id}`, `GET /events/{user_id}`, `DELETE /session/{session_id}` |
-| `app/api/routine.py` | `/orchestrator` | `POST /run-orchestrator`, `GET /routine/{user_id}` |
-| `app/api/recommendations.py` | `/api` | `GET /recommendations/{user_id}`, `POST /push/subscribe`, `DELETE /push/subscribe` |
-| `app/api/scenarios.py` | `/api/scenarios` | `POST /run` (the daily cron entry point for alert rules) |
-| `app/api/search.py` | `/search` | `POST /products` |
-| `app/api/user.py` | `/api/user` | `POST /wash`, `POST /location`, `GET /alerts`, `POST /alerts/{alert_id}/read` |
-| `app/plans/runtime.py` | — (Phase 1, mounted only if `PHASE1_ENABLED=true`) | see `docs/phase1/PHASE1_API_CONTRACT.md` |
+| `app/chat/route.py` | `/api/advisor` | `POST /chat/stream` (the customer chat) |
+| `app/tracking/hair_events/route.py` | `/api` | `POST /event`, `GET /vitals/{user_id}`, `GET /events/{user_id}`, `DELETE /session/{session_id}` |
+| `app/routine/quiz/route.py` | `/orchestrator` | `POST /run-orchestrator`, `GET /routine/{user_id}` |
+| `app/routine/recommendations/route.py` | `/api` | `GET /recommendations/{user_id}`, `POST /push/subscribe`, `DELETE /push/subscribe` |
+| `app/tracking/alerts/route.py` | `/api/scenarios` | `POST /run` (the daily cron entry point for alert rules) |
+| `app/chat/search_route.py` | `/search` | `POST /products` |
+| `app/tracking/user/route.py` | `/api/user` | `POST /wash`, `POST /location`, `GET /alerts`, `POST /alerts/{alert_id}/read` |
+| `app/routine/plans/runtime.py` | — (Phase 1, mounted only if `PHASE1_ENABLED=true`) | see `docs/phase1/PHASE1_API_CONTRACT.md` |
 
 ## Running locally
 
@@ -177,7 +188,7 @@ These surfaced while writing this documentation and were deliberately left
 unresolved rather than guessed at:
 
 - **Two chat orchestrators — resolved.** The web chat orchestrators were
-  deleted on 3 December 2026. `app/routine/generator.py` stays as the
+  deleted on 3 December 2026. `app/routine/quiz/generator.py` stays as the
   quiz-to-routine generator.
 - **"Empath" naming — resolved.** "Empath" was the internal name of the old
   `POST /api/chat`. That chat was deleted on 3 December 2026.
@@ -186,8 +197,8 @@ unresolved rather than guessed at:
 - **Two tables the code expected didn't exist in Supabase — fixed.** Confirmed
   missing by querying the live database directly (2026-10-21):
   `push_subscriptions` (read/written by
-  `app/recommendations/push_service.py`, for Web Push) and
+  `app/routine/recommendations/push_service.py`, for Web Push) and
   `routine_recommendations` (backing `GET
   /api/recommendations/{user_id}`'s adaptive-nudges feature). The fix already
-  existed in the repo, unused — `sql/01_recommendations_tables.sql`. Ran it
+  existed in the repo, unused — `scripts/sql/01_recommendations_tables.sql`. Ran it
   against the live database on 2026-10-21; both tables now exist.

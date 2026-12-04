@@ -4,7 +4,7 @@ Provides Supabase-backed storage for chat sessions and hair events
 """
 
 from typing import List, Dict, Optional
-from app.hair_events.models import HairEvent
+from app.tracking.hair_events.models import HairEvent
 from app.core.supabase import get_supabase
 
 class DatabaseService:
@@ -174,7 +174,7 @@ class DatabaseService:
             events = []
             for row in response.data:
                 # Reconstruct VitalsPayload from vital_score and primary_label
-                from app.hair_events.models import VitalsPayload
+                from app.tracking.hair_events.models import VitalsPayload
                 vitals = VitalsPayload()
                 if row["primary_label"] and row["vital_score"]:
                     setattr(vitals, row["primary_label"].lower(), row["vital_score"])
@@ -223,7 +223,7 @@ class DatabaseService:
                 return None
             
             row = response.data
-            from app.hair_events.models import VitalsPayload
+            from app.tracking.hair_events.models import VitalsPayload
             vitals = VitalsPayload()
             if row["primary_label"] and row["vital_score"]:
                 setattr(vitals, row["primary_label"].lower(), row["vital_score"])
@@ -393,12 +393,12 @@ class DatabaseService:
         Fetch unread alerts for the user, ordered by most recent.
         Reads from the unified alert_log table; legacy contract preserved.
         """
-        from app.alerts.alert_state import get_unread_alerts
+        from app.tracking.alerts.alert_state import get_unread_alerts
         return get_unread_alerts(user_id, limit=limit)
 
     def mark_alert_read(self, alert_id: str) -> bool:
         """Mark a specific alert as read in alert_log."""
-        from app.alerts.alert_state import mark_read
+        from app.tracking.alerts.alert_state import mark_read
         return mark_read(alert_id)
 
 

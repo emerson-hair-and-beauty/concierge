@@ -12,16 +12,16 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.concierge.models import ProfileState, EnvironmentalContext
-from app.concierge.tools.detect_signals.signal_detector import detect_signals, SIGNAL_NAMES
-from app.concierge.tools.detect_signals.intent_detector import detect_intent
-from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload
-from app.concierge.tools.delivery_plan.jte import resolve_delivery_plan
-from app.concierge.models import SessionSignal, ResponseComposerInput
-from app.concierge.tools.compose_response.response_composer import compose_response
+from app.chat.models import ProfileState, EnvironmentalContext
+from app.chat.tools.detect_signals.signal_detector import detect_signals, SIGNAL_NAMES
+from app.chat.tools.detect_signals.intent_detector import detect_intent
+from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
+from app.chat.tools.delivery_plan.jte import resolve_delivery_plan
+from app.chat.models import SessionSignal, ResponseComposerInput
+from app.chat.tools.compose_response.response_composer import compose_response
 from app.core.catalogue import query_products
-from app.concierge.tools.detect_signals.session_intent_service import process_session_intent
-from app.concierge.tools.generate_thesis.clarification_generator import generate_clarification
+from app.chat.tools.detect_signals.intent_detector import process_session_intent
+from app.chat.tools.generate_thesis.clarification_generator import generate_clarification
 
 # ---------------------------------------------------------------------------
 # Pick a profile to demo with — swap as needed
@@ -177,7 +177,7 @@ async def run_turn(messages: list, profile: ProfileState, delivered_states: set)
     if delivery.product_exposure != "hidden":
         print("\n  Step 5 — Searching product catalogue...")
         # The same query builder as the live chat, so the demo cannot drift from it.
-        from app.concierge.tools.search_products.search import build_product_query
+        from app.chat.tools.search_products.search import build_product_query
         query = build_product_query(strategy.decision_state or "", [], strategy.product_filters)
         result = await query_products(query, top_k=3)
         candidate_products = result.get("products", [])

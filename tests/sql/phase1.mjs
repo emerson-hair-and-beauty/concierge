@@ -12,7 +12,7 @@ const rejected = async (sql, params=[]) => {
 };
 try {
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
-  const migration = await readFile(new URL('../../sql/create_phase1.sql', import.meta.url), 'utf8');
+  const migration = await readFile(new URL('../../scripts/sql/create_phase1.sql', import.meta.url), 'utf8');
   await db.exec(migration);
   await db.exec(migration); // Rerunning a migration must preserve existing records.
   const id = randomUUID(), submission = randomUUID();

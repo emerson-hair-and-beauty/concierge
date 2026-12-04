@@ -22,8 +22,8 @@
 Unified pipeline replacing the parallel `pending_alerts` + `scenarios.py` system. One table (`alert_log`), one engine (`process_alerts`), two entry points (per chat turn, daily cron).
 
 ### Phase 1 — Schema + read API (✅)
-- `sql/create_alert_log.sql` — unified table: `id, user_id, source_type, source_id, alert_type, scenario, prompt, is_read, sent_at`
-- `sql/migrate_alert_log_v2.sql` — drops legacy UNIQUE constraint, adds new columns, imports `pending_alerts` rows tagged `source_type='legacy_scenario'`
+- `scripts/sql/create_alert_log.sql` — unified table: `id, user_id, source_type, source_id, alert_type, scenario, prompt, is_read, sent_at`
+- `scripts/sql/migrate_alert_log_v2.sql` — drops legacy UNIQUE constraint, adds new columns, imports `pending_alerts` rows tagged `source_type='legacy_scenario'`
 - `db.get_pending_alerts` / `db.mark_alert_read` now read/write `alert_log`
 - `db.save_pending_alert` (called by `scenarios.py` cron) shimmed to write into `alert_log`
 
@@ -33,7 +33,7 @@ Unified pipeline replacing the parallel `pending_alerts` + `scenarios.py` system
   - `sweat_*` → 7 days (weather changes)
   - hair-state rules (breakage, absorption, hold_loss, coated) → 14 days
 - `filter_unsent` honours per-rule cooldown via `sent_at` comparison
-- `app/web_chat_agent/orchestrator.py` ran `process_session_signals` + `process_alerts` between Observer and Triage passes. That chat was deleted on 3 December 2026; the code is now `app/alerts/chat_alerts.py`, which no chat calls yet.
+- `app/web_chat_agent/orchestrator.py` ran `process_session_signals` + `process_alerts` between Observer and Triage passes. That chat was deleted on 3 December 2026; the code is now `app/tracking/alerts/chat_alerts.py`, which no chat calls yet.
 - Env context: user `location` from `user_metadata` → weather service → `temp_c`/`humidity`/`country` passed to rules. Best-effort; failures don't block the reply
 - Alerts emitted as `{"type": "alert", ...}` SSE events
 - Fixed: `session_id` now passed through `app/web_chat_agent/router.py` (was always defaulting to `"default"`)
@@ -45,16 +45,16 @@ Unified pipeline replacing the parallel `pending_alerts` + `scenarios.py` system
   - `weather_defense_humectants` (humidity ≥70% + Polyquaternium-69/PVP in routine, cooldown 1d)
   - `performance_review_3_washes` (exactly 3 wash events, no cooldown)
 - `evaluate()` / `process_alerts()` extended with `wash_logs`, `routine`, `user_meta`, `current_date` kwargs
-- `app/api/scenarios.py` rewritten: `POST /scenarios/run` iterates users → builds context → delegates to `process_alerts`. ~180 lines collapsed to ~70
+- `app/tracking/alerts/route.py` rewritten: `POST /scenarios/run` iterates users → builds context → delegates to `process_alerts`. ~180 lines collapsed to ~70
 
 ### Phase 4 — Legacy cleanup (✅)
 - `db.save_pending_alert` and `db.update_last_weather_alert_sent` removed
 - `sweat_alert_service.py` and `tests/test_sweat_alerts.py` deleted (functionality lives in `alert_rules.py` + env alerts)
-- `sql/drop_pending_alerts.sql` — drops `pending_alerts` table and `user_metadata.last_weather_alert_sent` column
+- `scripts/sql/drop_pending_alerts.sql` — drops `pending_alerts` table and `user_metadata.last_weather_alert_sent` column
 
 ### Deployment notes
-- Run `sql/migrate_alert_log_v2.sql` against Supabase before deploying. Safe to run on a database that has either the v1 `alert_log`, the legacy `pending_alerts`, or both.
-- After verifying migrated rows in `alert_log`, run `sql/drop_pending_alerts.sql` to retire the legacy table and column.
+- Run `scripts/sql/migrate_alert_log_v2.sql` against Supabase before deploying. Safe to run on a database that has either the v1 `alert_log`, the legacy `pending_alerts`, or both.
+- After verifying migrated rows in `alert_log`, run `scripts/sql/drop_pending_alerts.sql` to retire the legacy table and column.
 
 ### Verification
 - `tests/test_alerts_e2e.py` covers all 5 turns: session-signal alerts, env alerts (with live weather), cooldown, new-signal-while-others-on-cooldown, cron scenarios (Long Gap + Performance Review + Day-3 Pulse + Weather Defense). 13/13 pass.

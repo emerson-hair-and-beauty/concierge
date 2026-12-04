@@ -27,7 +27,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.concierge.models import (  # noqa: E402
+from app.chat.models import (  # noqa: E402
     EnvironmentalContext,
     ProfileState,
     SessionIntent,
@@ -130,7 +130,7 @@ ALL_STATES = frozenset({
 # profile baseline, and those produce different prompts, so both need reviewing.
 #
 # Fields:
-#   name           short key, used by scripts/pipeline_replies.py and the review page
+#   name           short key, used by scripts/review/pipeline_replies.py and the review page
 #   title          what the expert sees above the customer quote
 #   trigger        one line naming what actually routes it, for the saved record
 #   message        what the customer says

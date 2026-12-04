@@ -1,10 +1,10 @@
 import unittest
-from app.routine.classifier import (
+from app.routine.quiz.classifier import (
     classify_moisture_behaviour,
     classify_texture,
     classify_humidity_response
 )
-from app.routine.find_advice import collateAdvice
+from app.routine.quiz.find_advice import collateAdvice
 
 class TestClassifiers(unittest.TestCase):
 

@@ -29,7 +29,7 @@ def _openai_client():
 
 OPENAI_CHAT_MODEL     = os.getenv("OPENAI_CHAT_MODEL",     "gpt-4.1-mini")
 # gpt-4.1, not gpt-4o, and deliberately not gpt-5. Measured on the composer prompt
-# across three scenarios, two replies each, scored by app/tone/tone_judge.py:
+# across three scenarios, two replies each, scored by scripts/review/tone_judge.py:
 #
 #   gpt-4o    3.8s   quality 3.58   met the length limit 0 times out of 6
 #   gpt-4.1   3.5s   quality 4.45   met the length limit 6 times out of 6

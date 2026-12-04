@@ -14,7 +14,7 @@ Run from the project root: python tests/test_first_choice_products.py
 import sys
 
 sys.path.insert(0, ".")
-from app.concierge.tools.search_products.search import (
+from app.chat.tools.search_products.search import (
     MINERAL_FIRST_CHOICE_FILTER,
     first_choice_products,
     mentions_scalp,

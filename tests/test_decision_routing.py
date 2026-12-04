@@ -19,8 +19,8 @@ from contextlib import redirect_stdout
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.concierge.tools.build_strategy.decision_engine import build_strategy_payload  # noqa: E402
-from app.concierge.models import ProfileState  # noqa: E402
+from app.chat.tools.build_strategy.decision_engine import build_strategy_payload  # noqa: E402
+from app.chat.models import ProfileState  # noqa: E402
 from tests.routing_cases import (  # noqa: E402
     CASES,
     ENV_GCC,

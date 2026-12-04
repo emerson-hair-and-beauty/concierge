@@ -3,7 +3,7 @@ import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.core.environment.hard_water import get_water_hardness
+from app.core.environment import get_water_hardness
 
 def test_hard_water():
     test_cases = [

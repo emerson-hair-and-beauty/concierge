@@ -6,13 +6,13 @@ history keeps them.
 
 ## The advisor chat
 
-`POST /api/advisor/chat/stream` (`app/api/advisor_chat.py`) is the only chat
+`POST /api/advisor/chat/stream` (`app/chat/route.py`) is the only chat
 route. The website and the app call it. The route loads the history and the
 profile, then streams the events of `run_concierge_pipeline`
-(`app/concierge/pipeline.py`).
+(`app/chat/pipeline.py`).
 
 The pipeline runs the tools of the chat in order. Each tool has its own folder
-in `app/concierge/tools/`:
+in `app/chat/tools/`:
 
 | Step | Tool | What it does |
 |---|---|---|
@@ -24,21 +24,21 @@ in `app/concierge/tools/`:
 | 6 | `search_products/` | The product search and the stock check |
 | 7 | `compose_response/` | The reply writer |
 
-After the reply, `app/concierge/product_cards.py` finds the products that the
+After the reply, `app/chat/product_cards.py` finds the products that the
 reply names. The route also saves a record of each turn
-(`app/concierge/turn_record.py`).
+(`app/chat/turn_record.py`).
 See [`decision-state-and-tone.md`](decision-state-and-tone.md),
 [`signal-detection.md`](signal-detection.md), and
 [`session-intent.md`](session-intent.md).
 
-The chat-time alerts code is in `app/alerts/chat_alerts.py`. No chat calls it
+The chat-time alerts code is in `app/tracking/alerts/chat_alerts.py`. No chat calls it
 yet. `docs/REBUILD_PLAN.md`, phase 4b, connects it.
 
 ## The quiz-based routine generator
 
-`app/routine/generator.py` is not a chat. It is wired to
-`POST /orchestrator/run-orchestrator` (`app/api/routine.py`). It takes a
-one-shot `OrchestratorInput` (`app/routine/models.py`): a completed
+`app/routine/quiz/generator.py` is not a chat. It is wired to
+`POST /orchestrator/run-orchestrator` (`app/routine/quiz/route.py`). It takes a
+one-shot `OrchestratorInput` (`app/routine/quiz/models.py`): a completed
 hair-profile questionnaire, not a conversation. It runs a straight-line
 pipeline: `collateAdvice` → `generateRoutine` → `createRecommendations`, and
 saves the result as the user's active routine via `db.save_routine`.
@@ -53,6 +53,6 @@ fixed, so this step uses no LLM. The engine output does three things:
 - `routine_prompt` gets the step count and the steps to include or leave out.
 - `createRecommendations` reranks the products of each step with the same
   `rerank_products` rule as the advisor chat
-  (`app/concierge/tools/search_products/search.py`).
+  (`app/chat/tools/search_products/search.py`).
 
 Callers that send no `concerns` still get a strategy from the profile alone.

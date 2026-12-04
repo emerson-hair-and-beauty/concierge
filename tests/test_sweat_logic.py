@@ -3,7 +3,7 @@ import os
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from app.core.environment.sweat import get_sweat_level, calculate_dew_point
+from app.core.environment import get_sweat_level, calculate_dew_point
 
 def test_sweat_logic():
     test_cases = [

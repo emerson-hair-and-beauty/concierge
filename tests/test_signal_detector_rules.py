@@ -5,7 +5,7 @@ These tests do not call an LLM; live classification still needs the QA runner.
 
 import unittest
 
-from app.concierge.tools.detect_signals.signal_detector import DETECTION_PROMPT, FALLBACK_PROMPT
+from app.chat.tools.detect_signals.signal_detector import DETECTION_PROMPT, FALLBACK_PROMPT
 
 
 class DetectorPromptRulesTests(unittest.TestCase):

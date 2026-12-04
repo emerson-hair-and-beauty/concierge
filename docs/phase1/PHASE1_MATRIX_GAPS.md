@@ -39,4 +39,4 @@ Engineering must then update the index from that approved source and check recom
 The supplier's Shopify catalog sync supplies commercial fields; it does not resolve these knowledge gaps.
 Do not equate unrelated flags or infer product properties from a product title to fill the gaps.
 
-Reproduce the audit with `python scripts/phase1_preflight.py`.
+Reproduce the audit with `python scripts/phase1/phase1_preflight.py`.

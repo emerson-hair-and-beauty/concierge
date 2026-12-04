@@ -21,9 +21,9 @@ changes, so check a citation before you edit it.
 - The old chat systems are deleted (commit `b9598a5`), before phase 6. You
   confirmed that the website and the app call only the advisor chat (D2).
 - The alerts code of the old web chat is now in
-  `app/alerts/chat_alerts.py`. Nothing calls it yet.
+  `app/tracking/alerts/chat_alerts.py`. Nothing calls it yet.
 - The routes `/api/event`, `/api/vitals`, `/api/events`, and `/api/session`
-  moved to `app/api/events.py`, with the same web addresses.
+  moved to `app/tracking/hair_events/route.py`, with the same web addresses.
 - The files at the top level moved into `docs/` and `data/` (the moves in
   section 9.11 and phase 2, step 7, except the SQL files). `README.dev.md` is
   deleted. `_chat.txt` is no longer in git, but older commits still hold it
@@ -34,15 +34,15 @@ changes, so check a citation before you edit it.
 - The two-call writer and `scripts/compare_chained.py` are deleted (D6). So is
   the Simasia tone model: `tone_guard.py`, `tone_registers.py`, the model file,
   `simasia.toml`, 5 scripts, and the ranked and retried reply modes in the
-  composer. The shared review cases moved to `scripts/review_scenarios.py`,
+  composer. The shared review cases moved to `scripts/review/review_scenarios.py`,
   and the tone tests to `tests/test_tone.py`.
 - Section 3.1 now quotes the product limits as they are at `9f7865d`. The
   first version of this plan quoted an older text.
-- Phase 0, step 3 is partly done. `scripts/replay_sessions.py` replays one day
+- Phase 0, step 3 is partly done. `scripts/replay/replay_sessions.py` replays one day
   of real chats through the pipeline of today, and records each turn in
   `data/baselines/`, which git ignores. It writes nothing to Supabase.
 - The live advisor chat now records each turn for the `executions` table
-  (`app/concierge/turn_record.py`, `sql/create_executions.sql`),
+  (`app/chat/turn_record.py`, `scripts/sql/create_executions.sql`),
   before phase 4a. The record holds the signals, the earlier states, the
   decision, the delivery plan, the question, every product that the search
   returned, the products shown, the token use, and the timing. It holds no
@@ -125,7 +125,7 @@ design and does not change it (section 7).
 
 | Problem | Cause in the code |
 |---|---|
-| The concierge jumps to buildup. It does not look at the porosity, the density, or what the guest already tried. | The signal detector sees only the last 10 messages and no profile (`app/services/session_signal/session_signal_service.py:15`, `signal_detector.py:118-123`). The engine then turns `buildup_present` or `coated_feel` into `reset_first` (`decision_engine.py:76-82`). The profile can only shape the result after the signal fires. Also, a hair type that the app does not have becomes "3B", and an unknown porosity or density becomes "medium" (`app/api/advisor_chat.py:88-94`). The engine then treats these guesses as facts. |
+| The concierge jumps to buildup. It does not look at the porosity, the density, or what the guest already tried. | The signal detector sees only the last 10 messages and no profile (`app/services/session_signal/session_signal_service.py:15`, `signal_detector.py:118-123`). The engine then turns `buildup_present` or `coated_feel` into `reset_first` (`decision_engine.py:76-82`). The profile can only shape the result after the signal fires. Also, a hair type that the app does not have becomes "3B", and an unknown porosity or density becomes "medium" (`app/chat/route.py:88-94`). The engine then treats these guesses as facts. |
 | It ignores "I clarified last week." | The signal `clarified_recently` exists (`app/services/decision_state/models.py:33`), and the engine uses it (`decision_engine.py:69-82`). The detector did not set it. A separate small model reads the chat without the full context. |
 | It shows one product for each step. | The JTE sets `product_exposure = "selective"` on almost every path (`jte.py:37-121`). For "selective", the writer passes at most 3 products (`response_composer.py:571`) and says "You may reference up to three products, one per routine step" (`response_composer.py:75`). The search keeps only 5 products for the whole turn, and it does not search each routine step (`pipeline.py:302`). |
 
@@ -136,12 +136,12 @@ design and does not change it (section 7).
 | One file fixes the order of every step, so a change to one step can break the turn. | `pipeline.py:339-461` |
 | Three chat systems, and four files that look like orchestrators. | Section 3.3; `docs/chat-orchestration.md:3-56` |
 | Dead code with no callers. | Section 9 marks each file with **DELETE**. |
-| Private names are imported across modules. | `thesis_reasoner.py:27` imports `_DECISION_EXPLANATIONS`; `app/services/plans/generator.py:88` imports `_DETECTION_PROMPT`; `dashboard.py:25, 33` import `_STRUCTURAL_PRIORITY_STATES` and `_fetch_candidate_products` |
-| Services import from the API layer. | `app/services/db_service.py:7` imports `app.api.models.HairEvent`; `app/agents/orchestrator.py:8` imports `_build_profile` from `app.api.advisor_chat` |
+| Private names are imported across modules. | `thesis_reasoner.py:27` imports `_DECISION_EXPLANATIONS`; `app/services/plans/generator.py:88` imports `_DETECTION_PROMPT`; `scripts/dashboard.py:25, 33` import `_STRUCTURAL_PRIORITY_STATES` and `_fetch_candidate_products` |
+| Services import from the API layer. | `app/services/db_service.py:7` imports `app.api.models.HairEvent`; `app/agents/orchestrator.py:8` imports `_build_profile` from `app.chat.route` |
 | The same list is in two places. | `SIGNAL_NAMES` at `signal_detector.py:6-15` and `signal_state.py:9-18` |
 | Three dictionaries describe the same 8 decision states. | `pipeline.py:30-39` (search words), `response_composer.py:154` (notes for the writer), `thesis_reasoner.py:35-42` (the cause of each path) |
 | A read path can delete the product index. | `app/pinecone_config.py:30-39` deletes and creates the index again when the size is not 384. |
-| A route returns a coroutine, not a result. | `app/api/search.py:20` calls the async `query_products` without `await`. |
+| A route returns a coroutine, not a result. | `app/chat/search_route.py:20` calls the async `query_products` without `await`. |
 | A wrapper ignores its arguments. | `app/agents/llm_call/llm_call.py:4` takes `model` and `max_retries` and ignores both. |
 | The word checks are not in the live path. | `pipeline.py:448` calls `compose_response`, which streams one generation. `tone_rules` never runs on live replies. |
 | Climate advice cannot use the weather. | `advisor_chat.py:108-118` never sets `humidity_level`. `climate_control_first` can fire only from the profile (`decision_engine.py:355-358`). |
@@ -210,7 +210,7 @@ loop must send the same events.
 | `POST /api/chat`, `/chat/stream`, `/chat/warmup` | `app/api/chat.py:59-283`, `app/agents/empath_diagnostic.py` | Mounted. One model call. No decision engine. |
 | `POST /api/web/chat`, `/chat/stream` | `app/web_chat_agent/router.py:47-106`, `orchestrator.py` | Mounted. **The only chat path that runs the alerts** (`app/web_chat_agent/orchestrator.py:124-135`). |
 | `POST /orchestrator/run-orchestrator` | `app/api/orchestrator.py:7-17`, `app/agents/orchestrator.py:72` | Mounted. A quiz-to-routine generator. It uses the decision engine (`app/agents/orchestrator.py:37-44`). |
-| `streamlit run dashboard.py` | `dashboard.py` | An internal test bench. |
+| `streamlit run scripts/dashboard.py` | `scripts/dashboard.py` | An internal test bench. |
 
 **What works and stays.** These parts work and have tests. The rebuild moves
 them. It does not rewrite them.
@@ -448,15 +448,15 @@ confirmation covers only the claim that Rita reviewed (design §11).
 The design has 18 entities. Nine become tables now. The other nine use a thing
 that exists already, or live inside a parent table for now. Each one keeps the
 field names of the design. Thus a later split moves data, and the Pydantic
-contracts in `app/concierge/contracts.py` do not change.
+contracts in `app/chat/contracts.py` do not change.
 
-**Build now** (one file, `sql/create_situation_model.sql`):
+**Build now** (one file, `scripts/sql/create_situation_model.sql`):
 
 | Table | Entity in the design | Note |
 |---|---|---|
 | `situation_records` | SituationRecord (§8.3) | Rows are only added. Code changes only the `status` of a row. |
 | `situation_fields` | SituationField (§8.4) | The current state. One row for each field. |
-| `executions` | Execution (§12) | One row for each turn. For now, a JSON column `actions` holds the InvestigationAction list. This table is also the trace. It came early: `sql/create_executions.sql`, written by the live chat since phase 0. |
+| `executions` | Execution (§12) | One row for each turn. For now, a JSON column `actions` holds the InvestigationAction list. This table is also the trace. It came early: `scripts/sql/create_executions.sql`, written by the live chat since phase 0. |
 | `hypotheses` | Hypothesis (§9.1) | For now, a JSON column `assessments` holds the HypothesisAssessment versions. |
 | `evidence` | Evidence (§9.3) | For now, the source fields (`source_type`, `reference`, `published_at`) are on the row. |
 | `evidence_links` | EvidenceLink (§9.4) | One evidence item can support one hypothesis and contradict another. |
@@ -544,7 +544,7 @@ splits each post into passages and loads them into the Pinecone index, in the
 namespace `emerson_blogs`, apart from the products. It uses the same embedding
 model as the products (`text-embedding-3-small`, 384 dimensions). Each passage
 keeps its link and its post date. If you move the blog file, also change
-`scripts/build_emerson_simasia_corpus.py:23`, which writes it.
+`scripts/catalogue/build_emerson_simasia_corpus.py:23`, which writes it.
 
 > **Caution:** the blog posts name products. For example, line 9 names
 > "Kinky-Curly Curling Custard". The model must take products only from
@@ -659,14 +659,15 @@ handover.
 
 ### 8.1 Folder layout
 
+The folders go from broad to narrow (4 December 2026). Each feature holds its
+own route (`route.py`). There is no `api/` folder.
+
 ```
 app/
   main.py                    one FastAPI app (Phase 1 stays a second app)
-  api/
-    advisor.py               POST /api/advisor/chat/stream  (from advisor_chat.py)
-    routine.py               the quiz-to-routine routes    (from api/orchestrator.py)
-    user.py, recommendations.py, scenarios.py, plan.py   no change
-  concierge/
+  chat/
+    route.py                 POST /api/advisor/chat/stream
+    search_route.py          POST /search/products
     harness.py               the work that code always does on each turn
     loop.py                  the ReAct loop (o3, low effort)
     fixed_plan.py            the order of today, built from the same tools
@@ -698,14 +699,15 @@ app/
     situation_read.py        reads records and the current state
     environment.py           hard water, sweat, weather helpers
     resilience.py            no change
-  services/
-    alerts/, plans/, recommendations/    kept, not part of the chat
-    tone/                    tone_rules, tone_judge
-    review/                  prompt_version, review_store
+  routine/                   not part of the chat
+    quiz/, plans/, recommendations/
+  tracking/                  not part of the chat
+    hair_events/, alerts/, user/
 scripts/
-  eval/  tone/  review/  catalogue/  phase1/  demo/
-sql/
-  create_situation_model.sql (new)
+  eval/ (new)  catalogue/  replay/  phase1/  enrichment/
+  review/                    the review scripts, tone_rules, tone_judge, prompt_version, review_store
+  sql/
+    create_situation_model.sql (new)
 tests/
   unit/  tools/  loop/  live/   (live tests skip when no API key is set)
 ```
@@ -721,11 +723,11 @@ Each tool folder holds these files:
 
 Rules:
 
-1. A tool can import `app.core`, `app.concierge.contracts`, and
-   `app.concierge.knowledge`. **A tool must not import another tool.**
+1. A tool can import `app.core`, `app.chat.contracts`, and
+   `app.chat.knowledge`. **A tool must not import another tool.**
 2. A tool does not write to the database. It returns data. The harness writes.
    The Situation Model reads are in `app/core/situation_read.py`, and the writes
-   are in `app/concierge/situation_write.py`, which tools cannot import.
+   are in `app/chat/situation_write.py`, which tools cannot import.
 3. A tool does not raise an error to the loop. It returns an `error` field. The
    loop shows the error to the model as an observation.
 4. A test in `tests/loop/test_boundaries.py` reads the imports of each tool and
@@ -773,8 +775,8 @@ Labels:
 | `advisor_chat.py:79-105` `_build_profile` | TOOL | Moves to `tools/get_history/profile.py` in phase 3. `app/agents/orchestrator.py:8` then imports it from there, not from the API layer. For the loop, a value that the guest did not give stays `unknown` (section 5.4). |
 | `advisor_chat.py:108-118` environment | TOOL | Moves to `get_history`, with the profile. It adds the weather (section 4.4). |
 | `chat.py:59-283` (Empath chat, stream, warmup) | VERIFY → DELETE | Replaced by the advisor route. Delete after D2. |
-| `chat.py:286-408` (`/event`, `/vitals`, `/events`, `/session`) | VERIFY | These feed `hair_events`. Keep them in `app/api/events.py` if the app still logs hair events. |
-| `orchestrator.py:7-35` | KEEP | Becomes `app/api/routine.py`. |
+| `chat.py:286-408` (`/event`, `/vitals`, `/events`, `/session`) | VERIFY | These feed `hair_events`. Keep them in `app/tracking/hair_events/route.py` if the app still logs hair events. |
+| `orchestrator.py:7-35` | KEEP | Becomes `app/routine/quiz/route.py`. |
 | `search.py:13-21` | VERIFY → DELETE | It is broken (no `await` at line 20). `search_products` replaces it. Fix it only if a client calls it. |
 | `models.py:10-142` | FIX | `HairEvent` (`:47`) moves to the services, so `db_service.py:7` stops its import from the API layer. The chat models (`:68-83`) go with `chat.py`. |
 | `errors.py:3-33` | DELETE | Only `chat.py` uses it. |
@@ -804,7 +806,7 @@ Labels:
 | `response_composer.py:436-498, 830-891` two-call variant | KEEP (offline) | It lost the test (`data/reports/chained_comparison_v2.md:3-5`). Only `scripts/compare_chained.py` uses it. Delete it after D6 if nobody needs it. |
 | `response_composer.py:564-582` products section | FIX | Change the total cap of 3 at `:571` to a cap for each step. Group the products by step. |
 | `response_composer.py:589-811` ranked and floor modes | KEEP | `scripts/evaluate_tone_ranking.py` uses them. The A/B test can turn on the floor mode as a third arm. |
-| `models.py:1-182` | KEEP | Becomes `app/concierge/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
+| `models.py:1-182` | KEEP | Becomes `app/chat/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
 | `decision_state_history.py:1-68` | TOOL + HARNESS | The read (`:67`) moves to `get_history`. The write stays in the harness and runs after advice. |
 | `router.py:1-41` | DELETE | No file imports it. |
 | `decision_state_resolver.py:1-9` | DELETE | Only `router.py` imports it. |
@@ -815,7 +817,7 @@ Labels:
 | Element | Label | What happens |
 |---|---|---|
 | `session_signal/signal_detector.py:6-15` `SIGNAL_NAMES` | KEEP | The one source of the list. |
-| `signal_detector.py:22-101` prompts | TOOL | `detect_signals`. The signal definitions also go into the loop system prompt, so both readers use the same words. Make `_DETECTION_PROMPT` public, because `plans/generator.py:88` and `enrichment/detect.py` import it. |
+| `signal_detector.py:22-101` prompts | TOOL | `detect_signals`. The signal definitions also go into the loop system prompt, so both readers use the same words. Make `_DETECTION_PROMPT` public, because `plans/generator.py:88` and `scripts/enrichment/detect.py` import it. |
 | `signal_detector.py:103-151` detection | TOOL | `detect_signals`. Code calls it on every turn, in both engines (D1). |
 | `session_signal/session_signal_service.py:8-36` | HARNESS + DELETE | The window of 10 messages (`:15`) moves to `fixed_plan.py`, which gives it to `detect_signals`. The merge with earlier signals (`:28-35`) moves to the harness. The file is then empty. Delete it. |
 | `session_signal/signal_state.py:9-18` | FIX | Delete the second copy of `SIGNAL_NAMES`. Import it. |
@@ -857,7 +859,7 @@ Labels:
 | `services/resilience.py:1-67` | CORE | |
 | `services/environmental_factors/*.py` | CORE + TOOL | `app/core/environment.py`. `get_history` calls `weather_service.py:6` and `hard_water_service.py:1`. |
 | `services/librarian_service.py:1-285` | VERIFY | Only `chat.py` uses it. It reads `hair_events`. If hair events still matter, add them to `get_history`. Else DELETE with `chat.py`. |
-| `services/add_user_id_migration.sql`, `services/supabase_migration.sql` | KEEP | Move to `sql/`. |
+| `services/add_user_id_migration.sql`, `services/supabase_migration.sql` | KEEP | Move to `scripts/sql/`. |
 | `utils/cost_calculator.py` | KEEP | `agents/orchestrator.py:7` uses it. Move to `app/core/`. |
 | `utils/error_logger.py` | DELETE | Only `chat.py` uses it. |
 
@@ -887,27 +889,27 @@ Labels:
 |---|---|---|
 | `services/alerts/*` | KEEP + FIX | `process_alerts` (`alert_service.py:9`) gets its chat-time call from the harness. |
 | `services/recommendations/*` | KEEP | Push and saved recommendations. |
-| `services/plans/*` | KEEP + FIX | Phase 1. `generator.py:13-14` then imports from `app.concierge`. `generator.py:88` imports the public detection prompt. |
+| `services/plans/*` | KEEP + FIX | Phase 1. `generator.py:13-14` then imports from `app.chat`. `generator.py:88` imports the public detection prompt. |
 
 ### 9.10 Tooling outside `app/`
 
 | Element | Label | What happens |
 |---|---|---|
-| `dashboard.py:1-1162` | FIX | Becomes a tool bench: run one tool, or a full turn with either engine. It stops its imports of private names (`:25, :33`). |
-| `enrichment/*.py` | KEEP | The Klaviyo pipeline. `detect.py` and `signal_judge.py` depend on `SIGNAL_NAMES` and the detection prompt. Keep those names stable. |
+| `scripts/dashboard.py:1-1162` | FIX | Becomes a tool bench: run one tool, or a full turn with either engine. It stops its imports of private names (`:25, :33`). |
+| `scripts/enrichment/*.py` | KEEP | The Klaviyo pipeline. `detect.py` and `signal_judge.py` depend on `SIGNAL_NAMES` and the detection prompt. Keep those names stable. |
 | `debug_500_error.py`, `debug_chat_error.py`, `debug_chat_quick.py`, `list_models.py` | DELETE | One-time debug files at the repo root. |
 | `scripts/compare_chained.py`, `replay_whatsapp.py`, `pipeline_replies.py` | KEEP | Move to `scripts/eval/`. They are the models for `compare_engines.py`. |
 | `scripts/train_emerson_tone.py`, `retrain_tone_from_feedback.py`, `build_emerson_simasia_corpus.py`, `build_off_brand_corpus.py`, `check_corpus_separation.py`, `calibrate_judge.py`, `evaluate_tone_ranking.py` | KEEP | Move to `scripts/tone/`. |
-| `scripts/reviews.py`, `build_review_artifact.py`, `build_blind_review.py`, `blind_review_template.py`, `prompt_versions.py`, `audit_prompt_rules.py` | KEEP | Move to `scripts/review/`. |
+| `scripts/review/reviews.py`, `build_review_artifact.py`, `build_blind_review.py`, `blind_review_template.py`, `prompt_versions.py`, `audit_prompt_rules.py` | KEEP | Move to `scripts/review/`. |
 | `scripts/phase1_*.py` | KEEP | Move to `scripts/phase1/`. |
-| `scripts/merge_product_matrix.py` | KEEP | Move to `scripts/catalogue/`. |
+| `scripts/catalogue/merge_product_matrix.py` | KEEP | Move to `scripts/catalogue/`. |
 | `scripts/load_test_report_*.json` | KEEP | Move to `data/load_tests/`. |
 
 ### 9.11 Data, SQL, and files at the repo root
 
 | Element | Label | What happens |
 |---|---|---|
-| `sql/*.sql` | KEEP | Add `sql/create_situation_model.sql` (section 5). Its `executions` table also holds the trace (D5). |
+| `scripts/sql/*.sql` | KEEP | Add `scripts/sql/create_situation_model.sql` (section 5). Its `executions` table also holds the trace (D5). |
 | `data/reviews/`, `data/prompt_versions/`, `data/pipeline_runs/`, `data/replays/`, `data/simasia/` | KEEP | `data/simasia/emerson_blog_corpus.txt` also becomes the source for `retrieve_evidence`. Do not move it: `simasia.toml:25` and `scripts/train_emerson_tone.py:87` read it from this path. |
 | `data/focus_group_*.md`, `.pdf` (not committed) | KEEP | The A/B scenario source. Commit only if they hold no personal data. They name guests by email now, so do not commit them as they are. |
 | `Emerson Product Matrix_*.xlsx` (2 files at the root) | KEEP | Move to `data/catalogue/`. |
@@ -969,7 +971,7 @@ engines, three times each, because the model gives different answers on each run
 4. The loop starts the reply no more than 8 seconds later than the fixed plan,
    at the median.
 5. Rita prefers the loop in a blind review, or rates it the same
-   (`scripts/build_blind_review.py`, `review_store.py`).
+   (`scripts/review/build_blind_review.py`, `review_store.py`).
 
 ---
 
@@ -983,7 +985,7 @@ before the previous phase meets its "done when" line.
 1. Add `pytest` config and one command: `python -m pytest tests`.
 2. Convert the PASS/FAIL files in section 9.12 to asserts. Mark live tests so
    they skip with no API key.
-3. Record the pipeline of today. Partly done: `scripts/replay_sessions.py`
+3. Record the pipeline of today. Partly done: `scripts/replay/replay_sessions.py`
    replays the focus-group day, and the live chat records each turn in
    `executions`. Still to do: the three new focus-group cases and the other
    scenarios in section 10, three runs each.
@@ -1012,7 +1014,7 @@ failure. A baseline file exists with the latency of each turn.
    `agents/orchestrator.py:8` changes in phase 3, when the profile code moves
    into `get_history`.
 4. Put the three decision-state dictionaries into
-   `app/concierge/knowledge/decision_states.py`.
+   `app/chat/knowledge/decision_states.py`.
 5. Replace the index delete in `pinecone_config.py:30-39` with an error.
 6. Remove `llm_call.py`. Callers use the provider.
 7. Move the SQL files, the reports, the run outputs, and the product matrix files.
@@ -1024,7 +1026,7 @@ is not deterministic.
 
 ### Phase 3: tools behind a registry (no change to behaviour)
 
-1. Create `app/core/` and `app/concierge/` as in section 8.1.
+1. Create `app/core/` and `app/chat/` as in section 8.1.
 2. Move each module into its tool folder, with its schema and its tests.
 3. Move `should_ask` and `question_text` into `knowledge/question_rules.py`.
 4. Rewrite `run_concierge_pipeline` as `fixed_plan.py`. It calls the tools in the
@@ -1041,7 +1043,7 @@ has its own tests. The boundary test passes.
 This phase follows the first two steps of the build order in the design
 (design §15).
 
-1. Create the tables in `sql/create_situation_model.sql` (section 5.2), except
+1. Create the tables in `scripts/sql/create_situation_model.sql` (section 5.2), except
    `executions`, which exists already.
 2. Add the Situation Model reads to `get_history`: the current state, the open
    hypotheses, and the open gaps.
@@ -1061,7 +1063,7 @@ This phase follows the other steps of the build order in the design (design §15
 
 1. Add `call_with_tools()` to `app/core/llm.py` for `o3` at low effort.
 2. Write `system_prompt.py`, `loop.py`, and `harness.py`.
-3. Connect `app/alerts/chat_alerts.py` to the harness, for both
+3. Connect `app/tracking/alerts/chat_alerts.py` to the harness, for both
    engines.
 4. Change the product limits: `search_products` for each step, and the writer
    groups up to N products for each step (D3).
@@ -1155,42 +1157,60 @@ sessions were the same before and after.
 | `app/services/supabase_service.py` | `app/core/supabase.py` |
 | `app/services/db_service.py` | `app/core/database.py` |
 | `app/services/resilience.py` | `app/core/resilience.py` |
-| `app/services/environmental_factors/*_service.py` | `app/core/environment/{weather,hard_water,sweat}.py` |
+| `app/services/environmental_factors/*_service.py` | `app/core/environment.py` |
 | `app/utils/error_logger.py` | `app/core/error_logger.py` |
-| `app/services/decision_state/pipeline.py` | `app/concierge/pipeline.py`; the product search moved to `app/concierge/tools/search_products/search.py` and `cards.py` |
-| `app/services/decision_state/models.py` | `app/concierge/models.py` |
-| `app/services/decision_state/turn_record.py` | `app/concierge/turn_record.py` |
-| `advisor_chat.py` `_build_profile`, `_build_environmental_context` | `app/concierge/tools/get_history/profile.py` (`build_profile`, `build_environment_context`) |
-| `app/services/session_signal/signal_state.py` | `app/concierge/tools/get_history/signal_events.py` |
-| `app/services/decision_state/decision_state_history.py` | `app/concierge/tools/get_history/decision_state_events.py` |
-| `app/services/thesis/thesis_answers.py` | `app/concierge/tools/get_history/thesis_answers.py` |
-| `app/services/session_signal/*`, `app/services/session_intent/*` | `app/concierge/tools/detect_signals/` |
-| `app/services/thesis/thesis_reasoner.py`, `app/services/clarification/clarification_generator.py` | `app/concierge/tools/generate_thesis/` |
-| `decision_engine.py`, `texture_modifiers.py` | `app/concierge/tools/build_strategy/` |
-| `jte.py` | `app/concierge/tools/delivery_plan/jte.py` |
-| `stock_check.py` | `app/concierge/tools/search_products/stock_check.py` |
-| `response_composer.py` | `app/concierge/tools/compose_response/response_composer.py` |
-| `app/agents/orchestrator.py` | `app/routine/generator.py` |
-| `app/agents/input/lib/*`, `app/agents/routine/lib/routine_prompt.py`, `app/agents/recommendation/lib/create_recommendations.py`, `app/utils/cost_calculator.py` | `app/routine/` |
-| `app/api/orchestrator.py` | `app/api/routine.py` (same web address) |
-| `OrchestratorInput` in `app/api/models.py` | `app/routine/models.py` |
-| `HairEvent`, `VitalsPayload` in `app/api/models.py` | `app/hair_events/models.py` |
-| `app/services/librarian_service.py` | `app/hair_events/librarian.py` |
-| `app/services/{alerts,plans,recommendations}/` | `app/{alerts,plans,recommendations}/` |
-| `app/services/tone_rules.py`, `tone_judge.py` | `app/tone/` |
-| `app/services/review_store.py`, `prompt_version.py` | `app/review/` |
-| `…/knowledge_base/index_product_matrix.py` | `scripts/index_product_matrix.py` |
-| `app/services/*.sql` | `sql/` |
+| `app/services/decision_state/pipeline.py` | `app/chat/pipeline.py`; the product search moved to `app/chat/tools/search_products/search.py` and `cards.py` |
+| `app/services/decision_state/models.py` | `app/chat/models.py` |
+| `app/services/decision_state/turn_record.py` | `app/chat/turn_record.py` |
+| `advisor_chat.py` `_build_profile`, `_build_environmental_context` | `app/chat/tools/get_history/profile.py` (`build_profile`, `build_environment_context`) |
+| `app/services/session_signal/signal_state.py` | `app/chat/tools/get_history/session_memory.py` |
+| `app/services/decision_state/decision_state_history.py` | `app/chat/tools/get_history/session_memory.py` |
+| `app/services/thesis/thesis_answers.py` | `app/chat/tools/get_history/session_memory.py` |
+| `app/services/session_signal/*`, `app/services/session_intent/*` | `app/chat/tools/detect_signals/` |
+| `app/services/thesis/thesis_reasoner.py`, `app/services/clarification/clarification_generator.py` | `app/chat/tools/generate_thesis/` |
+| `decision_engine.py`, `texture_modifiers.py` | `app/chat/tools/build_strategy/` |
+| `jte.py` | `app/chat/tools/delivery_plan/jte.py` |
+| `stock_check.py` | `app/chat/tools/search_products/stock_check.py` |
+| `response_composer.py` | `app/chat/tools/compose_response/response_composer.py` |
+| `app/agents/orchestrator.py` | `app/routine/quiz/generator.py` |
+| `app/agents/input/lib/*`, `app/agents/routine/lib/routine_prompt.py`, `app/agents/recommendation/lib/create_recommendations.py`, `app/utils/cost_calculator.py` | `app/routine/quiz/` |
+| `app/api/orchestrator.py` | `app/routine/quiz/route.py` (same web address) |
+| `OrchestratorInput` in `app/api/models.py` | `app/routine/quiz/models.py` |
+| `HairEvent`, `VitalsPayload` in `app/api/models.py` | `app/tracking/hair_events/models.py` |
+| `app/services/librarian_service.py` | `app/tracking/hair_events/librarian.py` |
+| `app/services/alerts/` | `app/tracking/alerts/` |
+| `app/services/plans/`, `app/services/recommendations/` | `app/routine/plans/`, `app/routine/recommendations/` |
+| `app/services/tone_rules.py`, `tone_judge.py` | `scripts/review/` |
+| `app/services/review_store.py`, `prompt_version.py` | `scripts/review/` |
+| `…/knowledge_base/index_product_matrix.py` | `scripts/catalogue/index_product_matrix.py` |
+| `app/services/*.sql` | `scripts/sql/` |
 
-The folders in `app/concierge/tools/` carry the tool names of section 4.4:
+The folders in `app/chat/tools/` carry the tool names of section 4.4:
 `get_history`, `detect_signals`, `generate_thesis`, `build_strategy`,
 `delivery_plan`, `search_products`, and `compose_response`. The product cards
-are harness work (section 4.5), so they are in `app/concierge/product_cards.py`.
+are harness work (section 4.5), so they are in `app/chat/product_cards.py`.
 The registry and the tool contracts of section 8.2 come with the loop. For
 now, `get_history` also holds the writes for its tables; the plan moves those
 writes to the harness.
 
-**Also done in the move:**
+**The second move (4 December 2026).** The folders now go from broad to
+narrow, and the table above shows the paths after this move. The chat,
+the routine and the tracking features each became one group in `app/`. Each
+route file moved from `app/api/` into its feature as `route.py`, and
+`app/api/` is gone. Three sets of small files became one file each:
+
+- `session_signal_service.py` went into `signal_detector.py`, and
+  `session_intent_service.py` went into `intent_detector.py`.
+- The signal, decision-state and thesis-answer files of `get_history` became
+  `session_memory.py`. It no longer imports the signal names: the signal
+  detector removes the other keys before it saves the signals.
+- `weather.py`, `hard_water.py` and `sweat.py` became `app/core/environment.py`.
+
+`enrichment/`, `sql/` and `dashboard.py` moved into `scripts/`. The scripts
+went into folders by job. The web addresses, the route list and the test
+results were the same before and after.
+
+**Also done in the first move:**
 
 - Business code no longer imports from `app/api/`.
 - One list of signal names (`signals/signal_detector.py`).
@@ -1207,12 +1227,12 @@ writes to the harness.
 **Left for later:**
 
 - `app/core/database.py` (503 lines) holds one class for 8 tables. Split it
-  by feature. It still imports `HairEvent` from `app/hair_events/`.
-- `app/concierge/tools/compose_response/response_composer.py` (about 520 lines) holds the
+  by feature. It still imports `HairEvent` from `app/tracking/hair_events/`.
+- `app/chat/tools/compose_response/response_composer.py` (about 520 lines) holds the
   prompt text and the code. The prompt-version tool reads its private names,
   so `thesis_reasoner.py` still imports the private `_DECISION_EXPLANATIONS`.
   The three decision-state dictionaries can move to one file (phase 2, step 4).
-- `app/recommendations/recommendation_agent.py` awaits a stream, so every
+- `app/routine/recommendations/recommendation_agent.py` awaits a stream, so every
   adaptive-nudge request fails, and the error is caught. Fixing it changes
   behaviour.
 - The 2 failing tests in `tests/test_form_strategy.py`.

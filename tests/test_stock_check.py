@@ -10,7 +10,7 @@ import asyncio
 import sys
 
 sys.path.insert(0, ".")
-from app.concierge.tools.search_products import stock_check
+from app.chat.tools.search_products import stock_check
 
 
 def product(sku):

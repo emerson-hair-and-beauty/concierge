@@ -8,7 +8,7 @@
 > `tests/test_tone.py`. The text below is the history, kept as it was.
 
 Everything below was built in one session. Read this before changing anything in
-`app/concierge/tools/compose_response/response_composer.py`.
+`app/chat/tools/compose_response/response_composer.py`.
 
 **Next piece of work, already planned and approved:** per-pipeline testing, built
 one pipeline at a time. Plan at
@@ -96,7 +96,7 @@ Almost none of the improvement came from better instructions. It came from
 - **The prompt used 20 em-dashes** while telling the model not to. Removed from the
   prompt's own prose first, then instructed.
 
-Run `python scripts/audit_prompt_rules.py` after any edit. It finds rule sets by
+Run `python scripts/review/audit_prompt_rules.py` after any edit. It finds rule sets by
 inspection, so new blocks are covered automatically, and fails when a concern has
 more than two owners.
 
@@ -111,7 +111,7 @@ explanatory writing about hair"**, not "is this Emerson":
 It is a reasonable gate (on-brand vs clearly off-brand separates by ~0.69) and a
 poor ranker (good replies separate by 0.02-0.09). `pick_best` on several
 candidates buys almost nothing. It cannot see single-word hedges at all, which is
-why `app/tone/tone_rules.py` exists.
+why `scripts/review/tone_rules.py` exists.
 
 The model was retrained on hand-written negatives after the original bootstrap
 turned out to score **0.543 on unseen text** — a coin flip. It will only get
@@ -127,7 +127,7 @@ genuinely good on real thumbs-down data.
 | the brand expert | everything that matters | slow, scarce, the only ground truth |
 
 `tone_judge` is audited against 10 known cases and agrees on all 10
-(`scripts/calibrate_judge.py`). Do not trust a judge you have not audited — that
+(`scripts/review/calibrate_judge.py`). Do not trust a judge you have not audited — that
 is exactly how the Simasia coin flip went unnoticed.
 
 ## Model choice
@@ -163,15 +163,15 @@ live fallback.
 ## Commands
 
 ```bash
-python scripts/prompt_versions.py -m "why"        # save current wording
-python scripts/prompt_versions.py --diff-last     # what changed since last save
-python scripts/audit_prompt_rules.py              # find clashing rules
-python scripts/reviews.py record                  # generate + save replies
-python scripts/reviews.py import answers.txt      # attach expert verdicts
-python scripts/reviews.py stats                   # approval rate by setting
-python scripts/reviews.py record --scenario breakage --runs 2   # one pipeline only
-python scripts/build_blind_review.py --scenarios breakage       # blind review page
-python scripts/calibrate_judge.py                 # audit the judge
+python scripts/review/prompt_versions.py -m "why"        # save current wording
+python scripts/review/prompt_versions.py --diff-last     # what changed since last save
+python scripts/review/audit_prompt_rules.py              # find clashing rules
+python scripts/review/reviews.py record                  # generate + save replies
+python scripts/review/reviews.py import answers.txt      # attach expert verdicts
+python scripts/review/reviews.py stats                   # approval rate by setting
+python scripts/review/reviews.py record --scenario breakage --runs 2   # one pipeline only
+python scripts/review/build_blind_review.py --scenarios breakage       # blind review page
+python scripts/review/calibrate_judge.py                 # audit the judge
 python -m unittest tests.test_tone_guard          # 55 tests
 python -m unittest tests.test_decision_routing    # 24 tests, offline, no LLM
 ```

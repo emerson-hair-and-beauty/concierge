@@ -169,7 +169,7 @@ No public endpoint reads events by `quiz_id`.
 
 ## Database and launch
 
-1. Apply `sql/create_phase1.sql` through a privileged database connection.
+1. Apply `scripts/sql/create_phase1.sql` through a privileged database connection.
 2. Configure the live values in `PHASE1_ENV.example`. Use a Supabase service-role key, never a browser key.
 3. Set up the supplier's catalog job and verify a complete import and its unmatched SKU report.
 4. Confirm indexed metadata covers the required categories and flags. Missing evidence can produce empty product steps.
@@ -188,12 +188,12 @@ The attribution view rejects unknown plan IDs and line items absent from the ref
 python -m unittest tests.test_phase1 tests.test_decision_routing -v
 npm ci --prefix tests/sql
 npm test --prefix tests/sql
-python scripts/phase1_preflight.py
-python scripts/phase1_load_check.py
+python scripts/phase1/phase1_preflight.py
+python scripts/phase1/phase1_load_check.py
 ```
 
 The first two suites use no live services. SQL tests execute the migration in PGlite PostgreSQL.
-`scripts/phase1_generation_check.py` runs ten synthetic generations with live models and read-only search.
+`scripts/phase1/phase1_generation_check.py` runs ten synthetic generations with live models and read-only search.
 It uses an empty catalog and sends no email. Its results cannot certify catalog joins or complete delivery latency.
 
 Recorded checks:

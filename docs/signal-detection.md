@@ -1,6 +1,6 @@
 # Signal detection
 
-Lives in `app/concierge/tools/detect_signals/` (`signal_detector.py`, `session_signal_service.py`), with the saved signals in `app/concierge/tools/get_history/signal_events.py`. Its job is to notice hair-health
+Lives in `app/chat/tools/detect_signals/signal_detector.py`, with the saved signals in `app/chat/tools/get_history/session_memory.py`. Its job is to notice hair-health
 problems the user mentions in passing during a chat, even if they never ask
 about them directly, so the alerts pipeline (`ROADMAP.md`) can follow up.
 
@@ -36,7 +36,7 @@ silently rather than breaking the chat turn.
 
 ## Persistence
 
-`session_signal_service.py`'s `process_session_signals()` is the entry
+`process_session_signals()`, in `signal_detector.py`, is the entry
 point (called from the web chat orchestrator's Pass 1.5 — see
 [`chat-orchestration.md`](chat-orchestration.md)):
 

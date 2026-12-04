@@ -1,6 +1,6 @@
 """The product catalogue: the Pinecone index of Emerson's products, and the search over it.
 
-scripts/index_product_matrix.py fills the index from the product spreadsheet.
+scripts/catalogue/index_product_matrix.py fills the index from the product spreadsheet.
 The chat, the routine generator, and POST /search/products search it here.
 """
 
@@ -47,7 +47,7 @@ def get_pinecone_index():
             # never delete the live catalogue, so stop and say what is wrong.
             raise RuntimeError(
                 f"Pinecone index {index_name!r} has {found} dimensions, but the embeddings "
-                f"have {DIMENSION}. Rebuild it with scripts/index_product_matrix.py on purpose."
+                f"have {DIMENSION}. Rebuild it with scripts/catalogue/index_product_matrix.py on purpose."
             )
 
     _index = client.Index(index_name)

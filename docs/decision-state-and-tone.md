@@ -1,11 +1,11 @@
 # Decision state and tone composition
 
-Lives in `app/concierge/`, one folder for each tool in `tools/` (see
+Lives in `app/chat/`, one folder for each tool in `tools/` (see
 [`chat-orchestration.md`](chat-orchestration.md)). This is the most
 sophisticated subsystem in the codebase. It serves customers through
 `POST /api/advisor/chat/stream`, and the dashboard (`streamlit run
-dashboard.py`) drives it by hand. Phase 1 plan generation
-(`app/plans/generator.py`) reuses only `build_strategy_payload`, not the full
+scripts/dashboard.py`) drives it by hand. Phase 1 plan generation
+(`app/routine/plans/generator.py`) reuses only `build_strategy_payload`, not the full
 chain below.
 
 It is a four-layer pipeline, each layer a plain Python model in `models.py`:
@@ -92,13 +92,13 @@ Two things worth knowing if you touch this file:
 
 The composer used to import the Simasia tone model (`tone_guard`) for ranked
 and retried replies. That model was deleted on 3 December 2026. The word
-checks (`app/tone/tone_rules.py`) and the reply judge
-(`app/tone/tone_judge.py`) stay, and the review scripts use them.
+checks (`scripts/review/tone_rules.py`) and the reply judge
+(`scripts/review/tone_judge.py`) stay, and the review scripts use them.
 
 ## Persistence
 
-`app/concierge/tools/get_history/decision_state_events.py` logs each session's
+`app/chat/tools/get_history/session_memory.py` logs each session's
 `decision_state` values to Supabase's `decision_state_events` table, read back
 via `get_session_decision_states()` — this is what lets the decision engine
 avoid repeating `climate_control_first` twice in one session. Same
-degrade-to-empty-on-outage pattern as `memory/signal_events.py`.
+degrade-to-empty-on-outage pattern as the saved signals in the same file.
