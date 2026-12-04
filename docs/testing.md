@@ -55,6 +55,8 @@ The tests of the chat follow the folders of `app/chat/`:
   turn, record the file again:
   `FIXED_PLAN_GOLDEN=update python -m pytest tests/turn/test_fixed_plan.py`.
 - `tests/turn/test_turn_record.py`: the turn records.
+- `tests/turn/test_harness.py`: the harness adds the guest's message to the
+  chat once.
 - `test_search_route.py`: `POST /search/products`.
 
 The other tests:

@@ -1236,6 +1236,10 @@ has its own tests. The boundary test passes.
   `tests/tools/test_tool_boundaries.py` checks the rules of section 8.2,
   including that each tool defines its own `Input` and `Output`. 193 offline
   tests pass.
+- Found during the move, and fixed in its own commit: the first message of
+  every new chat, and the first message after a restart, reached the models
+  twice. The replays of phase 0 build their messages another way, so the
+  baseline does not show this. `tests/turn/test_harness.py` checks it.
 - Left for later: the dashboard still reads the composer's private
   instruction tables. Their names stay private, because the prompt version
   reads the private names, and a new name would change the version id.

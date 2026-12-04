@@ -50,9 +50,15 @@ _shown_products: Dict[str, Set[str]] = defaultdict(set)
 
 
 def load_chat(session_id: str, limit: int = 10) -> List[Dict[str, str]]:
+    """Return a copy of the last messages of the chat.
+
+    A copy, not the cache itself: open_turn adds the new message to the cache
+    and to its own list. With one shared list, the models got the first message
+    of every chat twice (fixed 4 December 2026, tests/turn/test_harness.py).
+    """
     history = _chat_cache.get(session_id, [])
     if history:
-        return history[-limit:] if limit else history
+        return list(history[-limit:] if limit else history)
     # A cold process has no memory of this session. Read the saved transcript,
     # so a restart or a Render spin-down does not cost the guest their history.
     try:
@@ -61,7 +67,7 @@ def load_chat(session_id: str, limit: int = 10) -> List[Dict[str, str]]:
         rows = []
     history = [{"role": r["role"], "content": r["message"]} for r in rows]
     _chat_cache[session_id] = history
-    return history
+    return list(history)
 
 
 def _remember_message(session_id: str, role: str, content: str) -> None:
