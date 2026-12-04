@@ -40,8 +40,10 @@ The tests of the chat follow the folders of `app/chat/`:
 - `tests/tools/<tool>/`: the tests of one tool. Each folder has a
   `test_<tool>_tool.py` that runs the tool's `run` with fakes, and the tests of
   the rules inside the tool:
-  - `build_strategy/`: `test_decision_routing.py` (Mrs Eve's rules)
-  - `detect_signals/`: `test_signal_detector_rules.py`
+  - `build_strategy/`: `test_decision_routing.py` (Mrs Eve's rules),
+    `test_guards.py` (the rules that block a decision state)
+  - `detect_signals/`: `test_signal_detector_rules.py`, `test_quotes.py` (the
+    guest's words behind each label)
   - `generate_thesis/`: `test_thesis_rules.py`
   - `search_products/`: `test_first_choice_products.py`, `test_stock_check.py`
   - `compose_response/`: `test_product_exposure.py`
@@ -56,7 +58,10 @@ The tests of the chat follow the folders of `app/chat/`:
   `FIXED_PLAN_GOLDEN=update python -m pytest tests/turn/test_fixed_plan.py`.
 - `tests/turn/test_turn_record.py`: the turn records.
 - `tests/turn/test_harness.py`: the harness adds the guest's message to the
-  chat once.
+  chat once. It saves a label as a situation record only with the guest's own
+  words, and it saves the advice of each turn.
+- `tests/situation/test_situation.py`: the reads and writes of the situation
+  records, and the text that the model reads.
 - `test_search_route.py`: `POST /search/products`.
 
 The other tests:
@@ -98,3 +103,7 @@ Supabase. They save their output in `data/baselines/`, which git ignores.
 - `scripts/replay/run_scenarios.py` runs the scenario set
   (`scripts/replay/scenarios.py`) three times. It records the decision state,
   the reply, the products, and the time of each turn.
+- `scripts/replay/check_situation.py` (phase 4a) runs the scenario set through
+  `get_history` and `detect_signals`. It compares the labels with the baseline,
+  and it fills the situation records in memory. It calls the signal detector and
+  the intent detector once for each scenario.

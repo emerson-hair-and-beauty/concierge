@@ -16,6 +16,7 @@ A failed save never stops a reply: the record is optional, the reply is not.
 
 import asyncio
 import time
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
@@ -31,6 +32,9 @@ _background: set = set()
 
 class TurnRecorder:
     def __init__(self, user_id: str, session_id: str, engine: str = "fixed"):
+        # Set here, not by the database, so the situation records of the turn
+        # can point to it before the record is saved.
+        self.execution_id = str(uuid.uuid4())
         self.user_id = user_id
         self.session_id = session_id
         self.engine = engine
@@ -84,6 +88,7 @@ class TurnRecorder:
                 "token_usage": self.token_usage,
             })
         return {
+            "id": self.execution_id,
             "user_id": self.user_id,
             "session_id": self.session_id,
             "execution_type": "chat_turn",

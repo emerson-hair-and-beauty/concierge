@@ -160,7 +160,8 @@ data/               recorded outputs and source data
    PINECONE_API_KEY=
    PINECONE_INDEX=
    SUPABASE_URL=
-   SUPABASE_KEY=
+   SUPABASE_KEY=              # the publishable key
+   SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records
    WEATHER_API_KEY=
    OPEN_WEATHER_API_KEY=
    VAPID_PRIVATE_KEY=

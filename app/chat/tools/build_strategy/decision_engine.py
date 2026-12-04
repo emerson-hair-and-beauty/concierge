@@ -9,11 +9,12 @@ from app.chat.models import (
     JTEInput,
     StrategyPayload,
 )
+from app.chat.tools.build_strategy.guards import (
+    STRUCTURAL_PRIORITY_STATES,
+    low_porosity_explains_absorption,
+    reset_blocked,
+)
 from app.chat.tools.build_strategy.texture_modifiers import resolve_texture_modifiers
-
-# Decision states where a structural/clinical concern already dictates the routine —
-# texture-driven styling emphasis (cast, elongation) should not compete with that.
-STRUCTURAL_PRIORITY_STATES = {"repair_first", "reset_first", "scalp_calm_first"}
 
 # ---------------------------------------------------------------------------
 # Step 1: Hard overrides — highest priority, checked first
@@ -59,9 +60,10 @@ def _resolve_hard_override(
     if signal.scalp_sensitivity:
         return "scalp_calm_first"
 
-    # Mineral deposits need chelation. A clarifying wash does not remove
-    # minerals, so a recent clarify does not block this. A recent chelate does.
-    if signal.mineral_buildup and not signal.chelated_recently and "reset_first" not in delivered_states:
+    # Mineral deposits need chelation. The guards (guards.py) allow it unless a
+    # chelating wash was already done, or a reset was already advised. A recent
+    # clarify does not block it, because a clarifying wash does not remove minerals.
+    if signal.mineral_buildup and reset_blocked(signal, delivered_states) is None:
         return "reset_first"
 
     # If a wash has already removed surface residue and absorption still fails,
@@ -72,21 +74,15 @@ def _resolve_hard_override(
     # Reset signals require residue evidence. Poor moisture retention by itself
     # is not proof of buildup and should not trigger another cleanse.
     # A wash already done marks the reset complete for this session, and the
-    # session loop blocks repeats on later turns.
-    if (
-        not signal.clarified_recently
-        and not signal.chelated_recently
-        and "reset_first" not in delivered_states
-        and (signal.buildup_present or signal.coated_feel)
-    ):
+    # session loop blocks repeats on later turns. The guards hold these rules.
+    if (signal.buildup_present or signal.coated_feel) and reset_blocked(signal, delivered_states) is None:
         return "reset_first"
 
-    if signal.absorption_blocked:
-        # Low porosity commonly slows absorption. Without evidence that a
-        # clarifying/chelating wash was already tried, let the profile shape
-        # the routine instead of treating this symptom as structural damage.
-        if profile.porosity != "low":
-            return "repair_first"
+    # Low porosity commonly slows absorption. Without evidence that a
+    # clarifying/chelating wash was already tried, let the profile shape
+    # the routine instead of treating this symptom as structural damage.
+    if signal.absorption_blocked and not low_porosity_explains_absorption(signal, profile):
+        return "repair_first"
 
     # Profile baseline: low elasticity nudges toward repair only when no live signal fired.
     # Yield to climate routing when humidity is the dominant stressor — elasticity is structural,

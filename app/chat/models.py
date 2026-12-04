@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from datetime import datetime
+from typing import Any, Dict, List, Literal, Optional, Set
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -237,6 +238,44 @@ class ClarificationRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# The situation model: what the concierge remembers about a guest
+# (docs/REBUILD_PLAN.md, section 5). The fields follow the SituationRecord of
+# the design, so a later table can take a category out without a change here.
+# ---------------------------------------------------------------------------
+
+RecordCategory = Literal[
+    "user_reported_fact",           # something that the guest says or asserts
+    "observation",                  # something that the code detects or records
+    "hypothesis",                   # a guess that is not yet established
+    "advice",                       # what the concierge advised
+    "expert_confirmed_assessment",  # Mrs Eve confirmed it (later, docs/ROADMAP.md)
+    "outcome",                      # what happened after the advice (later, docs/ROADMAP.md)
+]
+
+
+class SituationRecord(BaseModel):
+    """One fact, guess or decision about a guest, with its source.
+
+    Rows are only added. A newer record can supersede an older one, and the
+    older one stays, so each error can be traced.
+    """
+    id: Optional[str] = None                  # set by the database
+    customer_id: str
+    session_id: Optional[str] = None          # the chat it came from, if any
+    execution_id: Optional[str] = None        # the turn in `executions`, if any
+    category: RecordCategory
+    field: Optional[str] = None               # the field that it sets, e.g. "clarified_recently"
+    value: Any = None                         # any JSON value, e.g. true or "low"
+    content: str                              # the record in words
+    quote: Optional[str] = None               # the guest's exact words
+    source: Literal["detect_signals", "get_history", "loop_model", "harness"]
+    based_on: List[str] = []                  # for a guess: the ids that it rests on
+    status: Literal["active", "superseded"] = "active"
+    supersedes_id: Optional[str] = None
+    created_at: Optional[datetime] = None     # set by the database
+
+
+# ---------------------------------------------------------------------------
 # The turn: the facts that every tool can read (docs/REBUILD_PLAN.md, section 8.2)
 # ---------------------------------------------------------------------------
 
@@ -254,3 +293,9 @@ class TurnContext:
     env: EnvironmentalContext
     shown_product_ids: Set[str] = field(default_factory=set)
     conversation_summary: Optional[str] = None
+    # The profile fields that the guest never gave. The profile holds a default
+    # for each one (for example porosity "medium"), so the engine has a value,
+    # but the situation shows them as unknown (section 5.4).
+    unknown_profile_fields: Set[str] = field(default_factory=set)
+    # The turn in `executions`, so each situation record can point to its turn.
+    execution_id: Optional[str] = None

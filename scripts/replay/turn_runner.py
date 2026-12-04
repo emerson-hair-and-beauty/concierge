@@ -10,10 +10,11 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import uuid
 from collections import defaultdict
 from unittest.mock import patch
 
-from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, TurnContext
+from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, SituationRecord, TurnContext
 from app.chat.situation import read, write
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.turn_record import TurnRecorder
@@ -23,11 +24,25 @@ HISTORY_LIMIT = 10
 
 
 class MemoryStore:
-    """Stands in for signal_events and decision_state_events during a replay."""
+    """Stands in for signal_events, decision_state_events and situation_records during a replay."""
 
     def __init__(self) -> None:
         self.signals: dict[str, set[str]] = defaultdict(set)
         self.states: dict[str, set[str]] = defaultdict(set)
+        self.records: list[SituationRecord] = []
+
+    def get_active_records(self, customer_id: str) -> list[SituationRecord]:
+        return [r for r in self.records if r.customer_id == customer_id and r.status == "active"]
+
+    def add_records(self, records: list[SituationRecord]) -> None:
+        for record in records:
+            self.records.append(record.model_copy(update={"id": str(uuid.uuid4())}))
+
+    def supersede_records(self, old_ids: list[str], new_record: SituationRecord) -> None:
+        self.add_records([new_record.model_copy(update={"supersedes_id": old_ids[-1]})])
+        for i, record in enumerate(self.records):
+            if record.id in old_ids:
+                self.records[i] = record.model_copy(update={"status": "superseded"})
 
     def get_logged_signals(self, session_id: str) -> list[str]:
         return sorted(self.signals[session_id])
@@ -50,7 +65,10 @@ class MemoryStore:
              patch.object(write, "log_new_signals", self.log_new_signals), \
              patch.object(read, "get_session_decision_states", self.get_session_decision_states), \
              patch.object(write, "log_decision_state", self.log_decision_state), \
-             patch.object(write, "save_answer", lambda *a, **k: None):
+             patch.object(write, "save_answer", lambda *a, **k: None), \
+             patch.object(read, "get_active_records", self.get_active_records), \
+             patch.object(write, "add_records", self.add_records), \
+             patch.object(write, "supersede_records", self.supersede_records):
             yield
 
 
@@ -76,7 +94,8 @@ async def run_turn(
     replay_id = f"replay-{session_id}"
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            ctx = TurnContext(user_id, replay_id, messages, profile, env, shown_product_ids=shown)
+            ctx = TurnContext(user_id, replay_id, messages, profile, env, shown_product_ids=shown,
+                              execution_id=recorder.execution_id)
             async for line in run_fixed_plan(ctx, recorder):
                 event = json.loads(line)
                 recorder.observe(event)

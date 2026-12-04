@@ -16,6 +16,42 @@
      "signal_type": "coated_feel",
      "user_id": "golden-user"
     }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "advice",
+     "content": "The concierge advised reset_first, and named Curl Detox Clarifying Shampoo.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-advice_reset-0",
+     "field": "decision_state",
+     "session_id": "golden-advice_reset",
+     "source": "harness",
+     "status": "active",
+     "value": {
+      "decision_state": "reset_first",
+      "product_ids": [
+       "p-detox-1"
+      ]
+     }
+    }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "observation",
+     "content": "The signal detector set coated_feel to true.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-advice_reset-0",
+     "field": "coated_feel",
+     "quote": "waxy and coated",
+     "session_id": "golden-advice_reset",
+     "source": "detect_signals",
+     "status": "active",
+     "value": true
+    }
    ]
   ],
   "model_calls": [
@@ -29,7 +65,7 @@
    ],
    [
     "signals",
-    "9ebf94fe3df6"
+    "d83163aa3790"
    ],
    [
     "thesis",
@@ -383,6 +419,58 @@
     }
    ],
    [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "advice",
+     "content": "The concierge advised scalp_calm_first, and named Dry & Itchy Scalp Care Shampoo.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-ask_then_answer-1",
+     "field": "decision_state",
+     "session_id": "golden-ask_then_answer",
+     "source": "harness",
+     "status": "active",
+     "value": {
+      "decision_state": "scalp_calm_first",
+      "product_ids": [
+       "p-scalp-1"
+      ]
+     }
+    }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "observation",
+     "content": "The signal detector set buildup_present to true.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-ask_then_answer-1",
+     "field": "buildup_present",
+     "quote": "over three days",
+     "session_id": "golden-ask_then_answer",
+     "source": "detect_signals",
+     "status": "active",
+     "value": true
+    }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "observation",
+     "content": "The signal detector set scalp_sensitivity to true.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-ask_then_answer-0",
+     "field": "scalp_sensitivity",
+     "quote": "My scalp itches",
+     "session_id": "golden-ask_then_answer",
+     "source": "detect_signals",
+     "status": "active",
+     "value": true
+    }
+   ],
+   [
     "thesis_answers",
     {
      "answer": "Yes, slowly, over three days.",
@@ -419,11 +507,11 @@
    ],
    [
     "signals",
-    "32f58244c14f"
+    "19784f014b8f"
    ],
    [
     "signals",
-    "97b21fc3f9c4"
+    "69b6f8fa227a"
    ],
    [
     "thesis",
@@ -941,6 +1029,24 @@
      "session_id": "golden-hidden_products",
      "user_id": "golden-user"
     }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "advice",
+     "content": "The concierge advised simplify_and_reduce_friction.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-hidden_products-0",
+     "field": "decision_state",
+     "session_id": "golden-hidden_products",
+     "source": "harness",
+     "status": "active",
+     "value": {
+      "decision_state": "simplify_and_reduce_friction",
+      "product_ids": []
+     }
+    }
    ]
   ],
   "model_calls": [
@@ -954,11 +1060,11 @@
    ],
    [
     "signals",
-    "bd804bee624b"
+    "001d9af297cf"
    ],
    [
     "signals_fallback",
-    "b3c8955de8ff"
+    "44abc6a4db7a"
    ],
    [
     "thesis",
@@ -1214,11 +1320,11 @@
    ],
    [
     "signals",
-    "a6c989199fbc"
+    "5d8d51679010"
    ],
    [
     "signals_fallback",
-    "fb2bce6c45cd"
+    "231acb228fb6"
    ]
   ],
   "searches": [],
@@ -1309,6 +1415,26 @@
      "session_id": "golden-prior_memory_climate",
      "user_id": "golden-user"
     }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "advice",
+     "content": "The concierge advised hold_and_definition_first, and named Soft Hold Curl Cream.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-prior_memory_climate-0",
+     "field": "decision_state",
+     "session_id": "golden-prior_memory_climate",
+     "source": "harness",
+     "status": "active",
+     "value": {
+      "decision_state": "hold_and_definition_first",
+      "product_ids": [
+       "p-gel-2"
+      ]
+     }
+    }
    ]
   ],
   "model_calls": [
@@ -1322,7 +1448,7 @@
    ],
    [
     "signals",
-    "84aa21e7eb4e"
+    "ed0891d98cae"
    ],
    [
     "thesis",
@@ -1650,6 +1776,40 @@
      "signal_type": "breakage_active",
      "user_id": "golden-user"
     }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "advice",
+     "content": "The concierge advised repair_first.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-thesis_model_fails-0",
+     "field": "decision_state",
+     "session_id": "golden-thesis_model_fails",
+     "source": "harness",
+     "status": "active",
+     "value": {
+      "decision_state": "repair_first",
+      "product_ids": []
+     }
+    }
+   ],
+   [
+    "situation_records",
+    {
+     "based_on": [],
+     "category": "observation",
+     "content": "The signal detector set breakage_active to true.",
+     "customer_id": "golden-user",
+     "execution_id": "turn-thesis_model_fails-0",
+     "field": "breakage_active",
+     "quote": "keeps snapping",
+     "session_id": "golden-thesis_model_fails",
+     "source": "detect_signals",
+     "status": "active",
+     "value": true
+    }
    ]
   ],
   "model_calls": [
@@ -1663,7 +1823,7 @@
    ],
    [
     "signals",
-    "855b56afe13d"
+    "daea9750aa25"
    ],
    [
     "thesis",

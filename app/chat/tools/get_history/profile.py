@@ -4,10 +4,23 @@ The advisor chat and the quiz-to-routine generator both start from this. It
 lives here, not in the web layer, so business code never imports from a route file.
 """
 
-from typing import Dict
+from typing import Dict, Set
 
 from app.chat.models import EnvironmentalContext, ProfileState
 from app.core.environment import get_water_hardness
+
+# The profile fields that build_profile() fills with a default when the guest
+# never gave them, and the saved answer that each one comes from.
+_FIELDS_WITH_DEFAULTS = {
+    "texture_type": "texture",
+    "porosity": "moisture_behaviour",
+    "density": "density",
+}
+
+
+def unknown_profile_fields(metadata: Dict) -> Set[str]:
+    """The profile fields that hold a default, not the guest's answer (section 5.4)."""
+    return {name for name, key in _FIELDS_WITH_DEFAULTS.items() if not (metadata.get(key) or "").strip()}
 
 
 def build_profile(metadata: Dict) -> ProfileState:

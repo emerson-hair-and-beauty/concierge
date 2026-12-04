@@ -45,6 +45,9 @@ async def run_fixed_plan(ctx: TurnContext, recorder=None) -> AsyncGenerator[str,
     signal_snapshot = await harness.remember_signals(
         ctx.user_id, ctx.session_id, detection.signals, history.prior_signals,
     )
+    # The situation records of the guest, for the loop of phase 4b. They do not
+    # change this turn: the fixed plan routes on the snapshot above.
+    harness.remember_observations(ctx, detection.signals, detection.quotes, detection.corrections, history.situation)
     session_intent = detection.intent
 
     print(f"[Pipeline] signal={signal_snapshot} | intent={session_intent}")
@@ -125,4 +128,5 @@ async def run_fixed_plan(ctx: TurnContext, recorder=None) -> AsyncGenerator[str,
     if mentioned:
         yield _event("products", [product_card(p) for p in mentioned])
 
+    harness.remember_advice(ctx, strategy.decision_state, mentioned)
     await log_task

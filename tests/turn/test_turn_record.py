@@ -51,6 +51,12 @@ class TurnRecorderTests(unittest.TestCase):
         self.assertIsNone(record["first_content_ms"], "a question turn writes no reply text")
         self.assertEqual(_actions(record, "compose_response"), [])
 
+    def test_the_record_carries_the_id_of_the_turn(self):
+        """The situation records of the turn point to this id before the record is saved."""
+        r = TurnRecorder("u1", "s1")
+        self.assertEqual(r.finish()["id"], r.execution_id)
+        self.assertNotEqual(r.execution_id, TurnRecorder("u1", "s1").execution_id)
+
     def test_an_error_turn_is_marked_as_an_error(self):
         r = TurnRecorder("u1", "s1")
         r.observe({"type": "error", "content": "boom"})

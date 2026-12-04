@@ -674,7 +674,7 @@ the list, and Mrs Eve approves it (D8).
 |---|---|---|
 | Structure first | A styling or climate path when the situation shows breakage or a sensitive scalp | Breakage and scalp sensitivity come first |
 | A reset needs residue | `reset_first` without an observation of buildup, a coated feel, or mineral deposits | Poor moisture retention alone is not proof of buildup |
-| No second clarify | A clarifying reset after the guest clarified recently. A chelating reset for mineral deposits stays allowed, because a clarifying wash does not remove minerals. | `clarified_recently` |
+| No second clarify | A clarifying reset after a recent clarifying or chelating wash. A reset for mineral deposits stays allowed after a clarifying wash, because a clarifying wash does not remove minerals. | `clarified_recently`, `chelated_recently` |
 | No second chelate | A chelating reset after the guest chelated recently | `chelated_recently` |
 | No repeat reset | `reset_first` when the concierge advised it recently | The delivered states of the session |
 | Low porosity is not damage | `repair_first` when its only support is blocked absorption with low porosity, and the guest tried no wash | The low-porosity rule for blocked absorption |
@@ -1267,6 +1267,43 @@ check on `tests/qa_scenarios.py` gives the same labels as before. This check
 costs model calls, so it runs only when you say so. The replies on the live
 site do not change.
 
+**Progress (4 December 2026):** phase 4a is built, and the table exists. One
+step waits for you.
+
+- `scripts/sql/create_situation_records.sql` holds the table of section 5.2.
+  It was applied to Supabase on 4 December 2026. Row level security is on, and
+  a check showed that the publishable key cannot read or add rows. The database
+  refuses a label without the guest's words. Only the secret key
+  (`SUPABASE_SECRET_KEY`, through `get_secret_supabase()` in
+  `app/core/supabase.py`) can read or write the table (D11).
+- `app/chat/situation/read.py` reads the active records of a guest, and
+  `describe_situation()` builds the text of section 5.7: the curl profile, with
+  "unknown" for each value that the guest never gave, then the records in their
+  groups. `write.py` adds records, and supersedes old records without a delete.
+- The signal detector asks for the guest's words behind each label, one quote
+  for each label. A quote is not a condition for a label, so the labels of the
+  fixed plan can stay the same. `DETECTION_PROMPT` itself did not change, so
+  Phase 1 and the enrichment scripts are not affected. When the caller gives it
+  the situation text, the detector also reports corrections. The fixed plan
+  does not give it the text.
+- The harness saves each label as an observation, but only when its quote is
+  in the guest's own messages, word for word. The same words are saved once. A
+  correction supersedes the earlier record. On each advice turn, the harness
+  saves an advice record with the products that the reply named. Each record
+  points to its turn, because the turn record now sets its own id.
+- The guards are in `build_strategy/guards.py`, and the engine's own pick uses
+  them. The old and the new engine gave the same pick in all 12,288
+  combinations of signals, porosity, elasticity, humidity and earlier advice.
+- Each decision state has a draft `check_before` note. Mrs Eve approves the
+  notes and the guards (D8).
+- The safety-net test was recorded again, on purpose. Against the old
+  recording, the events, the turn records, the old saves and the searches are
+  the same in all six chats. Only the detector prompts changed, and the new
+  saves are the situation records. 221 offline tests pass.
+- Waits for you: run `scripts/replay/check_situation.py`, which costs about 70 to 105
+  `gpt-4.1-mini` calls. It checks that the labels match the phase 0 baseline,
+  and it fills the records in memory.
+
 ### Phase 4b: the loop, next to the fixed plan
 
 1. Add `call_with_tools()` to `app/core/llm.py` for `o3` at low effort.
@@ -1354,6 +1391,7 @@ the code as it is.
 | D8 | Who writes the guards and the `check_before` notes? (Version 2 asked this about the readiness requirements, which version 3 removes.) | I draft them from the engine rules and the focus-group problems (sections 6.2 and 6.3). Mrs Eve approves them before phase 4b. |
 | D9 | How long does "recently" last, for a clarifying wash, a chelating wash, and advice to reset? | Mrs Eve decides. Until she answers, use 14 days. Today it lasts for one chat. |
 | D10 | Can the loop model save facts that the labels miss, for example a corrected porosity or the products that the guest uses? | Yes. This gives memory between chats at no extra model call. Code keeps a fact only if its quote is in the chat, word for word, and code sets the category. So a guess cannot become a fact. |
+| D11 | Which key may read and write `situation_records`? | Decided on 4 December 2026: the secret key, as `SUPABASE_SECRET_KEY` on Render. Only the situation records use it. The publishable key is visible to anyone who opens the website, so it must not read the guests' words. The session tables have the same gap today (the access fix that waits for you). |
 
 ---
 

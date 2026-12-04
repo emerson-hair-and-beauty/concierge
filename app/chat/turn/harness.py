@@ -6,6 +6,7 @@ tools never do them:
 - load and save the chat messages,
 - run the engine and stream its events, record the turn, and catch a failure,
 - save the signals and merge them with the signals of earlier turns,
+- save each label as a situation record, with the guest's words, and the advice,
 - save the thesis questions and their answers, and the decision states.
 
 Every save goes through app/chat/situation/write.py, the turn record, or the
@@ -17,12 +18,19 @@ import traceback
 from collections import defaultdict
 from typing import AsyncGenerator, Callable, Dict, List, Set
 
-from app.chat.models import SIGNAL_NAMES, ClarificationRequest, SessionSignal, TurnContext
+from app.chat.models import (
+    SIGNAL_NAMES,
+    ClarificationRequest,
+    Product,
+    SessionSignal,
+    SituationRecord,
+    TurnContext,
+)
 from app.chat.situation import read, write
 from app.chat.tools.detect_signals import signal_detector
 from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
-from app.chat.tools.get_history.profile import build_environment_context, build_profile
+from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core.database import get_db
 
@@ -115,6 +123,7 @@ async def stream_turn(
     # The Supabase client blocks. Run it in a thread so other users are not held up.
     metadata = await asyncio.to_thread(db.get_user_metadata, user_id) or {}
     shown = _shown_products[session_id]
+    recorder = TurnRecorder(user_id, session_id)
     ctx = TurnContext(
         user_id=user_id,
         session_id=session_id,
@@ -122,10 +131,11 @@ async def stream_turn(
         profile=build_profile(metadata),
         env=build_environment_context(metadata),
         shown_product_ids=shown,
+        unknown_profile_fields=unknown_profile_fields(metadata),
+        execution_id=recorder.execution_id,
     )
 
     full_reply = ""
-    recorder = TurnRecorder(user_id, session_id)
     try:
         async for line in engine(ctx, recorder):
             event = json.loads(line)
@@ -203,6 +213,99 @@ async def process_session_signals(user_id: str, session_id: str, messages: List[
         asyncio.to_thread(read.get_logged_signals, session_id),
     )
     return await remember_signals(user_id, session_id, SessionSignal.model_validate(detected), prior)
+
+
+# ---------------------------------------------------------------------------
+# The situation records (docs/REBUILD_PLAN.md, sections 5.1 and 5.6)
+# ---------------------------------------------------------------------------
+
+def _plain(text: str) -> str:
+    """Text for a word-for-word check: lower case, straight quotes, single spaces."""
+    for curly, straight in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"')):
+        text = text.replace(curly, straight)
+    return " ".join(text.lower().split())
+
+
+def _words(quote: str) -> str:
+    """The words of a quote, without the punctuation that the model adds at its ends."""
+    return _plain(quote).strip(" .,!?;:'\"")
+
+
+def _in_guest_words(quote: str, messages: List[Dict[str, str]]) -> bool:
+    """True when the quote is in the guest's own messages, word for word."""
+    said = _plain(" ".join(m.get("content") or "" for m in messages if m.get("role") == "user"))
+    return bool(_words(quote)) and _words(quote) in said
+
+
+def _save_label(ctx: TurnContext, label: str, value: bool, quote: str, active: List[SituationRecord]) -> None:
+    if any(r.value == value and _words(r.quote or "") == _words(quote) for r in active):
+        return   # the same words again: the detector reads each message on about 5 turns
+    record = SituationRecord(
+        customer_id=ctx.user_id,
+        session_id=ctx.session_id,
+        execution_id=ctx.execution_id,
+        category="observation",
+        field=label,
+        value=value,
+        content=f"The signal detector set {label} to {'true' if value else 'false'}.",
+        quote=quote,
+        source="detect_signals",
+    )
+    # A record with the other value is out of date now. The new record replaces it.
+    replaced = [r.id for r in active if r.value != value and r.id]
+    if replaced:
+        _in_background(write.supersede_records, replaced, record)
+    else:
+        _in_background(write.add_records, [record])
+
+
+def remember_observations(
+    ctx: TurnContext,
+    signals: SessionSignal,
+    quotes: Dict[str, str],
+    corrections: Dict[str, str],
+    records: List[SituationRecord],
+) -> None:
+    """Save each label of this turn as an observation, with the guest's words.
+
+    A label is saved only when its quote is in the guest's own messages, word for
+    word, so the detector cannot invent a fact. A correction saves the label as
+    false. `records` are the guest's active records from get_history. The saves
+    run in the background.
+    """
+    window = ctx.messages[-WINDOW:]
+    active: Dict[str, List[SituationRecord]] = defaultdict(list)
+    for record in records:
+        if record.category == "observation" and record.field:
+            active[record.field].append(record)
+
+    for label in signal_detector.LABEL_NAMES:
+        quote = quotes.get(label)
+        if getattr(signals, label) and quote and _in_guest_words(quote, window):
+            _save_label(ctx, label, True, quote, active[label])
+    for label, quote in corrections.items():
+        if label in signal_detector.LABEL_NAMES and _in_guest_words(quote, window):
+            _save_label(ctx, label, False, quote, active[label])
+
+
+def remember_advice(ctx: TurnContext, decision_state: str | None, products: List[Product]) -> None:
+    """Save what the concierge advised on this turn, and the products that the reply named.
+
+    An outcome is only useful when it is clear which advice it followed (docs/ROADMAP.md).
+    """
+    if not decision_state:
+        return
+    named = f", and named {', '.join(p.metadata.name for p in products)}" if products else ""
+    _in_background(write.add_records, [SituationRecord(
+        customer_id=ctx.user_id,
+        session_id=ctx.session_id,
+        execution_id=ctx.execution_id,
+        category="advice",
+        field="decision_state",
+        value={"decision_state": decision_state, "product_ids": [p.id for p in products]},
+        content=f"The concierge advised {decision_state}{named}.",
+        source="harness",
+    )])
 
 
 # ---------------------------------------------------------------------------

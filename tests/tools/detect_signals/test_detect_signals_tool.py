@@ -25,9 +25,10 @@ class DetectSignalsToolTests(unittest.TestCase):
         )
         self.seen = {}
 
-    def _run(self, detected):
-        async def fake_signals(messages):
+    def _run(self, detected, known=""):
+        async def fake_signals(messages, known=""):
             self.seen["signals"] = messages
+            self.seen["known"] = known
             return detected
 
         async def fake_intent(messages, window_size=10):
@@ -36,7 +37,7 @@ class DetectSignalsToolTests(unittest.TestCase):
 
         with patch.object(signal_detector, "detect_signals", fake_signals), \
              patch.object(intent_detector, "process_session_intent", fake_intent):
-            return asyncio.run(tool.run(tool.Input(), self.ctx))
+            return asyncio.run(tool.run(tool.Input(known=known), self.ctx))
 
     def test_both_detectors_read_the_last_ten_messages(self):
         self._run({"hold_loss": True})
@@ -51,3 +52,11 @@ class DetectSignalsToolTests(unittest.TestCase):
         self.assertIs(type(out.signals.confidence_score), float)
         self.assertEqual(out.signals.evidence_quote, "drop by noon")
         self.assertEqual(out.intent, INTENT)
+
+    def test_passes_on_the_quotes_corrections_and_what_is_known(self):
+        out = self._run({"hold_loss": True, "quotes": {"hold_loss": "drop by noon"},
+                         "corrections": {"clarified_recently": "I never clarified"}},
+                        known="- clarified_recently: true")
+        self.assertEqual(self.seen["known"], "- clarified_recently: true")
+        self.assertEqual(out.quotes, {"hold_loss": "drop by noon"})
+        self.assertEqual(out.corrections, {"clarified_recently": "I never clarified"})

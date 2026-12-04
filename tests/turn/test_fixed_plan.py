@@ -3,7 +3,9 @@
 Phase 3 rebuilt app/chat/pipeline.py as app/chat/turn/fixed_plan.py, made of
 tools. This test runs a set of turns with fake models, a fake database and a
 fake product search. It compares everything that each turn produced with
-fixed_plan_golden.json, which was recorded from the pipeline before the move:
+fixed_plan_golden.json. The file was recorded from the pipeline before the
+move. It was recorded again in phase 4a, when the detector prompt and the
+situation records changed on purpose; nothing else changed. It holds:
 
 - every event that the stream sent,
 - the turn record, without the times,
@@ -38,7 +40,7 @@ from app.chat.turn.turn_record import TurnRecorder
 
 GOLDEN = Path(__file__).with_name("fixed_plan_golden.json")
 
-# The modules that call get_supabase() for the session memory.
+# The modules that call get_supabase() and get_secret_supabase() for the memory.
 DATABASE_MODULES = [read, write]
 
 PROFILE = ProfileState(texture_type="3C", texture_label="Type 3C", porosity="low", density="medium")
@@ -78,7 +80,9 @@ INTENT_DIAGNOSING = {"journey_state": "diagnosing", "intent_clarity": "high", "c
 SCENARIOS = {
     "advice_reset": {"turns": [{
         "messages": [{"role": "user", "content": "My hair feels waxy and coated, and products just sit on top."}],
-        "signals": {"coated_feel": True, "confidence_score": 0.8, "evidence_quote": "waxy and coated"},
+        # The quote under buildup_present is dropped: that label is false.
+        "signals": {"coated_feel": True, "confidence_score": 0.8, "evidence_quote": "waxy and coated",
+                    "quotes": {"coated_feel": "waxy and coated", "buildup_present": "sit on top"}},
         "intent": INTENT_DIAGNOSING,
         "thesis": {"rival": "repair_first", "deciding_fact": "residue", "already_known": [], "confidence": "high",
                    "decision": "advise", "decision_reason": "the guest describes a coating",
@@ -89,7 +93,8 @@ SCENARIOS = {
     "ask_then_answer": {"turns": [
         {
             "messages": [{"role": "user", "content": "My scalp itches a few days after I wash."}],
-            "signals": {"scalp_sensitivity": True, "confidence_score": 0.7, "evidence_quote": "scalp itches"},
+            "signals": {"scalp_sensitivity": True, "confidence_score": 0.7, "evidence_quote": "scalp itches",
+                        "quotes": {"scalp_sensitivity": "My scalp itches"}},
             "intent": INTENT_DIAGNOSING,
             "thesis": {"rival": "reset_first", "deciding_fact": "when the itch starts", "already_known": [],
                        "confidence": "medium", "decision": "ask", "decision_reason": "the rival is open",
@@ -107,8 +112,10 @@ SCENARIOS = {
                                                  "slowly over the days after a wash?"},
                 {"role": "user", "content": "Yes, slowly, over three days."},
             ],
+            # The scalp quote is the same words as on turn 1, so it is not saved again.
             "signals": {"scalp_sensitivity": True, "buildup_present": True, "confidence_score": 0.7,
-                        "evidence_quote": "over three days"},
+                        "evidence_quote": "over three days",
+                        "quotes": {"scalp_sensitivity": "My scalp itches", "buildup_present": "over three days"}},
             "intent": INTENT_DIAGNOSING,
             "thesis": {"rival": "reset_first", "deciding_fact": "when the itch starts", "already_known": [],
                        "confidence": "high", "decision": "advise", "decision_reason": "the answer settles it",
@@ -124,7 +131,9 @@ SCENARIOS = {
                  "decision_state_events": [{"decision_state": "climate_control_first"}]},
         "turns": [{
             "messages": [{"role": "user", "content": "My curls frizz and drop by noon."}],
-            "signals": {"hold_loss": True, "confidence_score": 0.6, "evidence_quote": "drop by noon"},
+            # The guest never said these words, so the label is not saved as a record.
+            "signals": {"hold_loss": True, "confidence_score": 0.6, "evidence_quote": "drop by noon",
+                        "quotes": {"hold_loss": "curls fall apart by midday"}},
             "intent": {"journey_state": "evaluating", "intent_clarity": "medium", "confidence_level": "unsure",
                        "friction_score": "low", "emotional_state": "neutral", "reasoning": "weighs options"},
             "thesis": {"rival": "repair_first", "deciding_fact": "", "already_known": [], "confidence": "high",
@@ -158,7 +167,8 @@ SCENARIOS = {
     },
     "thesis_model_fails": {"turns": [{
         "messages": [{"role": "user", "content": "My hair keeps snapping when I detangle."}],
-        "signals": {"breakage_active": True, "confidence_score": 0.9, "evidence_quote": "keeps snapping"},
+        "signals": {"breakage_active": True, "confidence_score": 0.9, "evidence_quote": "keeps snapping",
+                    "quotes": {"breakage_active": "keeps snapping"}},
         "intent": INTENT_DIAGNOSING,
         "thesis": "fail",
         "reply": ["Detangle with a ", "Lightweight Leave-In Conditioner", " on damp hair."],
@@ -179,26 +189,46 @@ class FakeDatabase:
 
 class _FakeQuery:
     def __init__(self, db, name):
-        self.db, self.name, self.filters, self.row = db, name, [], None
+        self.db, self.name, self.filters, self.rows, self.changes = db, name, [], None, None
 
     def select(self, *columns, **kwargs):
         return self
 
     def eq(self, column, value):
-        self.filters.append((column, value))
+        self.filters.append((column, lambda v, wanted=value: v == wanted))
         return self
 
-    def insert(self, row, **kwargs):
-        self.row = row
+    def in_(self, column, values):
+        self.filters.append((column, lambda v, wanted=set(values): v in wanted))
         return self
+
+    def order(self, column, **kwargs):
+        return self
+
+    def insert(self, rows, **kwargs):
+        self.rows = rows if isinstance(rows, list) else [rows]
+        return self
+
+    def update(self, changes, **kwargs):
+        self.changes = changes
+        return self
+
+    def _matching(self):
+        return [r for r in self.db.rows.get(self.name, []) if all(test(r.get(c)) for c, test in self.filters)]
 
     def execute(self):
-        if self.row is not None:
-            self.db.rows.setdefault(self.name, []).append(self.row)
-            self.db.writes.append([self.name, {k: v for k, v in self.row.items() if not k.endswith("_at")}])
+        if self.rows is not None:
+            for row in self.rows:
+                self.db.writes.append([self.name, {k: v for k, v in row.items() if not k.endswith("_at")}])
+                # The database gives each row an id. A counter keeps the test the same on each run.
+                self.db.rows.setdefault(self.name, []).append({"id": f"row-{len(self.db.writes)}", **row})
             return _Response([])
-        rows = [r for r in self.db.rows.get(self.name, []) if all(r.get(c) == v for c, v in self.filters)]
-        return _Response(rows)
+        if self.changes is not None:
+            for row in self._matching():
+                row.update(self.changes)
+                self.db.writes.append([self.name, {"updated": row["id"], **self.changes}])
+            return _Response([])
+        return _Response(self._matching())
 
 
 class _Response:
@@ -211,7 +241,9 @@ def _fingerprint(text: str) -> str:
 
 
 def _clean_record(record: dict) -> dict:
-    kept = {k: v for k, v in record.items() if k not in ("started_at", "completed_at", "first_content_ms", "total_ms")}
+    # The id is new on each run, like the times.
+    kept = {k: v for k, v in record.items()
+            if k not in ("id", "started_at", "completed_at", "first_content_ms", "total_ms")}
     kept["actions"] = [{k: v for k, v in a.items() if k != "at_ms"} for a in record["actions"]]
     return kept
 
@@ -261,6 +293,7 @@ async def _run_chat(name: str, scenario: dict) -> dict:
     with contextlib.ExitStack() as stack:
         for module in DATABASE_MODULES:
             stack.enter_context(patch.object(module, "get_supabase", lambda: db))
+            stack.enter_context(patch.object(module, "get_secret_supabase", lambda: db))
         stack.enter_context(patch.object(signal_detector, "generate_json", fake_generate_json))
         stack.enter_context(patch.object(intent_detector, "generate_json", fake_generate_json))
         stack.enter_context(patch.object(clarification_generator, "generate_json", fake_generate_json))
@@ -271,10 +304,11 @@ async def _run_chat(name: str, scenario: dict) -> dict:
         stack.enter_context(patch.object(thesis_reasoner, "THESIS_CLARIFY", scenario.get("thesis_clarify", True)))
         stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
 
-        for turn in scenario["turns"]:
+        for number, turn in enumerate(scenario["turns"]):
             recorder = TurnRecorder(user_id, session_id)
             events = []
-            ctx = TurnContext(user_id, session_id, turn["messages"], PROFILE, env, shown_product_ids=shown)
+            ctx = TurnContext(user_id, session_id, turn["messages"], PROFILE, env, shown_product_ids=shown,
+                              execution_id=f"turn-{name}-{number}")
             async for line in run_fixed_plan(ctx, recorder):
                 event = json.loads(line)
                 recorder.observe(event)

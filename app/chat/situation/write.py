@@ -3,6 +3,8 @@
 Only the harness (app/chat/turn/harness.py) imports this module. A tool never
 writes to the database (docs/REBUILD_PLAN.md, section 8.2).
 
+- Situation records: rows are only added. A correction adds a new record and
+  marks the old one superseded; the old one stays.
 - Signals: each signal that the guest showed in a chat, saved once.
 - Decision states: each decision state that the engine served in a chat, saved once.
 - Thesis answers: each answer to a thesis question, also the answers that the
@@ -13,11 +15,63 @@ A failed write never stops the chat.
 from datetime import datetime, timezone
 from typing import Dict, List, Set
 
+from app.chat.models import SituationRecord
 from app.chat.situation import read
 from app.core.resilience import safe_call
-from app.core.supabase import get_supabase
+from app.core.supabase import get_secret_supabase, get_supabase
 
 THESIS_ANSWER_TABLE = "thesis_answers"
+
+
+# ---------------------------------------------------------------------------
+# Situation records
+# ---------------------------------------------------------------------------
+
+# The situation records hold the guests' own words, so they use the secret key
+# (scripts/sql/create_situation_records.sql). The session tables below use the
+# publishable key, as before.
+
+def _row(record: SituationRecord) -> Dict:
+    # The database sets the id and the time.
+    return record.model_dump(mode="json", exclude_none=True, exclude={"id", "created_at"})
+
+
+def add_records(records: List[SituationRecord]) -> None:
+    if not records:
+        return
+
+    def _write() -> None:
+        get_secret_supabase().table(read.RECORD_TABLE).insert(
+            [_row(r) for r in records], returning="minimal",
+        ).execute()
+
+    safe_call(
+        _write,
+        fallback=None,
+        source="situation.write.add_records",
+        detail=f"Could not save {len(records)} situation records for customer={records[0].customer_id!r}.",
+    )
+
+
+def supersede_records(old_ids: List[str], new_record: SituationRecord) -> None:
+    """Add the new record, then mark the old ones superseded. The old records stay.
+
+    The new record points to the newest of the old ones.
+    """
+    def _write() -> None:
+        client = get_secret_supabase()
+        row = _row(new_record.model_copy(update={"supersedes_id": old_ids[-1]}))
+        client.table(read.RECORD_TABLE).insert(row, returning="minimal").execute()
+        client.table(read.RECORD_TABLE).update(
+            {"status": "superseded"}, returning="minimal",
+        ).in_("id", old_ids).execute()
+
+    safe_call(
+        _write,
+        fallback=None,
+        source="situation.write.supersede_records",
+        detail=f"Could not supersede situation records {old_ids!r} for customer={new_record.customer_id!r}.",
+    )
 
 
 # ---------------------------------------------------------------------------

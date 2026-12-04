@@ -21,14 +21,14 @@ class SupabaseService:
     Manages connection and provides client access.
     """
     
-    def __init__(self):
+    def __init__(self, key_name: str = "SUPABASE_KEY"):
         supabase_url = os.getenv("SUPABASE_URL")
-        supabase_key = os.getenv("SUPABASE_KEY")
-        
+        supabase_key = os.getenv(key_name)
+
         if not supabase_url or not supabase_key:
             raise ValueError(
                 "Missing Supabase credentials. "
-                "Please set SUPABASE_URL and SUPABASE_KEY in .env file"
+                f"Please set SUPABASE_URL and {key_name} in .env file"
             )
         
         self.client: Client = create_client(supabase_url, supabase_key)
@@ -44,15 +44,25 @@ class SupabaseService:
 # connection under load ("non-blocking socket operation" errors).
 _local = threading.local()
 
-def get_supabase() -> Client:
-    """
-    Get the Supabase client for the current thread.
-    
-    Returns:
-        Supabase Client for database operations
-    """
-    instance: Optional[SupabaseService] = getattr(_local, "instance", None)
+def _client(attribute: str, key_name: str) -> Client:
+    instance: Optional[SupabaseService] = getattr(_local, attribute, None)
     if instance is None:
-        instance = SupabaseService()
-        _local.instance = instance
+        instance = SupabaseService(key_name)
+        setattr(_local, attribute, instance)
     return instance.get_client()
+
+
+def get_supabase() -> Client:
+    """The Supabase client with the publishable key (SUPABASE_KEY), for the current thread."""
+    return _client("instance", "SUPABASE_KEY")
+
+
+def get_secret_supabase() -> Client:
+    """The Supabase client with the secret key (SUPABASE_SECRET_KEY), for the current thread.
+
+    The secret key ignores row level security, so only server code uses it, and
+    only for the tables that the publishable key must not reach. Today that is
+    situation_records, which holds the guests' own words
+    (scripts/sql/create_situation_records.sql).
+    """
+    return _client("secret_instance", "SUPABASE_SECRET_KEY")

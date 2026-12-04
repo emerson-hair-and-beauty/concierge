@@ -5,6 +5,9 @@ Each entry holds what the tools say about the state:
 - cause: the cause in plain words, for the thesis question. None when the state
   names no cause; then the concierge advises without a question.
 - search_terms: the words that the product search uses for the state.
+- check_before: what an expert wants to know before the path. The loop model
+  reads it as reference (docs/REBUILD_PLAN.md, section 6.2). It is not a gate
+  in code. These are drafts: Mrs Eve approves them (decision D8).
 
 The tools read the views at the end of this file, not the entries.
 """
@@ -18,6 +21,7 @@ class DecisionState:
     writer_notes: str
     search_terms: str
     cause: str | None = None
+    check_before: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -43,6 +47,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="damage: weak, broken, or overworked hair (heat, colour, tension, rough handling)",
         search_terms="protein treatment bond repair breakage prevention elasticity restoration",
+        check_before="what the guest already tried, and when; colour, chemical or heat damage; the porosity; signs of breakage: snapping, short pieces, shedding",
     ),
     "reset_first": DecisionState(
         writer_notes=(
@@ -53,6 +58,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="buildup: product, oil, or hard water residue that sits on the hair or scalp",
         search_terms="clarifying shampoo remove product and sebum residue deep cleanse",
+        check_before="what the guest already tried, and when (clarifying or chelating wash); the porosity; the density, when the guess is buildup from heavy products; the guest's own words for residue or hard-water deposits",
     ),
     "scalp_calm_first": DecisionState(
         writer_notes=(
@@ -63,6 +69,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="a sensitive scalp: the scalp reacts to products, friction, or the wash routine",
         search_terms="sensitive scalp soothing gentle cleanser anti-inflammatory fragrance free",
+        check_before="when the itch or irritation starts: right after a wash, or days later; a new product; a child's scalp",
     ),
     "climate_control_first": DecisionState(
         writer_notes=(
@@ -77,6 +84,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="climate: humidity, heat, or air conditioning works against the hair",
         search_terms="anti-humectant glycerin free humidity resistant frizz shield strong hold",
+        check_before="the climate where the guest lives: humidity, air conditioning, heat; glycerin in their stylers; when the frizz starts",
     ),
     "hold_and_definition_first": DecisionState(
         writer_notes=(
@@ -86,6 +94,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="hold: the styling products or method do not hold the curl",
         search_terms="strong hold curl gel definition frizz control cast method curl keeper",
+        check_before="the stylers the guest uses, and how they apply them; when the curls lose shape; the climate",
     ),
     "reinforce_current_routine": DecisionState(
         writer_notes=(
@@ -95,6 +104,7 @@ DECISION_STATES: dict[str, DecisionState] = {
             "OPTIONAL: one addition, only if genuinely additive and clearly safe."
         ),
         search_terms="curl care moisture balance maintenance scalp health",
+        check_before="what the guest uses now, and which part works",
     ),
     # REVERTED to ed7cedf1db2a. A CAUSE line was added to the notes of both
     # of these and the blind A/B came back worse (2/8 against 5/8). See
@@ -106,6 +116,7 @@ DECISION_STATES: dict[str, DecisionState] = {
             "AVOID: product lists, multi-part explanations, anything that adds a decision to make."
         ),
         search_terms="lightweight leave-in simple routine easy curl care moisture",
+        check_before="nothing: the guest is overwhelmed, and a question adds a decision",
     ),
     "balanced_routine_first": DecisionState(
         writer_notes=(
@@ -114,6 +125,7 @@ DECISION_STATES: dict[str, DecisionState] = {
         ),
         cause="routine balance: the wash, moisture, and styling steps are out of balance",
         search_terms="curl care leave-in moisturiser styler hydration definition maintenance",
+        check_before="the wash, moisture and styling steps the guest uses now; the curl profile values that are unknown",
     ),
 }
 
@@ -136,3 +148,5 @@ WRITER_NOTES = {name: state.writer_notes for name, state in DECISION_STATES.item
 THESIS_PATHS = {name: state.cause for name, state in DECISION_STATES.items() if state.cause}
 
 SEARCH_TERMS = {name: state.search_terms for name, state in DECISION_STATES.items()}
+
+CHECK_BEFORE = {name: state.check_before for name, state in DECISION_STATES.items()}

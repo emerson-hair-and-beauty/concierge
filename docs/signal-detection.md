@@ -63,6 +63,23 @@ This is a separate state store from the Observer's hair-trait profile
 described in [`chat-orchestration.md`](chat-orchestration.md) — that one is
 in-memory and per-process; this one is Supabase-backed and durable.
 
+## The guest's words behind each label (phase 4a)
+
+Both prompts now end with a request for `quotes`: for each label that is on,
+the customer's exact words that show it (`QUOTES_FORMAT`). A quote is not a
+condition for a label, so the fixed plan routes on the same labels as before.
+`DETECTION_PROMPT` itself is unchanged, so Phase 1 and the enrichment scripts
+read the same text.
+
+The harness saves each label as a situation record (`app/chat/situation/`),
+but only when its quote is in the guest's own messages, word for word. These
+records belong to the guest, not to one chat, so later chats can read them. When
+the caller gives the detector the situation text (`known`), the detector also
+reports `corrections`: a known label that the guest now says is not true. Then
+the harness supersedes the earlier record. The fixed plan does not give the
+detector the text; the loop of phase 4b will. See `docs/REBUILD_PLAN.md`,
+section 5.6.
+
 ## Where this connects to customer data
 
 [`enrichment-klaviyo.md`](enrichment-klaviyo.md) covers a pipeline that
