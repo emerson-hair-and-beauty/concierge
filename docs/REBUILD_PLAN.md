@@ -51,6 +51,7 @@ changes, so check a citation before you edit it.
   citations in this plan still use the paths at commit `9f7865d`. Appendix A
   maps each old path to its new path, and lists what the move left for later.
 - Section 9 still lists the files as they were at commit `9f7865d`.
+- Phase 0 is done (4 December 2026). See its progress note in section 11.
 
 ---
 
@@ -660,21 +661,32 @@ handover.
 ### 8.1 Folder layout
 
 The folders go from broad to narrow (4 December 2026). Each feature holds its
-own route (`route.py`). There is no `api/` folder.
+own route (`route.py`). There is no `api/` folder. You approved four changes
+to the first layout of this section, so that `app/chat/` stays easy to read:
+
+1. The files that run a turn are in `chat/turn/`, not loose in `chat/`.
+2. The Situation Model has one folder, `chat/situation/`. The first layout put
+   the reads in `core/` and the writes in `chat/`.
+3. Each tool has one `tool.py`, not a `schema.py` and a `run.py` (section 8.2).
+4. The A/B script is in `scripts/replay/`, not in a new `scripts/eval/` folder.
 
 ```
 app/
   main.py                    one FastAPI app (Phase 1 stays a second app)
   chat/
-    route.py                 POST /api/advisor/chat/stream
+    route.py                 POST /api/advisor/chat/stream; picks the engine
     search_route.py          POST /search/products
-    harness.py               the work that code always does on each turn
-    loop.py                  the ReAct loop (o3, low effort)
-    fixed_plan.py            the order of today, built from the same tools
-    system_prompt.py         the role, the tool rules, and the limits
-    contracts.py             the Pydantic models, including the Situation Model
-    readiness.py             the readiness check
-    situation_write.py       writes records and the current state (harness only)
+    contracts.py             the Pydantic models, including the Situation Model (was models.py)
+    turn/
+      fixed_plan.py          the order of today, built from the same tools (was pipeline.py)
+      loop.py                the ReAct loop (o3, low effort)
+      system_prompt.py       the role, the tool rules, and the limits
+      harness.py             the work that code always does on each turn
+      readiness.py           the readiness check
+      turn_record.py, product_cards.py   moved here, no change
+    situation/
+      read.py                reads records and the current state (tools may import it)
+      write.py               writes records and the current state (harness only)
     knowledge/
       decision_states.py     one entry per decision state: notes, cause, search words
       question_rules.py      should_ask and question_text (from thesis_reasoner.py)
@@ -694,9 +706,8 @@ app/
   core/
     config.py                every environment variable in one place
     llm.py                   provider.py + a new call_with_tools()
-    db.py                    supabase_service.py + db_service.py
-    catalogue.py             pinecone_config.py + query_products.py
-    situation_read.py        reads records and the current state
+    database.py              supabase_service.py + db_service.py
+    catalogue.py             pinecone_config.py + query_products.py, + a blog passage search
     environment.py           hard water, sweat, weather helpers
     resilience.py            no change
   routine/                   not part of the chat
@@ -704,30 +715,32 @@ app/
   tracking/                  not part of the chat
     hair_events/, alerts/, user/
 scripts/
-  eval/ (new)  catalogue/  replay/  phase1/  enrichment/
+  catalogue/                 + index_blogs.py (new)
+  replay/                    replays, the scenario set, the baseline, + compare_engines.py (new)
   review/                    the review scripts, tone_rules, tone_judge, prompt_version, review_store
-  sql/
-    create_situation_model.sql (new)
+  phase1/  enrichment/
+  sql/                       + create_situation_model.sql (new)
 tests/
-  unit/  tools/  loop/  live/   (live tests skip when no API key is set)
+  tools/ (new)  loop/ (new)  the other tests stay at the top
+                (a live test has the `live` mark and runs only with --live)
 ```
 
 ### 8.2 The tool contract
 
-Each tool folder holds these files:
+Each tool folder holds a `tool.py`, next to the files that do the work:
 
-- `schema.py`: a Pydantic input model and a Pydantic output model. The JSON
-  schema for the model comes from the input model.
-- `run.py`: one function, `async def run(inp: Input, ctx: TurnContext) -> Output`.
-- tests next to the tool, or in `tests/tools/<name>/`.
+- a Pydantic input model and a Pydantic output model. The JSON schema for the
+  model comes from the input model.
+- one function, `async def run(inp: Input, ctx: TurnContext) -> Output`.
+- the tests are in `tests/tools/<name>/`.
 
 Rules:
 
-1. A tool can import `app.core`, `app.chat.contracts`, and
-   `app.chat.knowledge`. **A tool must not import another tool.**
+1. A tool can import `app.core`, `app.chat.contracts`, `app.chat.knowledge`,
+   and `app.chat.situation.read`. **A tool must not import another tool.**
 2. A tool does not write to the database. It returns data. The harness writes.
-   The Situation Model reads are in `app/core/situation_read.py`, and the writes
-   are in `app/chat/situation_write.py`, which tools cannot import.
+   The Situation Model writes are in `app/chat/situation/write.py`, which tools
+   cannot import.
 3. A tool does not raise an error to the loop. It returns an `error` field. The
    loop shows the error to the model as an observation.
 4. A test in `tests/loop/test_boundaries.py` reads the imports of each tool and
@@ -936,18 +949,22 @@ Labels:
 
 ## 10. The A/B test
 
-`scripts/eval/compare_engines.py` follows the pattern of
+`scripts/replay/compare_engines.py` follows the pattern of
 `scripts/compare_chained.py`, which is deleted but kept in git at commit
 `9f7865d`. It sends the same conversations through both
 engines, three times each, because the model gives different answers on each run.
+It uses the scenario set and the turn runner of phase 0
+(`scripts/replay/scenarios.py`, `turn_runner.py`).
 
 **Scenario set:**
 
 - the focus-group conversations (11 guests, 112 messages,
-  `data/focus_group_investigation_2026-11-29.md`), with the emails removed,
+  `data/focus_group_investigation_2026-11-29.md`), with the emails removed.
+  `scripts/replay/replay_sessions.py` replays them from Supabase,
 - `tests/routing_cases.py` and `tests/qa_scenarios.py`,
 - three cases for the focus-group problems: a buildup complaint from a guest
-  with low porosity, "I clarified last week", and a request for a full routine.
+  with low porosity, "I clarified last week", and a request for a full routine
+  (`FOCUS_GROUP_CASES` in `scripts/replay/scenarios.py`).
 
 **What it measures, for each arm:**
 
@@ -984,11 +1001,41 @@ before the previous phase meets its "done when" line.
 
 1. Add `pytest` config and one command: `python -m pytest tests`.
 2. Convert the PASS/FAIL files in section 9.12 to asserts. Mark live tests so
-   they skip with no API key.
-3. Record the pipeline of today. Partly done: `scripts/replay/replay_sessions.py`
-   replays the focus-group day, and the live chat records each turn in
-   `executions`. Still to do: the three new focus-group cases and the other
+   they run only with `--live`.
+3. Record the pipeline of today: `scripts/replay/replay_sessions.py` for the
+   focus-group day, and `scripts/replay/run_scenarios.py` for the other
    scenarios in section 10, three runs each.
+
+**Progress (4 December 2026):** steps 1 to 3 are done.
+
+- `tests/conftest.py` adds the shared setup and the `--live` switch. There is
+  no config file at the project root. `docs/testing.md` explains the command.
+- The PASS/FAIL scripts are now `unittest` checks: `test_first_choice_products`,
+  `test_stock_check`, `test_product_exposure`, `test_thesis_rules`,
+  `test_hard_water`, `test_sweat_logic`. The last two printed PASS or FAIL
+  but never failed.
+- `test_alerts_e2e.py` and `test_full_weather.py` are live tests with real
+  checks. `test_alerts_pipeline.py` was an interactive script with a broken
+  import. It is now `test_alert_rules.py`, an offline check of the alert rules.
+- `test_session_signals.py` and `test_signal_scenarios.py` had no expected
+  results, so they are now demos: `session_signals_demo.py` and
+  `signal_scenarios_demo.py`.
+- The 2 failing tests in `test_form_strategy.py` checked old rules. Commit
+  `79c4f1d` (28 November) made a mineral reset need the guest's own words, and
+  commit `d9bdf35` gave protein only to damaged or high-porosity hair. Both
+  commits changed other tests but not these two. The tests now check the
+  current rules.
+- The scenario set is in `scripts/replay/scenarios.py`. It holds the 30 QA
+  scenarios, the routing cases, and the three focus-group cases.
+  `replay_sessions.py` and `run_scenarios.py` share `turn_runner.py`.
+- The first baseline (`data/baselines/scenarios_fixed_20261204-103212.json`,
+  35 scenarios x 3 runs): every one of the 105 turns asked a question, so it
+  records the routing and the questions, but no advice. The decision state was
+  the expected one on 87 of 96 turns (misses: `qa_07`, `qa_13`, `qa_27`), and
+  the same on every run for 34 of 35 scenarios. The low-porosity buildup case
+  went to `reset_first` on 3 of 3 runs, which is the focus-group problem. The
+  routine request went to `reinforce_current_routine` on 3 of 3 runs. The
+  median time to the question was 8.0 seconds; the slowest was 37.5 seconds.
 
 **Done when:** one command runs all offline tests and exits with code 1 on any
 failure. A baseline file exists with the latency of each turn.

@@ -1,33 +1,31 @@
-import asyncio
-import sys
-import os
+"""The weather lookup for a city (app/core/environment.py, get_city_environmental_data).
 
-# Add the project root to sys.path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+Live test: it calls the OpenWeather API, so it runs only with --live.
+
+Run from the project root: python -m pytest tests/test_full_weather.py --live
+"""
+import asyncio
+import unittest
+
+import pytest
 
 from app.core.environment import get_city_environmental_data
 
-async def main():
-    city = "Sharjah"
-    print(f"--- Unified Weather Service Test ---")
-    
-    # Test 1: Get Everything
-    print(f"\n[Test 1] Fetching all data for '{city}'...")
-    all_data = await get_city_environmental_data(city, attribute="all")
-    if all_data:
-        print(f"Success! Result: {all_data}")
-    
-    # Test 2: Get Just Heat
-    print(f"\n[Test 2] Fetching only 'heat' for '{city}'...")
-    heat = await get_city_environmental_data(city, attribute="heat")
-    if heat is not None:
-        print(f"Success! Temperature: {heat}°C")
-        
-    # Test 3: Get Just Humidity
-    print(f"\n[Test 3] Fetching only 'humidity' for '{city}'...")
-    humidity = await get_city_environmental_data(city, attribute="humidity")
-    if humidity is not None:
-        print(f"Success! Humidity: {humidity}%")
+CITY = "Sharjah"
 
-if __name__ == "__main__":
-    asyncio.run(main())
+
+@pytest.mark.live
+class WeatherLiveTests(unittest.TestCase):
+    def test_all_fields(self):
+        data = asyncio.run(get_city_environmental_data(CITY, attribute="all"))
+        self.assertIsNotNone(data, "No weather data. Check WEATHER_API_KEY in app/.env.")
+        self.assertEqual(data["city"], CITY)
+        self.assertIsInstance(data["peak_heat"], (int, float))
+        self.assertIsInstance(data["peak_humidity"], (int, float))
+        self.assertIn(data["predicted_sweat_level"], {"HIGH", "MEDIUM", "LOW", "DRY"})
+
+    def test_one_attribute(self):
+        heat = asyncio.run(get_city_environmental_data(CITY, attribute="heat"))
+        humidity = asyncio.run(get_city_environmental_data(CITY, attribute="humidity"))
+        self.assertIsInstance(heat, (int, float))
+        self.assertIsInstance(humidity, (int, float))

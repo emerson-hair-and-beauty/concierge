@@ -9,11 +9,10 @@ and the search alone picked one by its name. The expert sets the first products:
 - Minerals: the chelating Come Clean shampoo, matched by catalogue identity, not name text.
 - Repair: the Blueberry Bliss Reparative Mask, then the Innersense Repair Mask.
 
-Run from the project root: python tests/test_first_choice_products.py
+Run from the project root: python -m pytest tests/test_first_choice_products.py
 """
-import sys
+import unittest
 
-sys.path.insert(0, ".")
 from app.chat.tools.search_products.search import (
     MINERAL_FIRST_CHOICE_FILTER,
     first_choice_products,
@@ -80,11 +79,8 @@ CASES = [
      [True, False]),
 ]
 
-if __name__ == "__main__":
-    failed = 0
-    for label, got, want in CASES:
-        ok = got == want
-        failed += not ok
-        print(f"{'PASS' if ok else 'FAIL'}  {label}" + ("" if ok else f"\n      got  {got}\n      want {want}"))
-    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
-    sys.exit(1 if failed else 0)
+class FirstChoiceProductTests(unittest.TestCase):
+    def test_cases(self):
+        for label, got, want in CASES:
+            with self.subTest(label):
+                self.assertEqual(got, want)

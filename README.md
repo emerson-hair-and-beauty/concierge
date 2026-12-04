@@ -178,9 +178,15 @@ data/               recorded outputs and source data
    PHASE1_ENABLED=true uvicorn app.phase1_main:app --reload
    ```
 
-4. Run the real test suite — see
-   [`docs/testing.md`](docs/testing.md) for which files in `tests/` are
-   actual tests versus demo scripts.
+4. Run the tests. This command runs every offline test and exits with code 1
+   on a failure:
+
+   ```bash
+   python -m pytest tests
+   ```
+
+   Add `--live` to also run the tests that call real services. See
+   [`docs/testing.md`](docs/testing.md).
 
 ## Open questions
 

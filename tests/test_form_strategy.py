@@ -24,9 +24,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app.routine.quiz.generator import build_form_strategy  # noqa: E402
 from app.routine.quiz.routine_prompt import routine_prompt  # noqa: E402
 
-# No location: get_water_hardness returns "hard" for every country today, so
-# any location forces reset_first. Without a location, the tests reach the
-# other rules.
+# No location, so hard water plays no part. test_gcc_location_alone_does_not_give_reset
+# checks the location on its own.
 BASE = {
     "texture": "Type 3B",
     "density": "Medium",
@@ -66,9 +65,12 @@ class FormStrategyTests(unittest.TestCase):
     def test_high_humidity_answer_gives_climate(self):
         self.assertEqual(_state(humidity_response="High frizz in humidity"), "climate_control_first")
 
-    def test_gcc_location_gives_reset(self):
-        # The engine treats GCC water as hard. This is the same rule as the advisor chat.
-        self.assertEqual(_state(location="UAE"), "reset_first")
+    def test_gcc_location_alone_does_not_give_reset(self):
+        # Hard water alone is not proof of buildup. Since 28 November 2026
+        # (commit 79c4f1d), a mineral reset needs the guest's own words about
+        # minerals, in the chat and in the form alike. The form has no field
+        # for those words, so a GCC location keeps the balanced routine.
+        self.assertEqual(_state(location="UAE"), "balanced_routine_first")
 
     def test_prompt_carries_the_plan(self):
         # The routine LLM must see the step count and the steps from the engine.
@@ -77,8 +79,13 @@ class FormStrategyTests(unittest.TestCase):
             prompt = routine_prompt({"goals": "Strength", "directives": {}, "routine_flags": {}, "strategy": strategy})
         self.assertIn("repair_first", prompt)
         self.assertIn("4-step", prompt)
-        self.assertIn("protein_treatment", prompt)
-        self.assertIn("heat_style", prompt)
+        # Which steps the engine picks depends on the profile (commit d9bdf35
+        # adds protein only for damaged or high-porosity hair). The prompt must
+        # carry every step that the engine picked, whatever they are.
+        constraints = strategy.routine_constraints
+        self.assertTrue(constraints.mandatory_steps and constraints.forbidden_steps)
+        for step in constraints.mandatory_steps + constraints.forbidden_steps:
+            self.assertIn(step, prompt)
 
     def test_prompt_without_plan_is_unchanged(self):
         # Callers that send no strategy keep the old 5-step prompt.

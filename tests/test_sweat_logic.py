@@ -1,34 +1,25 @@
-import sys
-import os
+"""Sweat level from temperature, humidity and air conditioning (app/core/environment.py).
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+Run from the project root: python -m pytest tests/test_sweat_logic.py
+"""
+import unittest
 
-from app.core.environment import get_sweat_level, calculate_dew_point
+from app.core.environment import get_sweat_level
 
-def test_sweat_logic():
-    test_cases = [
-        # (temp, humidity, in_ac, expected, description)
-        (35, 70, False, "HIGH",   "Hot + high humidity (dew point > 22)"),
-        (35, 75, False, "HIGH",   "Humidity > 70% alone triggers HIGH"),
-        (32, 20, False, "MEDIUM", "Hot but dry (temp > 28, dew point < 22)"),
-        (25, 40, False, "LOW",    "Comfortable conditions"),
-        (35, 70, True,  "LOW",    "Summer AC override — hot outside but user in AC"),
-        (15, 50, True,  "DRY",    "Winter AC — cold outside + AC = dry air"),
-        (10, 60, True,  "DRY",    "Winter AC — very cold outside"),
-    ]
+# (temp, humidity, in_ac, expected, description)
+CASES = [
+    (35, 70, False, "HIGH",   "Hot + high humidity (dew point > 22)"),
+    (35, 75, False, "HIGH",   "Humidity > 70% alone triggers HIGH"),
+    (32, 20, False, "MEDIUM", "Hot but dry (temp > 28, dew point < 22)"),
+    (25, 40, False, "LOW",    "Comfortable conditions"),
+    (35, 70, True,  "LOW",    "Summer AC override — hot outside but user in AC"),
+    (15, 50, True,  "DRY",    "Winter AC — cold outside + AC = dry air"),
+    (10, 60, True,  "DRY",    "Winter AC — very cold outside"),
+]
 
-    print("--- Sweat Logic Service Test ---")
-    all_pass = True
-    for temp, hum, ac, expected, desc in test_cases:
-        td = calculate_dew_point(temp, hum)
-        result = get_sweat_level(temp, hum, in_ac=ac)
-        status = "PASS" if result == expected else "FAIL"
-        if status == "FAIL":
-            all_pass = False
-        print(f"  {status} | {desc}")
-        print(f"         T={temp}°C | RH={hum}% | Td={td:.1f}°C | AC={ac} -> got={result}, expected={expected}")
 
-    print(f"\n{'All tests passed.' if all_pass else 'Some tests FAILED.'}")
-
-if __name__ == "__main__":
-    test_sweat_logic()
+class SweatLevelTests(unittest.TestCase):
+    def test_cases(self):
+        for temp, humidity, in_ac, expected, description in CASES:
+            with self.subTest(description):
+                self.assertEqual(get_sweat_level(temp, humidity, in_ac=in_ac), expected)

@@ -3,11 +3,9 @@ The composer shows one product on every selective turn. That cut the expert's
 shampoo-and-conditioner pairs down to the shampoo alone. These tests pin the
 new wider exposure: a selective turn sees up to three products.
 
-Run from the project root: python tests/test_product_exposure.py
+Run from the project root: python -m pytest tests/test_product_exposure.py
 """
-import sys
-
-sys.path.insert(0, ".")
+import unittest
 
 from app.chat.models import (
     JTEInput,
@@ -61,11 +59,8 @@ CASES = [
     ("a short list shows what exists, not three blanks", count_products("selective", product_count=2), 2),
 ]
 
-if __name__ == "__main__":
-    failed = 0
-    for label, got, want in CASES:
-        ok = got == want
-        failed += not ok
-        print(f"{'PASS' if ok else 'FAIL'}  {label}" + ("" if ok else f"\n      got  {got}\n      want {want}"))
-    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
-    sys.exit(1 if failed else 0)
+class ProductExposureTests(unittest.TestCase):
+    def test_cases(self):
+        for label, got, want in CASES:
+            with self.subTest(label):
+                self.assertEqual(got, want)

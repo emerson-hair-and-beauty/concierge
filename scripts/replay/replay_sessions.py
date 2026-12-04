@@ -30,8 +30,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
-import io
 import json
 import statistics
 import subprocess
@@ -39,22 +37,14 @@ import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.chat.tools.get_history.profile import build_environment_context, build_profile  # noqa: E402
 from app.core.database import get_db  # noqa: E402
-from app.chat import pipeline  # noqa: E402
-from app.chat.turn_record import TurnRecorder  # noqa: E402
-from app.chat.tools.detect_signals import signal_detector  # noqa: E402
-from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES  # noqa: E402
 from app.core.supabase import get_supabase  # noqa: E402
-from app.chat.tools.get_history import session_memory  # noqa: E402
-
-# The advisor chat sends the last 10 messages as history (advisor_chat.py, _get_history).
-HISTORY_LIMIT = 10
+from scripts.replay.turn_runner import HISTORY_LIMIT, MemoryStore, decision_state, run_turn  # noqa: E402
 
 
 def load_sessions(day: date, prefixes: list[str]) -> dict[str, list[dict]]:
@@ -79,44 +69,10 @@ def load_sessions(day: date, prefixes: list[str]) -> dict[str, list[dict]]:
     return {sid: msgs for sid, msgs in sessions.items() if any(m["role"] == "user" for m in msgs)}
 
 
-class MemoryStore:
-    """Stands in for signal_events and decision_state_events during a replay."""
-
-    def __init__(self) -> None:
-        self.signals: dict[str, set[str]] = defaultdict(set)
-        self.states: dict[str, set[str]] = defaultdict(set)
-
-    def get_logged_signals(self, session_id: str) -> list[str]:
-        return sorted(self.signals[session_id])
-
-    def log_new_signals(self, user_id, session_id, detected, already_logged=None) -> list[str]:
-        new = [k for k in SIGNAL_NAMES if detected.get(k) and k not in self.signals[session_id]]
-        self.signals[session_id].update(new)
-        return new
-
-    def get_session_decision_states(self, session_id: str) -> set[str]:
-        return set(self.states[session_id])
-
-    def log_decision_state(self, user_id, session_id, decision_state, already_logged=None) -> None:
-        if decision_state:
-            self.states[session_id].add(decision_state)
-
-    @contextlib.contextmanager
-    def in_place_of_supabase(self):
-        with patch.object(signal_detector, "get_logged_signals", self.get_logged_signals), \
-             patch.object(signal_detector, "log_new_signals", self.log_new_signals), \
-             patch.object(pipeline, "get_session_decision_states", self.get_session_decision_states), \
-             patch.object(pipeline, "log_decision_state", self.log_decision_state), \
-             patch.object(session_memory, "save_answer", lambda *a, **k: None):
-            yield
-
-
 async def replay_session(session_id: str, rows: list[dict], budget: list[int]) -> dict:
     user_id = next((r["user_id"] for r in rows if r.get("user_id")), None)
     metadata = (await asyncio.to_thread(get_db().get_user_metadata, user_id) if user_id else None) or {}
     profile, env = build_profile(metadata), build_environment_context(metadata)
-    # A separate id keeps the in-memory pending question apart from any live session.
-    replay_id = f"replay-{session_id}"
     shown: set[str] = set()
     turns = []
 
@@ -128,27 +84,7 @@ async def replay_session(session_id: str, rows: list[dict], budget: list[int]) -
         messages = history + [{"role": "user", "content": row["content"]}]
         original = next((r["content"] for r in rows[i + 1:] if r["role"] == "assistant"), None)
 
-        recorder = TurnRecorder(user_id or "unknown", session_id)
-        reply = ""
-        try:
-            # The pipeline prints a lot. Keep it out of the summary.
-            with contextlib.redirect_stdout(io.StringIO()):
-                async for line in pipeline.run_concierge_pipeline(
-                    user_id or "unknown", replay_id, messages, profile, env,
-                    shown_product_ids=shown, recorder=recorder,
-                ):
-                    event = json.loads(line)
-                    recorder.observe(event)
-                    if event.get("type") == "content":
-                        reply += event.get("content", "")
-                    elif event.get("type") == "clarification":
-                        reply = event["content"].get("question", "")
-                    elif event.get("type") == "products":
-                        shown.update(p["id"] for p in event.get("content", []) if p.get("id"))
-        except Exception as exc:  # noqa: BLE001 - one failed turn must not stop the replay
-            recorder.observe({"type": "error", "content": f"{type(exc).__name__}: {exc}"})
-
-        record = recorder.finish()
+        record, reply = await run_turn(user_id or "unknown", session_id, messages, profile, env, shown)
         record.update({
             "replay": True,
             "turn": len(turns) + 1,
@@ -157,10 +93,8 @@ async def replay_session(session_id: str, rows: list[dict], budget: list[int]) -
             "replay_reply": reply,
         })
         turns.append(record)
-        state = next((a["output"].get("decision_state") for a in record["actions"]
-                      if a["action_type"] == "build_strategy"), None)
         print(f"  {session_id[:8]} turn {record['turn']:>2}  {record['status']:<13} "
-              f"{state or '-':<30} {record['total_ms'] / 1000:5.1f}s")
+              f"{decision_state(record) or '-':<30} {record['total_ms'] / 1000:5.1f}s")
 
     return {"session_id": session_id, "user_id": user_id, "turns": turns}
 

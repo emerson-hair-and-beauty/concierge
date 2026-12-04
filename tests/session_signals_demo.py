@@ -1,3 +1,10 @@
+"""Interactive demo: chat by hand and watch the signal snapshot after each message.
+
+This is not a test, so pytest does not collect it. It calls the models, and it
+saves the signals of its test session to Supabase (signal_events).
+
+Run from the project root: python tests/session_signals_demo.py
+"""
 import asyncio
 import sys
 import os

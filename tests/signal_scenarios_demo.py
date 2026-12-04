@@ -2,6 +2,13 @@
 Signal detection scenario runner.
 Plays through pre-scripted conversations and shows signal snapshots after each turn.
 Covers primary detection, fallback triggers, and multi-signal cases.
+
+This is a demo, not a test: the scenarios have no expected results, so pytest
+does not collect it. It calls the models, and it saves the signals of its test
+sessions to Supabase (signal_events). The live check of detection and routing
+with expected results is tests/qa_scenarios.py.
+
+Run from the project root: python tests/signal_scenarios_demo.py
 """
 
 import asyncio

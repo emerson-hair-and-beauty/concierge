@@ -1,81 +1,79 @@
 # Testing
 
-There is no `pytest.ini` or `conftest.py` anywhere in this repo. Nothing in
-`tests/` is pytest-style in practice, even where the filename suggests it.
-Here is what's actually there, grouped by what it really is.
+## The one command
 
-> **Note (3 December 2026):** this page is older than several test files, and
-> some files below now use real asserts. `docs/REBUILD_PLAN.md`, section 9.12,
-> has the newer list. `test_decomposer.py` and `test_simasia.py` are deleted,
-> and `test_tone_guard.py` is now `test_tone.py`.
+Run all the offline tests from the project root:
 
-## The `test_*.py` files — read-the-console-output scripts
+```bash
+python -m pytest tests
+```
 
-`test_alerts_e2e.py`, `test_alerts_pipeline.py`, `test_classifiers_new.py`,
-`test_decision_routing.py`, `test_enrichment.py`,
-`test_full_weather.py`, `test_hard_water.py`, `test_phase1.py`,
-`test_session_signals.py`, `test_signal_scenarios.py`,
-`test_sweat_logic.py`, `test_tone.py`.
+The command exits with code 1 when a test fails. The offline tests call no
+model, no database and no web service, so they are free and fast.
 
-Checked directly: **zero of these contain a single `assert` statement.**
-Three define a function named `test_...()` (`test_decomposer.py`,
-`test_hard_water.py`, `test_sweat_logic.py`); the rest run top-level code
-under `if __name__ == "__main__":`. Every one follows the same hand-rolled
-pattern (confirmed in `test_hard_water.py` and `test_sweat_logic.py`, and
-consistent with the no-assert finding in all 14): loop over cases, compare
-actual vs. expected, print `PASS` or `FAIL` per case, print a final
-"All tests passed" / "Some tests FAILED" line.
+`tests/conftest.py` holds the shared setup. It puts the project root on the
+path, and it adds the `--live` switch.
 
-**This means two things in practice:**
+## Live tests
 
-- **Run them with `python tests/test_whatever.py`, not `pytest`.** None
-  declare a dependency on the pytest runner, and most aren't importable as
-  a plain test module anyway (several, like `test_session_signals.py`,
-  make live calls to Gemini using a real API key rather than mocking).
-- **A failure does not fail loud.** No file calls `sys.exit` on a failed
-  case (confirmed — no file in `tests/` calls `sys.exit` at all) and
-  there's no `assert` to raise `AssertionError`. Even if these were run
-  under `pytest`, they would be reported as passed regardless of how many
-  `FAIL` lines they printed, because nothing in them signals failure to a
-  test runner. Reading the printed `PASS`/`FAIL` lines is currently the
-  only way to know whether a run succeeded.
+A live test calls a real service: a model, Supabase, or the weather API. It
+costs money, and some live tests write test rows to Supabase. A live test has
+the `live` mark, and it runs only when you ask:
 
-## Demo and comparison scripts — not tests at all, despite living here
+```bash
+python -m pytest tests --live
+```
 
-- **`chat_demo.py`**, **`demo_pipeline.py`** — print what the pipeline
-  decided at each stage, for a human to read. `demo_pipeline.py`'s own
-  header calls itself a demo.
-- **`compare_orchestrators.py`** — runs the same queries through the live
-  web-chat orchestrator (V1) and the unwired `orchestrator_v2.py` side by
-  side and prints both. See
-  [`chat-orchestration.md`](chat-orchestration.md).
-- **`qa_scenarios.py`** — runs 30 feedback scenarios through the
-  decision-state pipeline (not live — see
-  [`decision-state-and-tone.md`](decision-state-and-tone.md)) and prints
-  the routing decisions.
-- **`routing_cases.py`** — not runnable itself; shared fixture data (data
-  only, no network calls) for the routing scripts above. Its own docstring
-  carries an important caveat worth repeating here: the expected signals
-  and intent in each fixture are **beliefs about what the detectors would
-  say, not measured output** — nothing in these fixtures actually runs
-  `detect_signals` or `process_session_intent`. A clean run of anything
-  built on `routing_cases.py` shows the decision engine routes correctly
-  *given* an assumed detector reading. It says nothing about whether the
-  detectors actually produce that reading on real input.
+| File | What it calls |
+|---|---|
+| `test_alerts_e2e.py` | Supabase and the weather API. It writes rows for a random test user to `alert_log` and `user_metadata`, and deletes them at the end. |
+| `test_full_weather.py` | The weather API |
 
-## Generated output, not code
+## The offline tests
 
-`phase1_generation_results.json`, `phase1_https_responses.txt`,
-`phase1_legacy_qa_results.json`, and `phase1_load_results.json` are recorded
-output from the `scripts/phase1_*` checks. They are in `data/phase1_runs/`,
-and the scripts write new runs there. `phase1_openapi.json` (a static
-supplier schema) is still in `tests/`. These files are artifacts, not tests.
-They tell you what a past run produced, not whether the current code still
-produces it.
+Most tests are `unittest.TestCase` classes. pytest runs them. A test with
+many cases checks each case in its own `subTest`, so one bad case does not hide
+the others.
 
-## If you want this to fail loud
+- Decision engine: `test_decision_routing.py`, `test_form_strategy.py`
+- Signals and questions: `test_signal_detector_rules.py`, `test_thesis_rules.py`
+- Products: `test_first_choice_products.py`, `test_product_exposure.py`,
+  `test_stock_check.py`
+- Environment and alerts: `test_hard_water.py`, `test_sweat_logic.py`,
+  `test_alert_rules.py`
+- Routine quiz: `test_classifiers_new.py`
+- Tone and review: `test_tone.py`
+- Turn records: `test_turn_record.py`
+- Phase 1: `test_phase1.py`
+- WhatsApp enrichment: `test_enrichment.py`
 
-None of the above currently can, on its own, break a CI run or exit
-non-zero. That's a real gap if automated testing matters going forward —
-noted here as a fact about the current state, not a task taken on by this
-documentation pass.
+## Fixtures and demos in `tests/`
+
+These files are not tests, so pytest does not collect them.
+
+- `routing_cases.py`: profiles, climates and routing cases (data only). The
+  expected signals in each case are beliefs about what the detectors say, not
+  measured output. A green routing suite shows that the engine routes correctly
+  for that reading. It does not show that the detectors give that reading.
+- `qa_scenarios.py`: 30 scenarios with an expected decision state. Run it by
+  hand (`python tests/qa_scenarios.py`); it calls the models. The baseline
+  also uses it (see below).
+- `chat_demo.py`, `demo_pipeline.py`, `session_signals_demo.py`,
+  `signal_scenarios_demo.py`: demos for a person to read. The signal demos
+  save their test sessions to Supabase.
+- `phase1_openapi.json`, `phase1_demo_plans.json`,
+  `phase1_live_diagnostics_responses.txt`: Phase 1 data.
+- `sql/phase1.mjs`: a check of the Phase 1 SQL in a local PostgreSQL. Run it
+  with `npm test --prefix tests/sql`.
+
+## The baseline of today's chat
+
+Phase 0 of `docs/REBUILD_PLAN.md` records what today's pipeline does, so that
+the rebuild has something to compare with. Both scripts write nothing to
+Supabase. They save their output in `data/baselines/`, which git ignores.
+
+- `scripts/replay/replay_sessions.py` replays the real chats of one day from
+  Supabase.
+- `scripts/replay/run_scenarios.py` runs the scenario set
+  (`scripts/replay/scenarios.py`) three times. It records the decision state,
+  the reply, the products, and the time of each turn.

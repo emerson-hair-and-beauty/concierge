@@ -4,12 +4,12 @@ The stock check removes sold-out products, and never removes a product without a
 Why: a guest must not get a product they cannot buy. But a slow or blocked shop must
 not empty the product list either, so a product without a clear answer stays.
 
-Run from the project root: python tests/test_stock_check.py
+Run from the project root: python -m pytest tests/test_stock_check.py
 """
 import asyncio
-import sys
+import unittest
+from unittest.mock import patch
 
-sys.path.insert(0, ".")
 from app.chat.tools.search_products import stock_check
 
 
@@ -26,19 +26,17 @@ async def fake_check(client, p):
 
 DATA = {"available": True, "variants": [{"sku": "A-8OZ", "available": False}, {"sku": "A-2OZ", "available": True}]}
 
-if __name__ == "__main__":
-    stock_check._check = fake_check
-    kept = [p["id"] for p in asyncio.run(stock_check.in_stock([product(s) for s in ANSWERS]))]
-    CASES = [
-        ("sold out removed, no answer kept, order kept", kept, ["IN-1", "NO-ANSWER", "IN-2"]),
-        ("the size with the SKU decides, not the whole product", stock_check._available(DATA, "A-8OZ"), False),
-        ("another size of the same product is in stock", stock_check._available(DATA, "A-2OZ"), True),
-        ("no size with the SKU: the whole product decides", stock_check._available(DATA, "OTHER"), True),
-    ]
-    failed = 0
-    for label, got, want in CASES:
-        ok = got == want
-        failed += not ok
-        print(f"{'PASS' if ok else 'FAIL'}  {label}" + ("" if ok else f"\n      got  {got}\n      want {want}"))
-    print(f"\n{len(CASES) - failed}/{len(CASES)} passed")
-    sys.exit(1 if failed else 0)
+class StockCheckTests(unittest.TestCase):
+    def test_sold_out_removed_no_answer_kept_order_kept(self):
+        with patch.object(stock_check, "_check", fake_check):
+            kept = [p["id"] for p in asyncio.run(stock_check.in_stock([product(s) for s in ANSWERS]))]
+        self.assertEqual(kept, ["IN-1", "NO-ANSWER", "IN-2"])
+
+    def test_the_size_with_the_sku_decides(self):
+        self.assertFalse(stock_check._available(DATA, "A-8OZ"))
+
+    def test_another_size_of_the_same_product_is_in_stock(self):
+        self.assertTrue(stock_check._available(DATA, "A-2OZ"))
+
+    def test_no_size_with_the_sku_the_whole_product_decides(self):
+        self.assertTrue(stock_check._available(DATA, "OTHER"))
