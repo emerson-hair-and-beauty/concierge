@@ -1,8 +1,15 @@
-# Concierge rebuild plan, version 2
+# Concierge rebuild plan, version 3
 
-Written 3 December 2026 on branch `ship-decision-fix`. You approved it on 3
-December 2026. It replaces the first plan, which git keeps at commit `9f7865d`.
-It joins three inputs into one plan:
+Written 3 December 2026 on branch `ship-decision-fix`. You approved version 2 on
+3 December 2026. It replaced the first plan, which git keeps at commit
+`9f7865d`. Git keeps version 2 at commit `ef40687`.
+
+**Version 3 (4 December 2026)** changes the design around one goal: the model
+does more of the thinking, with fewer rules around it. Sections 1, 2, 3.4, 4 to
+7, and 8.1 changed, and so did parts of sections 9 to 13. Section 4.2 lists what
+changed from version 2. You approved version 3 on 4 December 2026.
+
+The plan joins three inputs:
 
 - the first plan (1 December 2026),
 - your arrangement of the tools (2 December 2026),
@@ -52,6 +59,9 @@ changes, so check a citation before you edit it.
   maps each old path to its new path, and lists what the move left for later.
 - Section 9 still lists the files as they were at commit `9f7865d`.
 - Phase 0 is done (4 December 2026). See its progress note in section 11.
+- Phase 2 is done (4 December 2026). See its progress note in section 11.
+- Version 3 of the design is written and approved (4 December 2026). Phase 3
+  is next.
 
 ---
 
@@ -66,29 +76,31 @@ changes, so check a citation before you edit it.
 
 Each fault has a cause in the code (section 3.1). The first two faults have the
 same root: the concierge treats a guess as a fact, and it forgets what the guest
-told it.
+told it. Also, the rules make the guess about the cause, and the model only
+checks it (section 3.4).
 
-**What we build.** A concierge with two parts:
+**What we build.** A concierge in which the model does the thinking:
 
-- **The Situation Model** remembers the situation of the guest. It keeps apart
-  what the guest said, what the app guesses, and what Rita confirmed. It never
-  deletes an old fact.
-- **The evidence engine** investigates before it advises. It holds more than one
-  possible cause, finds evidence for each cause, finds the facts that it does not
-  have, and checks if it knows enough to advise.
+- **The Situation Model** remembers the situation of each guest, across chats.
+  It keeps apart what the guest said, what the code detected, what the model
+  guesses, and what the concierge advised. It never deletes an old record.
+- **The model** (`o3` at low effort) reads the situation, guesses the cause,
+  decides to ask or to advise, and picks the products. It works in a loop with
+  a few tools.
+- **Mrs Eve's rules** check the model's guess, and they give the routine for the
+  path. Code enforces the limits and writes all data.
 
-Both parts run as tools. A model (`o3` at low effort) picks the next tool in a
-loop. Code holds Rita's rules, enforces the limits, and writes all data. A change
-to one tool can break only that tool.
+A change to one tool can break only that tool.
 
 **How we roll out.** The new loop runs next to the pipeline of today. We compare
 both on the focus-group conversations. We switch only when the loop is as good
 or better (section 10).
 
-**What waits.** Some parts of the design wait for a later build: the science and
-expert knowledge, image checks, live expert review, and 9 of the 18 tables. Each
-part that waits keeps its name and its fields. Thus a later build adds to the
-design and does not change it (section 7).
+**What waits.** Outcomes, Mrs Eve's confirmations for one guest, expert review
+during a chat, image checks, the science and expert knowledge, and the other
+tables of the design. Each part that waits keeps its name in the design. Thus a
+later build adds to the design and does not change it (section 7,
+`docs/ROADMAP.md`).
 
 ---
 
@@ -99,10 +111,15 @@ design and does not change it (section 7).
 | Date | Question | Answer |
 |---|---|---|
 | 1 Dec | Which model runs the loop? | `o3` at low effort. This is the same model and effort as the thesis step today (`app/agents/llm_call/provider.py:78-79`). |
-| 1 Dec | What stays as code? | The decision engine and the JTE. The model calls them as tools and treats their results as facts. |
+| 1 Dec | What stays as code? | The decision engine and the JTE. The model calls them as tools and treats their results as facts. Changed on 4 December: the engine checks the model's guess (see below). |
 | 1 Dec | How do we roll out? | Side by side. We compare the loop and the pipeline of today before we switch. |
 | 2 Dec | How are the tools arranged? | Your 7 steps: get history, signal detector, thesis, build strategy, delivery plan (the JTE), product search, and compose response (section 4.4). |
 | 3 Dec | What design do the memory and the reasoning follow? | The design, version 0.1. Reduce some parts for now, but not so much that the plan changes. |
+| 4 Dec | What is the goal of the rebuild? | The model does more of the thinking. Code keeps the hard limits and Mrs Eve's knowledge, with fewer rules around the model (version 3). |
+| 4 Dec | Who guesses the cause? | The model, from the situation model. Mrs Eve's rules check the guess (section 6.3). |
+| 4 Dec | What feeds the situation model? | The current signal detector, with four fixes. Its labels are observations, not the final answer. It reads the last 10 messages and the current situation (section 5.6). |
+| 4 Dec | How is the memory kept? | One table of records for each guest, with the categories of the design. A guess keeps a list of the records that it rests on (section 5.2). This replaces the 9 tables of version 2. The quiz answers stay as the curl profile. |
+| 4 Dec | What waits? | Outcomes and expert-confirmed assessments (`docs/ROADMAP.md`). |
 
 ### 2.2 Conflicts to settle before the work starts
 
@@ -114,9 +131,9 @@ design and does not change it (section 7).
   and the shop needs sales. The design says that products can come later without
   a change to its shape (design §15). Thus this plan does not break the design.
 - **The design puts the diagnostic rules in a search collection** (design §3.3).
-  This plan keeps Rita's rules as code. You decided this on 1 December, and a
-  search can miss a rule or find only part of one. Each rule that fires still
-  counts as evidence, with the rule as its source (section 6.2).
+  This plan keeps Mrs Eve's rules as code. You decided this on 1 December, and a
+  search can miss a rule or find only part of one. In version 3, the rules check
+  the model's guess (section 6.3).
 
 ---
 
@@ -216,7 +233,7 @@ loop must send the same events.
 **What works and stays.** These parts work and have tests. The rebuild moves
 them. It does not rewrite them.
 
-- The decision engine (`decision_engine.py`, 416 lines). It holds Rita's expert
+- The decision engine (`decision_engine.py`, 416 lines). It holds Mrs Eve's expert
   rules. `tests/test_decision_routing.py` has 59 asserts.
 - The JTE (`jte.py`, 148 lines). Only the meaning of the product limits changes.
 - The product search rules: the expert first choices (`pipeline.py:173-258`),
@@ -225,109 +242,134 @@ them. It does not rewrite them.
   won your test against the two-call writer: 4.36 against 4.03, and only 41% of
   the facts survived the second call (`data/reports/chained_comparison_v2.md:3-5`).
 - The question rules (`thesis_reasoner.py:177-195`): a maximum of 2 questions in
-  a row, at least 2 tap options, and a lead-in sentence.
+  a row, at least 2 tap options, and a lead-in sentence. The fixed plan keeps
+  them. The loop keeps only the limit and the tap options (section 6.4).
 - The tone tools: `tone_rules.py` (the word checks) and `tone_judge.py` (a
   `gpt-5` judge for offline tests, `tone_judge.py:48`). The Simasia tone model
   is deleted.
 - The tables `chat_messages`, `signal_events`, `decision_state_events`, and
   `thesis_answers`.
 
+### 3.4 The order is the wrong way round (4 December 2026)
+
+Your order of the steps puts the thesis after the situation: chat → situation
+→ thesis → strategy. The code runs it the other way round
+(`app/chat/pipeline.py`):
+
+1. The signal detector turns the chat into 9 yes/no labels.
+2. Mrs Eve's rules turn the labels into a decision state. This decision state is
+   the guess about the cause.
+3. The thesis step can only test that guess against a fixed list of 4 other
+   causes (`RIVAL_PATHS`).
+
+Nothing builds a picture of the guest between these steps, so the thesis step
+needs the fixed list. The rules make the guess, and the model only checks it.
+Version 3 turns this round: the model makes the guess from the situation, and
+the rules check it.
+
 ---
 
 ## 4. The design
 
+The sections that version 3 rewrote (4 to 7) name the files at their paths of
+4 December 2026, mostly without line numbers.
+
 ### 4.1 One rule
 
-> The model picks the next step. Code holds Rita's rules, enforces the limits,
-> and writes the data.
+> The model does the thinking. Code holds the hard limits, checks the model's
+> guess against Mrs Eve's rules, and writes the data.
 
-The model never writes to the database. The model never invents a product or a
-source. The model cannot ask more than 2 questions in a row. Code makes these
-rules true, not the prompt.
+The model reads the situation of the guest, guesses the cause, decides to ask
+or to advise, and picks the products. Mrs Eve's rules check the guess. They no
+longer make it.
 
-### 4.2 The two parts
+Code makes these limits true, not the prompt:
 
-**The Situation Model** (design §2) is the memory of the situation of one guest.
-It is not the chat, and it is not a summary. It has two forms:
+- The model never writes to the database. The harness writes.
+- The model takes products only from `search_products`, and sources only from
+  tool results or the situation model.
+- A fact about the guest needs a quote that is in the chat, word for word.
+- The concierge asks a maximum of 2 questions in a row.
+- Code uses a decision state only after Mrs Eve's guards pass it (section 6.3).
 
-- **Records.** A list that only grows. Each record is one fact, guess, or
-  decision, with its source. A newer record can replace an older one, but the
-  older one stays (section 5).
-- **The current state.** One value for each field, for example
-  `hair_profile.porosity`. Each value points to the record that supports it.
+### 4.2 What changed from version 2
 
-**The evidence engine** (design §3) investigates the situation. The design gives
-it five abilities: situation analysis, hypothesis generation, evidence
-retrieval, evidence evaluation, and gap analysis. In this plan, the loop model
-does the reasoning work itself, because it is the strongest model in the turn.
-The tools only retrieve, check, and return data. Thus the engine adds no extra
-model calls (section 6).
+Version 2 put a model in a loop, but code still decided most things. Version 3
+removes the rules that tell the model how to think.
+
+| Version 2 | Version 3 |
+|---|---|
+| The engine picks the decision state, and the model treats it as a fact. | The model picks the decision state. The guards check it (section 6.3). |
+| 9 new tables. | One new table of records, `situation_records` (section 5.2). |
+| Readiness requirements and a readiness check in code decide when the model can advise. | The model decides. Mrs Eve's notes say what to know before each path (section 6.2). Code keeps only the question limit. |
+| `assess_hypotheses` and `identify_information_gaps`, with a form for each link and each gap. | Deleted. Each guess keeps a list of the records that it rests on. |
+| `detect_signals` reads the full session. | It reads the last 10 messages and the current situation (section 5.6). |
+| A `qualified` mode that promises a follow-up by a person. | Waits, with expert review (`docs/ROADMAP.md`). The `advise` mode says what is not known. |
+
+These parts stay as in version 2: the loop, the loop model (`o3` at low
+effort), the JTE as code, the product search, the reply writer, the fallback to
+`fixed_plan.py`, and the A/B test.
 
 ### 4.3 One turn
 
 ```mermaid
 flowchart TD
-    A[Guest message] --> B[get_history]
-    B --> C[detect_signals]
-    C --> D[Harness saves the new facts]
+    A[Guest message] --> B[get_history: chat, curl profile, situation]
+    B --> C[detect_signals: labels with quotes, intent]
+    C --> D[Harness saves the new observations]
     D --> E{Loop model: o3, low effort}
-    E -->|step 1| F[retrieve_evidence + build_strategy]
-    F --> G[delivery_plan, run by code]
+    E -->|ask| Q[compose_response, ask: one question with tap options]
+    E -->|advise, step 1| F[build_strategy with the model's guess, and retrieve_evidence]
+    F --> G[Guards, then delivery_plan, run by code]
     G --> E
-    E -->|step 2| H[assess_hypotheses + identify_information_gaps + search_products]
-    H --> I[Readiness check, run by code]
-    I --> E
-    E -->|step 3| J[compose_response]
-    J -->|advise| K[Reply and product cards]
-    J -->|ask| L[One question with tap options]
-    J -->|qualified| M[An honest limit, and a case for Rita]
+    E -->|step 2| H[search_products for each routine step]
+    H --> E
+    E -->|step 3| J[compose_response, advise: reply and product cards]
 ```
 
 **Before the loop (code):**
 
-1. `get_history` loads the chat, the profile, the environment, and the
-   Situation Model.
-2. `detect_signals` reads the full session and the current state. It returns
-   each fact with a quote from the guest.
-3. The harness saves each fact as a record and updates the current state.
+1. `get_history` loads the last 10 messages, the curl profile, and the
+   situation of the guest (section 5.7).
+2. `detect_signals` reads the last 10 messages and the current situation. It
+   returns each label with a quote, and the intent of this turn.
+3. The harness saves each new observation as a record.
 
-**The loop (the model picks).** A normal advice turn has 3 model steps:
+**The loop (the model picks).** The model reads the situation and makes its
+guesses. Then it asks or advises:
 
-4. Step 1: `retrieve_evidence` and `build_strategy`, at the same time. Code runs
-   `delivery_plan` right after `build_strategy`.
-5. Step 2: `assess_hypotheses`, `identify_information_gaps`, and
-   `search_products` once for each routine step, all at the same time. Code
-   runs the readiness check right after `identify_information_gaps`.
-6. Step 3: `compose_response` in one of three modes (section 6.4).
+- **To ask,** it calls `compose_response` in `ask` mode. The turn ends after one
+  model step.
+- **To advise,** it takes 3 model steps on a normal turn:
+  1. `build_strategy` with the decision state of its guess, and
+     `retrieve_evidence` if it wants the blog posts, at the same time. Code runs
+     the guards, then `delivery_plan`.
+  2. `search_products` once for each routine step, all at the same time.
+  3. `compose_response` in `advise` mode.
 
-In step 2, the product search runs before the readiness result is known. If the
-turn ends with a question, the products are not used. This costs no model call.
-If the model needs more evidence, it can take more steps, up to the limit.
+If a guard blocks the guess, the model picks again, and the turn takes one more
+step.
 
-**After the reply (code):** the harness saves the reply, the hypotheses, the
-evidence links, the gaps, the readiness result, and the decision state. It sends
-product cards for the products that the reply names, runs the word checks, and
-runs the alerts.
+**After the reply (code):** the harness saves the reply, the guesses, the facts
+that the model quoted, and an advice record. It sends product cards for the
+products that the reply names, runs the word checks, and runs the alerts.
 
 ### 4.4 The tools
 
-The first column is the step in your list. Step 3 (the thesis) now holds three
-tools from the design.
+The first column is the step in your list.
 
 | Step | Tool | What it does | Comes from | Who calls it | Model or code inside |
 |---|---|---|---|---|---|
-| 1 | `get_history` | Loads the chat, the profile, the environment, the signals and decision states from earlier in the session, the pending question, the question count, and the products already shown. For the loop, it also reads the Situation Model: the current state, the open hypotheses, and the open gaps. | `advisor_chat.py:42, 51-65, 79-118`, `signal_state.py:44`, `decision_state_history.py:67`, `thesis_answers.py:33`, `thesis_reasoner.py:52`, `weather_service.py:6` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
-| 2 | `detect_signals` | Runs the signal detector and the intent detector at the same time, as today (`pipeline.py:353-356`). It reads the messages that its caller gives it. For the loop, it is the information processor of the design (design §1). It returns each fact with a quote. | `signal_detector.py:103-151`, `intent_detector.py:5-77`, `session_intent_service.py:7-19` | Code, on every turn, after `get_history` (decision D1) | Model (`gpt-4.1-mini`) |
-| 3 | `generate_thesis` | The thesis step of today. It writes the likely cause, and it can ask one question. | `thesis_reasoner.py:55-236` | `fixed_plan.py` only. In the loop, the model does this work itself. | Model (`o3`, low effort) |
-| 3 | `retrieve_evidence` | Takes one or more hypotheses. Searches the blog posts for each one. Adds the customer facts that relate to it. Returns the hypotheses with ids, and the evidence items, each with its source. | New (design §3.3). Data: `data/simasia/emerson_blog_corpus.txt` | The model | Code (one embedding call for each hypothesis) |
-| 3 | `assess_hypotheses` | Takes the links that the model makes between evidence and hypotheses, and one assessment for each hypothesis. Checks that every evidence id came from a tool or from the Situation Model. Returns the checked links and the new assessments. | New (design §3.4) | The model | Code |
-| 3 | `identify_information_gaps` | Takes the proposed decision, the open hypotheses, and the gaps that the model sees. Adds the gaps from the readiness requirements. Checks if the Situation Model already holds the answer. Returns each gap with its importance and its method. | New (design §3.5) | The model | Code |
-| 4 | `build_strategy` | Takes the signals and the intent. Returns the decision state, the routine rules, and the product filters. Each rule that fires is also returned as evidence. | `decision_engine.py:378-416`, `texture_modifiers.py:25` | The model | Code |
-| 5 | `delivery_plan` | The JTE. Takes the strategy. Returns the mode, the depth, the call to action, the product exposure, the tone, and the question strategy. | `jte.py:27-148` | Code, right after `build_strategy`. The model gets both results in one observation. | Code |
-| 6 | `search_products` | Takes one routine step (for example "cleanse"), the decision state, and a short need. Searches the index, adds the expert first choices, reranks, and checks live stock in Shopify. Returns up to N products, with a reason for each. | `pipeline.py:29-302`, `stock_check.py:60`, `query_products.py:32-70`, the per-step search in `app/agents/recommendation/lib/create_recommendations.py:3-63` | The model, once for each routine step, all at the same time | Code (one embedding call, one Shopify call) |
-| 7 | `compose_response` | **Ends the turn.** `advise` takes the handover (section 6.5) and the chosen product ids, fills the single-call prompt, and streams the reply. `ask` takes one question and its tap options, checks the question rules, and sends the question. `qualified` tells the guest what the concierge cannot yet say, and that a person will follow up. | `response_composer.py:589-645, 894-929`, `knowledge/question_rules.py` (from `thesis_reasoner.py:177-202`) | The model, last | `advise`: model (`gpt-4.1`, streamed). `ask` and `qualified`: code. |
+| 1 | `get_history` | Loads the last 10 messages, the curl profile, the environment, and the situation of the guest: the active records, the open guesses, and the past advice. | `app/chat/route.py` (history), `get_history/profile.py`, `get_history/session_memory.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
+| 2 | `detect_signals` | Runs the signal detector and the intent detector at the same time. The signal detector also gets the current situation. It returns each label with a quote, and each label that the guest corrected. | `signal_detector.py`, `intent_detector.py` | Code, on every turn (D1) | Model (`gpt-4.1-mini`) |
+| 3 | `generate_thesis` | The thesis step of today. | `thesis_reasoner.py` | `fixed_plan.py` only. In the loop, the model makes the guess itself. | Model (`o3`, low effort) |
+| 3 | `retrieve_evidence` | Takes one or more guesses. Searches the Emerson blog posts for each guess. Returns the passages, each with an id, a link, and a date. | New. Data: `data/simasia/emerson_blog_corpus.txt` | The model, when it wants them | Code (one embedding call for each guess) |
+| 4 | `build_strategy` | Takes the decision state of the model's guess. Runs the guards (section 6.3). If they pass, returns the routine rules and the product filters for that state. If not, returns the guard that blocked it. | `decision_engine.py`, `texture_modifiers.py`, `guards.py` (new) | The model | Code |
+| 5 | `delivery_plan` | The JTE. Takes the strategy. Returns the mode, the depth, the call to action, the product exposure, the tone, and the question strategy. | `jte.py` | Code, right after `build_strategy` passes. The model gets both results in one observation. | Code |
+| 6 | `search_products` | Takes one routine step (for example "cleanse"), the decision state, and a short need. Searches the index, adds the expert first choices, reranks, and checks live stock in Shopify. Returns up to N products, with a reason for each. | `search_products/search.py`, `stock_check.py`, `app/core/catalogue.py`, the per-step search in `app/routine/quiz/create_recommendations.py` | The model, once for each routine step, all at the same time | Code (one embedding call, one Shopify call) |
+| 7 | `compose_response` | **Ends the turn.** `advise` takes the handover (section 6.5) and the chosen product ids, fills the single-call prompt, and streams the reply. `ask` takes one question, 2 to 4 tap options, and the guess that the question tests. Both modes also carry the model's guesses and the facts that it quoted. The harness checks and saves them. | `response_composer.py` | The model, last | `advise`: model (`gpt-4.1`, streamed). `ask`: code. |
 
-**"Resync" in your list** is the live Shopify stock check (`stock_check.py:60`).
+**"Resync" in your list** is the live Shopify stock check (`stock_check.py`).
 It stays inside `search_products`.
 
 **Why code calls some tools.** Each step of the loop is one `o3` call, about 4.5
@@ -337,11 +379,11 @@ has no choice to make. The model calls a tool only when there is a real choice.
 **The weather.** `get_history` calls the weather service when the profile gives
 a city. There are two gaps:
 
-- The profile field `location` (`advisor_chat.py:115`) feeds the hard water check,
-  which takes a country (`hard_water_service.py:1`). The weather call needs a city
-  (`weather_service.py:6`). Check what the onboarding stores in `location` first.
+- The profile field `location` feeds the hard water check, which takes a
+  country. The weather call needs a city. Check what the onboarding stores in
+  `location` first.
 - The map from weather values to the low, medium, and high bands does not exist
-  yet (`advisor_chat.py:109-113`). Phase 4b builds it.
+  yet. Phase 4b builds it.
 
 ### 4.5 The harness: what code always does
 
@@ -349,41 +391,40 @@ The model cannot skip these steps.
 
 | Duty | Today |
 |---|---|
-| Run `get_history` before the loop | `advisor_chat.py:51-65, 79-118` |
-| Run `detect_signals` after `get_history`, save each fact as a record, and update the current state | New (section 5) |
-| Save the chat messages | `advisor_chat.py:66-76, 124-128, 169-171` |
-| Merge the new signals with the signals from earlier in the session | `session_signal_service.py:28-35` |
-| Run `delivery_plan` right after `build_strategy` | `pipeline.py:422` |
-| Run the readiness check right after `identify_information_gaps` | New (section 6.4) |
-| Save the hypotheses, the evidence, the evidence links, the gaps, and the readiness result | New (section 5) |
-| Save the decision state on advice turns only | `pipeline.py:411-415, 461` |
-| Give the question count to `compose_response`, which applies the question rules in `ask` mode | `thesis_reasoner.py:30, 177-195, 214-218` |
-| Accept evidence ids only from tool results in this turn or from the Situation Model | New |
+| Run `get_history` before the loop | `app/chat/route.py` |
+| Run `detect_signals` after `get_history`, and save each new observation as a record. A label with the same field and the same quote is saved only once. A correction supersedes the old record. | New (section 5.6) |
+| Save the chat messages | `app/chat/route.py` |
+| Run the guards, then `delivery_plan`, right after `build_strategy` | `pipeline.py` (`delivery_plan` only) |
+| After two blocks by a guard, use the engine's own pick for the turn | New (section 6.3) |
+| Save the guesses and the facts from `compose_response`. A fact needs a quote that is in the chat, word for word. Each id in the list of a guess must be a record of this guest or a passage from this turn. | New (section 5) |
+| Save an advice record on advice turns: the decision state and the products shown | `session_memory.log_decision_state` (per chat today) |
+| Count the questions in a row from `executions`, and refuse a third question | `thesis_reasoner.py` (in memory today) |
 | Accept product ids only from `search_products` results, never from blog passages | New |
-| Prefer products that were not shown before | `pipeline.py:296-299`, `advisor_chat.py:42, 152-153` |
-| Send product cards only for products that the reply names | `pipeline.py:305-336, 453-459` |
-| Add a case for Rita when `compose_response` runs in `qualified` mode | New (section 6.4) |
-| Run the alerts after the signals are known | Moved from `web_chat_agent/orchestrator.py:124-135` |
-| Run the word checks on the final reply and log the result | `tone_rules.py:137` (not live today) |
+| Prefer products that were not shown before, from the advice records | `pipeline.py`, `route.py` (in memory today) |
+| Send product cards only for products that the reply names | `product_cards.py` |
+| Record the engine's own pick in the trace, for the A/B test. The model does not see it. | New (section 6.3) |
+| Run the alerts after the signals are known | `app/tracking/alerts/chat_alerts.py` (not called yet) |
+| Run the word checks on the final reply and log the result | `scripts/review/tone_rules.py` (not live today) |
 | During the A/B test, also write the old tables, so `fixed_plan.py` can take over a turn | New (section 5.5) |
 | Fall back to `fixed_plan.py` on a time-out, a bad tool call, or an error | New |
 
 ### 4.6 Limits and speed
 
-The design asks for a loop with limits (design §5). The limits are:
+The limits are:
 
 - a maximum of 6 model steps,
 - a maximum of 20 seconds before the first word of the reply,
+- after two blocks by a guard: the engine's own pick,
 - on a time-out, a bad tool call, or an error: `fixed_plan.py` takes the turn.
 
-**Speed.** The note in `provider.py:73-75` measured about 4.5 seconds for one
-`o3` call at low effort. Three steps cost about 13 seconds before the reply
-starts. `detect_signals` adds about 1 to 2 seconds before the loop. Each extra
-step adds about 4.5 seconds. If the model called every tool one after the other,
-the guest would wait more than 30 seconds. These numbers are estimates. Phase 0
-measures the real time of today, and the A/B test decides if the cost is
-acceptable. The status events ("Checking your profile…", "Finding products for
-your wash step…") show progress while the guest waits.
+**Speed.** One `o3` call at low effort takes about 4.5 seconds. A question turn
+takes one step, so it starts after about 6 seconds, with `detect_signals`.
+Today the median is 8.0 seconds (the phase 0 baseline). An advice turn takes
+three steps, about 13 seconds before the reply starts, plus 1 to 2 seconds for
+`detect_signals`. Each extra step adds about 4.5 seconds. These numbers are
+estimates. The A/B test decides if the cost is acceptable. The status events
+("Checking your profile…", "Finding products for your wash step…") show
+progress while the guest waits.
 
 ### 4.7 The stream events
 
@@ -391,35 +432,33 @@ The loop sends the same event types as today. The order changes a little.
 
 | Event | Today | In the loop |
 |---|---|---|
-| `status` | 4 fixed texts (`pipeline.py:349, 431, 435`) | One text for each tool call |
-| `strategy`, `delivery_plan` | `pipeline.py:416-426` | After `build_strategy` and `delivery_plan` |
-| `thesis` | `pipeline.py:401-402` | A short form of the handover |
-| `clarification` | `pipeline.py:403-409` | After `compose_response` in `ask` mode passes the rules |
-| `content`, `token_usage` | `pipeline.py:448-451` | From `compose_response` in `advise` or `qualified` mode |
-| `products` | `pipeline.py:453-459` | No change |
-| `error` | `advisor_chat.py:163-166` | No change |
+| `status` | 4 fixed texts | One text for each tool call |
+| `strategy`, `delivery_plan` | After the engine and the JTE | After `build_strategy` passes and `delivery_plan` runs |
+| `thesis` | The reasoning of the thesis step | A short form of the model's guesses |
+| `clarification` | The thesis question | After `compose_response` in `ask` mode passes the limits |
+| `content`, `token_usage` | From the writer | From `compose_response` in `advise` mode |
+| `products` | Product cards | No change |
+| `error` | `app/chat/route.py` | No change |
 | `trace` | (new) | One event for each tool call: the name, the time, and the status. The website ignores unknown types. The A/B script reads them. |
 
 ### 4.8 How the design fixes the focus-group problems
 
-1. **The jump to buildup.** `detect_signals` reads the full session, not only the
-   last 10 messages, and it must quote the guest for each fact. Buildup is now
-   one hypothesis among several, not a fact. The readiness requirements for
-   `reset_first` make the porosity, the density, and what the guest already
-   tried mandatory. If one of them is not known, `identify_information_gaps`
-   returns it. The model then looks it up or asks before it advises a reset. The
-   engine still applies Rita's rules, so low porosity still blocks a false repair
-   path (`decision_engine.py:84-89`).
-2. **"I clarified last week."** `detect_signals` reads the whole session and sets
-   `clarified_recently` with a quote. The engine then blocks a second reset
-   (`decision_engine.py:76-82`). The fact stays in the Situation Model with its
-   date, so later sessions also see it. The A/B scenario set includes this exact
-   focus-group message.
-3. **One product for each step.** The model calls `search_products` once for each
-   routine step. `compose_response` takes up to 3 products for each step
+1. **The jump to buildup.** The model sees the whole situation: the curl
+   profile with each unknown value shown as unknown, the labels with their
+   quotes, and what the guest already tried. Buildup is one guess among others.
+   Mrs Eve's notes for `reset_first` say what to know before a reset: the
+   porosity, the density, and what the guest already tried. So the model asks
+   when these are not known. The guard "a reset needs residue" blocks a reset
+   that rests on dryness alone. The A/B case `fg_low_porosity_buildup` tests it.
+2. **"I clarified last week."** The detector sets `clarified_recently` with
+   the quote, and it gets the situation as context. The record is saved for the
+   guest with its date, so later chats see it too. The guard "no second
+   clarify" blocks a second clarifying reset. The A/B case
+   `fg_clarified_last_week` tests it.
+3. **One product for each step.** The model calls `search_products` once for
+   each routine step. `compose_response` takes up to 3 products for each step
    (decision D3). The two limits in the writer change: the cap of 3 products
-   (`response_composer.py:571`) and "one per routine step"
-   (`response_composer.py:75`). The JTE keeps its four exposure levels, but each
+   and "one per routine step". The JTE keeps its four exposure levels, but each
    level now sets a number of products for each step, not a total of one.
 
 ---
@@ -428,214 +467,266 @@ The loop sends the same event types as today. The order changes a little.
 
 ### 5.1 What it keeps apart
 
-Each record has a category (design §8.3):
+Each record has one category. The first five come from the design (your table
+of 4 December 2026). The sixth holds the past advice, which an outcome needs.
 
-| Category | Example | Who writes it |
-|---|---|---|
-| `user_reported_fact` | "I clarified last week", with the quote | `detect_signals`, through the harness |
-| `observation` | A fact from the profile or an event | `get_history`, through the harness |
-| `hypothesis` | "Buildup from heavy butters" | The loop model, through the harness |
-| `evidence` | A blog passage, or a rule that fired | Tools, through the harness |
-| `expert_confirmed_assessment` | Rita confirms a cause | Rita, from her review |
-| `constraint`, `preference` | A budget, or "a short routine" | `detect_signals`, through the harness |
-| `decision` | The decision state that the guest got | The harness, on advice turns |
-| `outcome` | "My curls are better now" | `detect_signals`, through the harness |
+| Category | Meaning | Emerson example | Who writes it | Built now? |
+|---|---|---|---|---|
+| `user_reported_fact` | Something that the guest says or asserts | "I use shea butter every wash"; "my hair is actually low porosity" | The loop model, with the quote, through the harness (D10) | Yes |
+| `observation` | Something that the code detects, extracts, or records | The label `coated_feel`, with the quote "my hair feels waxy"; hard water in the guest's country | `detect_signals` and `get_history`, through the harness | Yes |
+| `hypothesis` | An explanation that is not yet established | "Buildup from heavy butters" | The loop model, through the harness | Yes |
+| `advice` | What the concierge advised | `reset_first`, with the product ids | The harness, on advice turns | Yes. This category is not in the design. |
+| `expert_confirmed_assessment` | An assessment that Mrs Eve reviewed and confirmed | Mrs Eve confirms a cause for one guest | Mrs Eve | Later (`docs/ROADMAP.md`) |
+| `outcome` | What happened after the guest followed the advice | "My curls are better since I started the gel" | — | Later (`docs/ROADMAP.md`) |
 
-A model opinion and a confirmation from Rita are never the same record. A
-confirmation covers only the claim that Rita reviewed (design §11).
+Code sets the category from who wrote the record, not from a judgement. A guess
+from the model and a confirmation from Mrs Eve are never the same record.
 
-### 5.2 The tables
+**The curl profile** (the quiz answers) is not a record. It stays where it is
+today, one for each guest. A correction in the chat is a user-reported fact for
+that field. It wins over the quiz value when `get_history` reads the profile.
+The code does not change the saved quiz answers.
 
-The design has 18 entities. Nine become tables now. The other nine use a thing
-that exists already, or live inside a parent table for now. Each one keeps the
-field names of the design. Thus a later split moves data, and the Pydantic
-contracts in `app/chat/contracts.py` do not change.
+### 5.2 The table
 
-**Build now** (one file, `scripts/sql/create_situation_model.sql`):
+One new table, `situation_records`, in
+`scripts/sql/create_situation_records.sql`. Rows are only added. Code changes
+only the `status` of a row.
 
-| Table | Entity in the design | Note |
-|---|---|---|
-| `situation_records` | SituationRecord (§8.3) | Rows are only added. Code changes only the `status` of a row. |
-| `situation_fields` | SituationField (§8.4) | The current state. One row for each field. |
-| `executions` | Execution (§12) | One row for each turn. For now, a JSON column `actions` holds the InvestigationAction list. This table is also the trace. It came early: `scripts/sql/create_executions.sql`, written by the live chat since phase 0. |
-| `hypotheses` | Hypothesis (§9.1) | For now, a JSON column `assessments` holds the HypothesisAssessment versions. |
-| `evidence` | Evidence (§9.3) | For now, the source fields (`source_type`, `reference`, `published_at`) are on the row. |
-| `evidence_links` | EvidenceLink (§9.4) | One evidence item can support one hypothesis and contradict another. |
-| `information_gaps` | InformationGap (§10.1) | For the loop, it replaces the pending question in `thesis_answers`. |
-| `decision_readiness` | DecisionReadiness (§10.3) | |
-| `expert_validations` | ExpertValidation (§11) | A row with an empty `decision` is a case that waits for Rita. |
-
-**Use something else for now:**
-
-| Entity in the design | For now |
+| Column | Meaning |
 |---|---|
-| Customer (§8.1) | The Supabase user that exists (`user_id`). |
-| Session (§12) | The `session_id` that `chat_messages` already uses. |
-| SituationModel (§8.2) | One for each customer. The rows use `customer_id`. The version is the highest `situation_fields.version`. |
-| RecordAnnotation (§8.5) | Waits. A correction from the guest is a new record with `supersedes_id`. Rita's labels go into `expert_validations`. |
-| Source (§9.2) | Fields on `evidence`. A table comes with the first scientific source, because those sources need authority data. |
-| HypothesisAssessment (§9.5) | The JSON column on `hypotheses`. |
-| DecisionRequirement (§10.2) | The config file `knowledge/readiness_requirements.py` (section 6.4). |
-| InvestigationAction (§12) | The JSON column on `executions`, and the `trace` stream event. |
-| Outcome (§12) | A `situation_records` row with the category `outcome`. |
+| `id` | The id of the record |
+| `customer_id` | The Supabase user |
+| `session_id` | The chat that the record came from. Empty for the weather or the hard water. |
+| `execution_id` | The turn in `executions`. Empty when the record did not come from a turn. |
+| `category` | Section 5.1 |
+| `field` | The field that the record sets, for example `porosity` or `clarified_recently`. Empty for a guess. |
+| `value` | The value of the field, as JSON, for example `true` or `"low"` |
+| `content` | The record in words |
+| `quote` | The guest's exact words. A user-reported fact and a label from the chat must have one. |
+| `source` | `detect_signals`, `get_history`, `loop_model`, or `harness` |
+| `based_on` | For a guess: the ids of the records and the blog passages that it rests on |
+| `status` | `active` or `superseded` |
+| `supersedes_id` | The record that this record replaces |
+| `created_at` | The date and time |
 
-The chat stays in `chat_messages`. The design says that the Situation Model is
-not the conversation (design §16).
+The current value of a field is the newest active record for that field. Index
+the table on `customer_id` and `status`.
 
-### 5.3 Record statuses
+**How the records relate:**
 
-The design gives five statuses (design §2). For now, code sets three of them:
+- One guest has many records. Each record belongs to one guest.
+- One chat has many records.
+- A record replaces a maximum of one older record.
+- A guess and the facts behind it are many-to-many. One fact can support two
+  guesses, and one guess can rest on many facts. The list in `based_on` holds
+  this link, and code checks each id in it. A link table waits until we must
+  search the links from both sides.
+
+The Pydantic contracts in `app/chat/contracts.py` keep the field names of the
+design. Thus a later table can take a category out of this table, and the
+contracts do not change.
+
+The `executions` table stays as it is: one row for each turn. It is also the
+trace, and it gives the count of questions in a row.
+
+### 5.3 How a record changes
 
 - `active`: the record is true now.
-- `superseded`: a newer record replaces it, for example when the guest corrects
-  a fact.
-- `conflicting`: two active records disagree. The loop sees both.
+- `superseded`: a newer record replaces it. For example, the guest corrects a
+  fact. The guesses of each turn also supersede the guesses of the turn before.
+  The model states again each guess that stays open.
 
-`dormant` and `invalidated` wait. Later, Rita or a time rule sets them.
+No record is deleted, so each error can be traced. Two active records can
+disagree. The model sees both and judges. `conflicting`, `dormant`, and
+`invalidated` wait.
 
 ### 5.4 An unknown value stays unknown
 
 Today a hair type that the app does not have becomes "3B", and an unknown
-porosity or density becomes "medium" (`advisor_chat.py:88-94`). In the Situation
-Model, such a value has the status `unknown`. The decision engine still needs a
-value for each field (`models.py:11-14`). So when the readiness result allows the
-method `proceed_with_qualification`, code gives the old default to the engine.
-The handover then lists the guess as a limitation, and the reply says it. The
-engine logic does not change. `fixed_plan.py` keeps the defaults, as today.
+porosity or density becomes "medium" (`get_history/profile.py`). In the
+situation that the loop model sees, such a value is `unknown`. Mrs Eve's
+routine rules still need a value for each field. So when the model advises with
+a value that is not known, code gives the old default to `build_strategy`. The
+handover then lists the guess as a limit, and the reply says it. The engine
+logic does not change. `fixed_plan.py` keeps the defaults, as today.
 
 ### 5.5 During the A/B test
 
-The loop writes the new tables. It also writes the old tables (`signal_events`,
-`decision_state_events`, `thesis_answers`). If the loop fails and `fixed_plan.py`
-takes the turn, the fixed plan still finds the facts of the session.
+The loop writes the new table. It also writes the old tables (`signal_events`
+and `decision_state_events`). If the loop fails and `fixed_plan.py` takes the
+turn, the fixed plan still finds the facts of the session.
+
+### 5.6 The signal detector
+
+The current detector (`signal_detector.py`) stays. Its definitions are
+carefully tuned, with many "do not flag" lines from the focus group, and they do
+not change. Its labels become observations: evidence for the model, not the
+final answer. It gets four fixes:
+
+1. **One quote for each label.** Today one quote covers all the labels.
+2. **A correction turns a label off.** The detector gets the current labels.
+   When the guest corrects one, it returns the label as off, with the quote. A
+   new record then supersedes the old one. A label that the messages no longer
+   mention stays on. A label that nobody mentions is not a correction.
+3. **The detector gets the current situation** with the last 10 messages. So it
+   sees the context of earlier chats, the corrections, and the curl profile.
+   The plan names the missing profile as one cause of the jump to buildup
+   (section 3.1).
+4. **The labels are saved for the guest, not for the chat,** with their date.
+   The detector reads each message on about 5 turns, so the harness saves a
+   label only once. If a record with the same field and the same quote exists,
+   the harness skips it.
+
+**The window stays at 10 messages.** The situation model holds the memory, and
+the window shows only what is new. A label from message 3 is saved on turn 3,
+so it still counts after the message leaves the window. Each message stays in
+the window for about 5 turns, so the detector gets 4 more chances if it misses
+a fact once.
+
+Both engines use the same prompt. For `fixed_plan.py`, the situation part is
+empty, and the fixed plan reads only on or off. `mineral_buildup` is saved for
+the loop like the other labels, because a label is now one piece of evidence. In
+`fixed_plan.py` it stays in the window, as today.
+
+The detector catches only its 9 labels. The loop model reads the other facts
+(products, routine, goals) in the chat itself, and it can save them as
+user-reported facts (D10).
+
+### 5.7 What the model sees
+
+`get_history` turns the situation into a short text, grouped by category, with
+the date of each record:
+
+- the curl profile, with `unknown` for each value that the guest did not give,
+  and the fields that the chat corrected,
+- the observations, each with its quote,
+- the facts that the guest told us, each with its quote,
+- the open guesses, each with the records that it rests on,
+- the past advice: the date, the decision state, and the products,
+- this turn: the intent and the environment.
+
+Thus the model sees what the guest said, what the code detected, and what is
+only a guess.
 
 ---
 
-## 6. The evidence engine
+## 6. How the model reasons
 
-### 6.1 Hypotheses
+### 6.1 Guesses
 
-The loop model forms the hypotheses in its own reasoning (design §3.2). It gives
-them to `retrieve_evidence`, and the harness saves them. More than one hypothesis
-can stay open. The model does not have to pick one winner (design §3.4). Each
-hypothesis has a status:
+The model forms its guesses in its own words. Each guess names the cause, tags
+one decision state, and lists the ids that it rests on (`based_on`). More than
+one guess can stay open. The model does not have to pick one guess until it
+advises. Then it acts on one guess, and `build_strategy` checks the decision
+state of that guess.
 
-`proposed` → `under_investigation` → `supported`, `weakened`, `rejected`, or
-`unresolved`
+The guesses carry over from turn to turn through the situation model. If the
+concierge asks a question to test a guess, the next turn finds the guess, and
+the window holds the question and the answer. So the loop needs no pending
+question in memory.
 
-The hypotheses carry over from turn to turn through the Situation Model. For
-example, if the concierge asks a question to test a hypothesis, the next turn
-finds that hypothesis and the answer.
+A guess becomes a fact only through a new record: the guest's answer, an
+observation, and later an outcome or a confirmation from Mrs Eve.
 
-The best-supported hypothesis is not enough reason to act. The readiness check
-decides that (section 6.4).
+### 6.2 Knowledge
 
-### 6.2 Knowledge sources
-
-| Source (design §3.3) | Now | Later |
+| Source | Where | How the model gets it |
 |---|---|---|
-| Brand knowledge: `emerson_blogs` | 56 Emerson blog posts in `data/simasia/emerson_blog_corpus.txt` (3,342 lines). Each post starts with a `Source:` line that gives its link (line 1). | No change |
-| Diagnostic rules | The decision engine, in code. Each rule that fires becomes an evidence item with the source type `diagnostic_rule` and the rule as its reference. | No change. The rules stay code. |
-| Customer knowledge | The Situation Model. It is not a document collection (design §3.3). | No change |
-| `scientific_knowledge` | Waits. The source type exists. | When someone writes and checks the content |
-| `expert_knowledge` | Waits. The source type exists. | When someone writes and checks the content |
+| Mrs Eve's notes for each decision state: the writer's notes, the cause, and what to know before the path (`check_before`, new) | `app/chat/knowledge/decision_states.py` | In the system prompt |
+| The definitions of the labels | `signal_detector.py` | In the system prompt, so the detector and the model use the same words |
+| Mrs Eve's guards | `build_strategy/guards.py` (new) | From `build_strategy`, when a guard blocks a guess |
+| Mrs Eve's routine rules for each path | `decision_engine.py` | From `build_strategy`, after the guards pass |
+| The Emerson blog posts | Pinecone, namespace `emerson_blogs` | From `retrieve_evidence` |
+| Customer knowledge | The situation model | From `get_history` |
+| Scientific and expert knowledge | — | Waits |
+
+**`check_before`.** Each entry in `decision_states.py` gets a new field: what an
+expert wants to know before the path. For example, before `reset_first`: what
+the guest already tried, the porosity, and the density when the guess is
+buildup from heavy products. The field is reference for the model. It is not a
+gate in code. Mrs Eve approves the text (D8).
 
 **The blog index.** Phase 4b adds `scripts/catalogue/index_blogs.py`. The script
-splits each post into passages and loads them into the Pinecone index, in the
-namespace `emerson_blogs`, apart from the products. It uses the same embedding
-model as the products (`text-embedding-3-small`, 384 dimensions). Each passage
-keeps its link and its post date. If you move the blog file, also change
-`scripts/catalogue/build_emerson_simasia_corpus.py:23`, which writes it.
+splits each of the 56 posts in `data/simasia/emerson_blog_corpus.txt` into
+passages and loads them into the Pinecone index, in the namespace
+`emerson_blogs`, apart from the products. Each post starts with a `Source:`
+line that gives its link. The script uses the same embedding model as the
+products (`text-embedding-3-small`, 384 dimensions). Each passage keeps its
+link and its post date. If you move the blog file, also change
+`scripts/catalogue/build_emerson_simasia_corpus.py`, which writes it. Retrieval
+is semantic search with a filter on the source type. Keyword search waits.
 
-> **Caution:** the blog posts name products. For example, line 9 names
-> "Kinky-Curly Curling Custard". The model must take products only from
-> `search_products`, because only that tool checks the stock. The harness
-> enforces this rule (section 4.5).
+> **Caution:** the blog posts name products, for example "Kinky-Curly Curling
+> Custard". The model must take products only from `search_products`, because
+> only that tool checks the stock. The harness enforces this rule (section 4.5).
 
-**Retrieval** is semantic search with a filter on the source type. Keyword
-search waits.
+The system prompt says that Mrs Eve's notes and guards win over the blog posts.
 
-### 6.3 The evidence check
+### 6.3 The guards
 
-For each link between evidence and a hypothesis, the model fills the fields of
-`EvidenceLink` (design §9.4):
+The guards are Mrs Eve's rules that block a decision state. They check the
+model's guess. They do not make a guess. Each guard comes from a rule that the
+engine already has (`_resolve_hard_override` in `decision_engine.py`). I draft
+the list, and Mrs Eve approves it (D8).
 
-- the relationship: `supports`, `contradicts`, `contextual`, or `inconclusive`,
-- the relevance and the directness,
-- the rationale,
-- the limitations: what the evidence cannot show.
-
-Code adds the authority (from the source type) and the freshness (from the post
-date). Code also checks that every evidence id is real. The design lists eight
-checks (design §3.4). "Independence" waits. A separate evaluator also waits. It
-comes only if the A/B test shows that the loop model judges badly.
-
-### 6.4 Gaps and readiness
-
-**Readiness requirements.** `knowledge/readiness_requirements.py` lists what each
-decision needs before advice. The design calls these configuration, not customer
-data (design §10.2). Each requirement has a level: `mandatory`, `conditional`,
-or `optional`. Rita approves the file (decision D8). An example:
-
-| Decision | Requirement | Level |
+| Guard | What it blocks | The rule in the engine today |
 |---|---|---|
-| `reset_first` | What the guest already tried | mandatory |
-| `reset_first` | The porosity | mandatory |
-| `reset_first` | The density | conditional: when the hypothesis is buildup from heavy products |
+| Structure first | A styling or climate path when the situation shows breakage or a sensitive scalp | Breakage and scalp sensitivity come first |
+| A reset needs residue | `reset_first` without an observation of buildup, a coated feel, or mineral deposits | Poor moisture retention alone is not proof of buildup |
+| No second clarify | A clarifying reset after the guest clarified recently. A chelating reset for mineral deposits stays allowed, because a clarifying wash does not remove minerals. | `clarified_recently` |
+| No second chelate | A chelating reset after the guest chelated recently | `chelated_recently` |
+| No repeat reset | `reset_first` when the concierge advised it recently | The delivered states of the session |
+| Low porosity is not damage | `repair_first` when its only support is blocked absorption with low porosity, and the guest tried no wash | The low-porosity rule for blocked absorption |
 
-**Gaps.** `identify_information_gaps` returns each gap with its importance and
-one method (design §3.5):
+"Recently" lasts a number of days that Mrs Eve sets (D9). Today it lasts for
+one chat.
 
-| Method | Now |
-|---|---|
-| `retrieve_customer_history` | Yes: the tool checks the Situation Model first |
-| `retrieve_knowledge` | Yes: another `retrieve_evidence` step |
-| `ask_customer` | Yes: `compose_response` in `ask` mode |
-| `inspect_image` | Waits. For now the tool returns "not available". |
-| `expert_review` | Yes, but not live (see below) |
-| `proceed_with_qualification` | Yes: advise, and say what is not known |
-| `not_required` | Yes |
+When a guard blocks a guess, `build_strategy` returns the guard in plain words.
+The model picks again. If a guard also blocks the second pick, the harness uses
+the engine's own pick for the turn.
 
-A gap does not always lead to a question (design §3.5). The question limit, a
-maximum of 2 in a row, still applies.
+The guards are named functions in `build_strategy/guards.py`. The engine's own
+pick (`build_strategy_payload`) uses the same functions, so each rule exists in
+one place. The routing tests (`tests/test_decision_routing.py`) prove that the
+engine's picks do not change.
 
-**The readiness check.** Code runs it right after `identify_information_gaps`.
-The mandatory rules are code, not prompt text (design §4). The result and the
-next action:
+On each loop turn, the harness also records the engine's own pick in the trace.
+The A/B test compares it with the model's pick. The model does not see it, so
+it cannot copy it.
 
-| Readiness result | Next action |
-|---|---|
-| Ready | `compose_response`, `advise` |
-| Needs customer information | `compose_response`, `ask`. If the question limit stops it: `advise` with a qualification. |
-| Needs more evidence | Another `retrieve_evidence` step, inside the limits. If no step is left: `qualified`. |
-| Needs expert review | `compose_response`, `qualified`, and a case for Rita |
-| Conflicting information | `ask` to settle it, or `qualified` |
-| No safe pathway | `compose_response`, `qualified` |
+### 6.4 Asking or advising
 
-**Expert review is not live.** Rita cannot answer during a chat. In `qualified`
-mode, the reply tells the guest that a person will follow up. The harness adds a
-row with an empty `decision` to `expert_validations`. `review_store.py` cannot
-take this job, because it writes files in `data/reviews/` (`review_store.py:35`),
-and Render does not keep these files.
+The model decides. In `ask` mode, `compose_response` checks only two limits:
+
+- A maximum of 2 questions in a row. Code counts them from `executions`, so a
+  restart does not reset the count. After 2 questions, the model must advise,
+  and the advice says what is still not known.
+- 2 to 4 tap options.
+
+The brand rules for a question go into the system prompt: use only the
+symptoms that the guest said, and use no hedge words and no medical words. They
+come from the lead-in rules in `thesis_reasoner.py`. The other checks in
+`should_ask` (the rival, the confidence, the lead-in) stay only in the fixed
+plan.
 
 ### 6.5 The handover
 
-At the end of the loop, the model gives the handover to `compose_response`
-(design §6). The handover has fixed fields:
+At the end of the loop, the model gives the handover to `compose_response`.
+The handover has fixed fields:
 
-- the current assessment of the situation,
-- the relevant customer facts, with the quotes from the guest,
-- the hypotheses that the evidence supports, and the hypotheses that stay open,
-- the evidence references, with their links,
-- the limitations and the guesses, for example a porosity that is not known,
-- the readiness result and the approved pathway (the decision state),
+- the current view of the situation, in a few sentences,
+- the facts about the guest that matter, with their quotes,
+- the guess that the advice acts on, and the guesses that stay open,
+- the blog references, with their links,
+- the limits: the unknown values, and the defaults that code used,
+- the decision state after the guards, and the routine rules,
 - the delivery plan from the JTE (the design has no part for the JTE, so it goes
   here),
 - what the reply must tell the guest, and the routine steps.
 
-The writer must not invent a diagnosis or skip the readiness result (design §6).
-The single-call prompt (`response_composer.py:365-416`) gets one new slot for the
-handover.
+The writer must not invent a diagnosis. The single-call prompt
+(`response_composer.py`) gets one new slot for the handover.
 
 ---
 
@@ -643,15 +734,16 @@ handover.
 
 | Part | Build now | Build later |
 |---|---|---|
-| Knowledge sources | `emerson_blogs`, Rita's rules (code), the Situation Model | `scientific_knowledge`, `expert_knowledge` |
+| Memory | One table, `situation_records`, and the existing `executions` | More tables of the design, with the same names, when a need shows |
+| Record categories | User-reported fact, observation, hypothesis, advice | Outcome, expert-confirmed assessment (`docs/ROADMAP.md`) |
+| Record statuses | `active`, `superseded` | `conflicting`, `dormant`, `invalidated` |
+| Links from a guess to its facts | A list of ids on the guess | A link table, if we must search the links from both sides |
+| Knowledge | Mrs Eve's notes, guards, and routine rules; the Emerson blog posts; the situation model | Scientific and expert knowledge |
 | Retrieval | Semantic search with a source filter | Keyword search next to it |
-| Evidence check | Five fields from the model, two from code | Independence; a separate evaluator if the A/B test asks for it |
-| Tables | 9 of 18 (section 5.2) | The other 9, with the same field names |
-| Record statuses | `active`, `superseded`, `conflicting` | `dormant`, `invalidated` |
+| Ask or advise | The model decides. Code keeps the question limit. | — |
+| Expert review | — | A case for Mrs Eve, and a reply that says a person will follow up |
+| Image inspection | — | Image analysis |
 | Executions | One for each chat turn | One for each concern |
-| Expert review | A case for Rita, and a qualified reply | A live handoff to a person |
-| Image inspection | The method exists and returns "not available" | Image analysis |
-| Readiness requirements | A config file | A table, if Rita must change it without a deploy |
 | Products | `search_products` (this plan keeps it) | Product knowledge as a source of evidence |
 
 ---
@@ -670,39 +762,38 @@ to the first layout of this section, so that `app/chat/` stays easy to read:
 3. Each tool has one `tool.py`, not a `schema.py` and a `run.py` (section 8.2).
 4. The A/B script is in `scripts/replay/`, not in a new `scripts/eval/` folder.
 
+Version 3 removes `turn/readiness.py`, `knowledge/question_rules.py`,
+`knowledge/readiness_requirements.py`, `tools/assess_hypotheses/`, and
+`tools/identify_information_gaps/`. It adds `build_strategy/guards.py`.
+
 ```
 app/
   main.py                    one FastAPI app (Phase 1 stays a second app)
   chat/
     route.py                 POST /api/advisor/chat/stream; picks the engine
     search_route.py          POST /search/products
-    contracts.py             the Pydantic models, including the Situation Model (was models.py)
+    contracts.py             the Pydantic models, including the situation record (was models.py)
     turn/
       fixed_plan.py          the order of today, built from the same tools (was pipeline.py)
       loop.py                the ReAct loop (o3, low effort)
-      system_prompt.py       the role, the tool rules, and the limits
+      system_prompt.py       the role, Mrs Eve's knowledge, the tool rules, and the limits
       harness.py             the work that code always does on each turn
-      readiness.py           the readiness check
       turn_record.py, product_cards.py   moved here, no change
     situation/
-      read.py                reads records and the current state (tools may import it)
-      write.py               writes records and the current state (harness only)
+      read.py                reads the records and builds the text for the model (tools may import it)
+      write.py               writes records (harness only)
     knowledge/
-      decision_states.py     one entry per decision state: notes, cause, search words
-      question_rules.py      should_ask and question_text (from thesis_reasoner.py)
-      readiness_requirements.py   what each decision needs before advice
+      decision_states.py     one entry per decision state: notes, cause, check_before, search words
     tools/
       registry.py            tool name -> schema, run function, who can call it
-      get_history/           chat, profile, environment, weather, Situation Model
+      get_history/           chat, curl profile, environment, weather, situation
       detect_signals/        signal_detector.py + intent_detector.py
       generate_thesis/       thesis_reasoner.py (fixed_plan.py only)
-      retrieve_evidence/     hypotheses -> blog passages and customer facts
-      assess_hypotheses/     checks the evidence links from the model
-      identify_information_gaps/   facts that the app does not have, and how to get them
-      build_strategy/        decision_engine.py + texture_modifiers.py
+      retrieve_evidence/     guesses -> blog passages
+      build_strategy/        decision_engine.py + texture_modifiers.py + guards.py
       delivery_plan/         jte.py
       search_products/       index search, first choices, rerank, stock check
-      compose_response/      response_composer.py, with the ask and qualified modes
+      compose_response/      response_composer.py, with the ask and advise modes
   core/
     config.py                every environment variable in one place
     llm.py                   provider.py + a new call_with_tools()
@@ -719,7 +810,7 @@ scripts/
   replay/                    replays, the scenario set, the baseline, + compare_engines.py (new)
   review/                    the review scripts, tone_rules, tone_judge, prompt_version, review_store
   phase1/  enrichment/
-  sql/                       + create_situation_model.sql (new)
+  sql/                       + create_situation_records.sql (new)
 tests/
   tools/ (new)  loop/ (new)  the other tests stay at the top
                 (a live test has the `live` mark and runs only with --live)
@@ -804,11 +895,11 @@ Labels:
 | `pipeline.py:29-104` query layers | TOOL | `search_products`. The search words move to `knowledge/decision_states.py`. |
 | `pipeline.py:107-110` "dashboard backwards compatibility" aliases | DELETE | After the dashboard uses the tools. |
 | `pipeline.py:112-170` flag aliases, score, rerank | TOOL | `search_products`. |
-| `pipeline.py:173-258` expert first choices | TOOL | `search_products`. The product ids at `:191-195` stay in code (they need review when Rita changes them). |
+| `pipeline.py:173-258` expert first choices | TOOL | `search_products`. The product ids at `:191-195` stay in code (they need review when Mrs Eve changes them). |
 | `pipeline.py:261-302` fetch | TOOL | `search_products.run`. The total limit of 5 (`:302`) becomes a limit for each step. |
 | `pipeline.py:305-336` name match and product card | HARNESS | Product cards. |
 | `pipeline.py:339-461` `run_concierge_pipeline` | FIX | Becomes `fixed_plan.py`: the same order, built from the tools. It calls the seven tools of your list in today's order. It is the control arm of the A/B test and the fallback of the loop. |
-| `decision_engine.py:1-416` | TOOL | `build_strategy`, moved without logic changes. `_STRUCTURAL_PRIORITY_STATES` (`:16`) becomes public for the dashboard. |
+| `decision_engine.py:1-416` | TOOL + FIX | `build_strategy`. `_STRUCTURAL_PRIORITY_STATES` (`:16`) becomes public for the dashboard. The blocking rules become named guards in `guards.py`, which the engine's own pick also uses. The routing tests prove that the picks do not change. In the loop, the tool takes the model's guess (section 6.3). |
 | `jte.py:1-148` | TOOL | `delivery_plan`, its own tool. Code runs it right after `build_strategy`. The meaning of `product_exposure` changes per D3. |
 | `texture_modifiers.py:1-26` | TOOL | Part of `build_strategy`. |
 | `stock_check.py:1-69` | TOOL | Part of `search_products` (the "resync" in your list). The memory cache (`:28`) stays. |
@@ -820,7 +911,7 @@ Labels:
 | `response_composer.py:564-582` products section | FIX | Change the total cap of 3 at `:571` to a cap for each step. Group the products by step. |
 | `response_composer.py:589-811` ranked and floor modes | KEEP | `scripts/evaluate_tone_ranking.py` uses them. The A/B test can turn on the floor mode as a third arm. |
 | `models.py:1-182` | KEEP | Becomes `app/chat/contracts.py`. Check two fields that look unused: `SessionSignal.decision_state` (`:39`) and `EnvironmentalContext.environmental_intent` (`:49`, used only by the dead `router.py`). |
-| `decision_state_history.py:1-68` | TOOL + HARNESS | The read (`:67`) moves to `get_history`. The write stays in the harness and runs after advice. |
+| `decision_state_history.py:1-68` | TOOL + HARNESS | The read (`:67`) moves to `get_history`. The write stays in the harness and runs after advice. For the loop, the past advice is an `advice` record for the guest (section 5.1). |
 | `router.py:1-41` | DELETE | No file imports it. |
 | `decision_state_resolver.py:1-9` | DELETE | Only `router.py` imports it. |
 | `response_handlers.py:1-76` | DELETE | Only `router.py` imports it. |
@@ -832,7 +923,7 @@ Labels:
 | `session_signal/signal_detector.py:6-15` `SIGNAL_NAMES` | KEEP | The one source of the list. |
 | `signal_detector.py:22-101` prompts | TOOL | `detect_signals`. The signal definitions also go into the loop system prompt, so both readers use the same words. Make `_DETECTION_PROMPT` public, because `plans/generator.py:88` and `scripts/enrichment/detect.py` import it. |
 | `signal_detector.py:103-151` detection | TOOL | `detect_signals`. Code calls it on every turn, in both engines (D1). |
-| `session_signal/session_signal_service.py:8-36` | HARNESS + DELETE | The window of 10 messages (`:15`) moves to `fixed_plan.py`, which gives it to `detect_signals`. The merge with earlier signals (`:28-35`) moves to the harness. The file is then empty. Delete it. |
+| `session_signal/session_signal_service.py:8-36` | HARNESS + DELETE | The window of 10 messages (`:15`) stays for both engines. The loop also gives the current situation to `detect_signals` (section 5.6). The merge with earlier signals (`:28-35`) moves to the harness. The file is then empty. Delete it. |
 | `session_signal/signal_state.py:9-18` | FIX | Delete the second copy of `SIGNAL_NAMES`. Import it. |
 | `signal_state.py:21-82` | TOOL + HARNESS | The read (`:44`) moves to `get_history`. The write (`:48`) stays in the harness. For the loop, the harness also writes each fact to `situation_records` (section 5). |
 | `signal_state.py:85` `get_session_snapshot` | DELETE | No callers. |
@@ -841,9 +932,9 @@ Labels:
 | `clarification/clarification_generator.py:1-59` | DELETE | Runs only when `THESIS_CLARIFY=0` (`pipeline.py:364`). Delete it when `fixed_plan.py` drops that gate. |
 | `thesis/thesis_reasoner.py:29-53` paths and limits | FIX | `THESIS_PATHS` moves to `knowledge/decision_states.py`. `MAX_QUESTIONS` stays. |
 | `thesis_reasoner.py:55-175` prompt | TOOL | `generate_thesis`, which only `fixed_plan.py` calls. The loop model does this reasoning itself. The rules about lead-ins also go into the loop system prompt. |
-| `thesis_reasoner.py:177-202` `should_ask`, `question_text` | FIX | Move to `knowledge/question_rules.py`. `compose_response` (`ask` mode) and `generate_thesis` both import them, so neither tool imports the other. |
+| `thesis_reasoner.py:177-202` `should_ask`, `question_text` | KEEP | They stay in `thesis_reasoner.py` for the fixed plan. In the loop, `compose_response` (`ask` mode) checks only the question limit and the tap options (section 6.4). |
 | `thesis_reasoner.py:205-236` `run_thesis_step` | TOOL | `generate_thesis.run`. |
-| `thesis/thesis_answers.py:18-65` | TOOL + HARNESS | The read of the pending question (`:33`) moves to `get_history`. The save to `thesis_answers` stays in the harness. For the loop, `information_gaps` replaces the pending question (section 5). |
+| `thesis/thesis_answers.py:18-65` | TOOL + HARNESS | The read of the pending question (`:33`) moves to `get_history`. The save to `thesis_answers` stays in the harness. The loop needs no pending question: the model finds its open guess in the situation, and the question in the window (section 6.1). |
 
 ### 9.5 Tone and review
 
@@ -854,7 +945,7 @@ Labels:
 | `tone_judge.py:1-216` | KEEP | The A/B judge. |
 | `tone_registers.py:1-242` | KEEP | Used by `tone_guard` guidance and `scripts/build_off_brand_corpus.py`. |
 | `prompt_version.py:1-142` | FIX | `collect()` (`:44`) must also read the loop system prompt, so a prompt version covers the new text. |
-| `review_store.py:1-179` | KEEP | Rita's review loop for reply tone. It writes files in `data/reviews/` (`:35`), so live cases from the chat go to `expert_validations` instead (section 6.4). |
+| `review_store.py:1-179` | KEEP | Mrs Eve's review loop for reply tone. It writes files in `data/reviews/` (`:35`), and Render does not keep these files. Expert review from the chat waits (`docs/ROADMAP.md`). |
 
 ### 9.6 Model, data, and catalogue helpers
 
@@ -922,7 +1013,7 @@ Labels:
 
 | Element | Label | What happens |
 |---|---|---|
-| `scripts/sql/*.sql` | KEEP | Add `scripts/sql/create_situation_model.sql` (section 5). Its `executions` table also holds the trace (D5). |
+| `scripts/sql/*.sql` | KEEP | Add `scripts/sql/create_situation_records.sql` (section 5.2). The `executions` table (`create_executions.sql`) also holds the trace (D5). |
 | `data/reviews/`, `data/prompt_versions/`, `data/pipeline_runs/`, `data/replays/`, `data/simasia/` | KEEP | `data/simasia/emerson_blog_corpus.txt` also becomes the source for `retrieve_evidence`. Do not move it: `simasia.toml:25` and `scripts/train_emerson_tone.py:87` read it from this path. |
 | `data/focus_group_*.md`, `.pdf` (not committed) | KEEP | The A/B scenario source. Commit only if they hold no personal data. They name guests by email now, so do not commit them as they are. |
 | `Emerson Product Matrix_*.xlsx` (2 files at the root) | KEEP | Move to `data/catalogue/`. |
@@ -972,10 +1063,12 @@ It uses the scenario set and the turn runner of phase 0
 |---|---|
 | Reply quality | `tone_judge.judge()` (`tone_judge.py:146`), the same six criteria as `compare_chained.py` |
 | Word rule breaks | `tone_rules.check()` (`tone_rules.py:137`) |
-| Decision state | Agreement with the expected state in the fixtures |
+| Decision state | Agreement with the expected state in the fixtures. For the loop, also agreement with the engine's own pick, from the trace. |
+| Consistency | How often a scenario gets the same decision state on all 3 runs. The model now picks the state, so this can drop. |
+| Guards | How often a guard blocks the model's guess, and which guard |
 | Products | The number of products for each routine step, and how many are in stock |
 | Questions | Questions asked, and questions in a row |
-| Readiness | How often the loop checks the porosity, the density, and the past products before a reset. How often a guest gets advice while a mandatory fact is not known. |
+| Before a reset | How often the loop knows or asks the porosity and what the guest already tried before it advises a reset |
 | Latency | The time to the first `content` event, and the total time |
 | Cost | Tokens from the `token_usage` events and the trace |
 
@@ -987,7 +1080,7 @@ It uses the scenario set and the turn runner of phase 0
 3. The loop fixes the three focus-group problems on their own transcripts.
 4. The loop starts the reply no more than 8 seconds later than the fixed plan,
    at the median.
-5. Rita prefers the loop in a blind review, or rates it the same
+5. Mrs Eve prefers the loop in a blind review, or rates it the same
    (`scripts/review/build_blind_review.py`, `review_store.py`).
 
 ---
@@ -1071,72 +1164,95 @@ failure. A baseline file exists with the latency of each turn.
 and the same product ids as phase 0. The reply text can differ, because the model
 is not deterministic.
 
+**Progress (4 December 2026):** phase 2 is done. Steps 1, 2, 3, 5, 6, 7 and 8
+were done on 3 December 2026 (Appendix A).
+
+- Step 4: `app/chat/knowledge/decision_states.py` holds one entry for each
+  decision state: the writer's notes, the cause for the thesis question, and
+  the search words. The reply writer, the thesis step and the product search
+  read it. `thesis_reasoner.py` no longer imports a private name of the
+  composer.
+- `/search/products` stays (D2). It called the catalogue without `await`, so
+  every call failed with error 500. It now works, and
+  `tests/test_search_route.py` checks it.
+- The check without model calls: before and after the move, the writer's
+  prompt for each decision state, the thesis prompt, the search words, the
+  question rules and the prompt version id (`48c6dfc2a097`) are the same, letter
+  for letter. The engine did not change, so the decision states and the product
+  ids cannot change. The replay of the "done when" line costs model calls, so
+  it runs only if you ask for it.
+
 ### Phase 3: tools behind a registry (no change to behaviour)
 
 1. Create `app/core/` and `app/chat/` as in section 8.1.
 2. Move each module into its tool folder, with its schema and its tests.
-3. Move `should_ask` and `question_text` into `knowledge/question_rules.py`.
-4. Rewrite `run_concierge_pipeline` as `fixed_plan.py`. It calls the tools in the
+3. Rewrite `run_concierge_pipeline` as `fixed_plan.py`. It calls the tools in the
    order of today: `get_history`, `detect_signals`, `build_strategy`,
    `generate_thesis`, `delivery_plan`, `search_products`, and `compose_response`.
-5. Add the import boundary test (section 8.2, rule 4).
-6. Point the dashboard and Phase 1 at the public tool functions.
+4. Add the import boundary test (section 8.2, rule 4).
+5. Point the dashboard and Phase 1 at the public tool functions.
 
 **Done when:** the baseline replay gives the same structured events. Each tool
 has its own tests. The boundary test passes.
 
 ### Phase 4a: the Situation Model (no change to replies)
 
-This phase follows the first two steps of the build order in the design
-(design §15).
+1. Write `scripts/sql/create_situation_records.sql` (section 5.2). You run it
+   on Supabase, or you tell me to run it.
+2. Write `app/chat/situation/read.py` and `write.py`. `get_history` reads the
+   situation and builds the text for the model (section 5.7). For the loop, an
+   unknown value stays `unknown`.
+3. Make the four fixes to the signal detector (section 5.6). `fixed_plan.py`
+   reads only on or off.
+4. The harness of the fixed plan writes the observations and the advice records
+   in the background, so the loop starts with real history.
+5. Write the guards in `build_strategy/guards.py`, and let the engine's own pick
+   use them (section 6.3). Draft the `check_before` notes (section 6.2). Mrs
+   Eve approves both (D8).
 
-1. Create the tables in `scripts/sql/create_situation_model.sql` (section 5.2), except
-   `executions`, which exists already.
-2. Add the Situation Model reads to `get_history`: the current state, the open
-   hypotheses, and the open gaps.
-3. Change `detect_signals` for the loop: it reads the full session and the
-   current state, and it returns a quote for each fact. The harness saves each
-   fact as a record and updates the current state.
-4. Write `knowledge/readiness_requirements.py`. Rita approves it (D8).
-
-**Done when:** a replay script sends the scenario set through `get_history` and
-`detect_signals`, and the tables fill. Every record has a quote and a source. A
-porosity that the guest did not give shows as `unknown`. The live site does not
-change.
+**Done when:** all offline tests pass, and the routing tests did not change. A
+replay script sends the scenario set through `get_history` and
+`detect_signals`, and the table fills. Every label has its own quote and a
+source. A porosity that the guest did not give shows as `unknown`. The detector
+check on `tests/qa_scenarios.py` gives the same labels as before. This check
+costs model calls, so it runs only when you say so. The replies on the live
+site do not change.
 
 ### Phase 4b: the loop, next to the fixed plan
 
-This phase follows the other steps of the build order in the design (design §15).
-
 1. Add `call_with_tools()` to `app/core/llm.py` for `o3` at low effort.
 2. Write `system_prompt.py`, `loop.py`, and `harness.py`.
-3. Connect `app/tracking/alerts/chat_alerts.py` to the harness, for both
+3. Give `build_strategy` its loop mode: the model's decision state, then the
+   guards, then the routine rules (section 6.3).
+4. Give `compose_response` its `ask` mode, and the handover slot in the
+   `advise` mode. Both modes carry the guesses and the quoted facts for the
+   harness (D10).
+5. Connect `app/tracking/alerts/chat_alerts.py` to the harness, for both
    engines.
-4. Change the product limits: `search_products` for each step, and the writer
+6. Change the product limits: `search_products` for each step, and the writer
    groups up to N products for each step (D3).
-5. Write `scripts/catalogue/index_blogs.py` and run it. Then add
-   `retrieve_evidence`, `assess_hypotheses`, `identify_information_gaps`, and
-   the readiness check.
-6. Add the `qualified` mode to `compose_response`, and the cases for Rita in
-   `expert_validations`.
-7. Check what the onboarding stores in the profile field `location`. If it is a
+7. Write `scripts/catalogue/index_blogs.py` and run it. Then add
+   `retrieve_evidence`.
+8. Check what the onboarding stores in the profile field `location`. If it is a
    city, add the weather to `get_history`, with the map to the humidity and heat
    bands.
-8. Add `CONCIERGE_ENGINE` (`fixed` by default). Add an `engine` field on the
+9. Add `CONCIERGE_ENGINE` (`fixed` by default). Add an `engine` field on the
    request for internal testers and the dashboard.
-9. Write loop tests with a fake model that returns a fixed list of tool calls.
-   They test the step limit, the time limit, the fallback, a bad tool call, the
-   question limit, product ids that did not come from a search, evidence ids
-   that did not come from a tool, a readiness result that blocks advice, and the
-   event types.
+10. Write loop tests with a fake model that returns a fixed list of tool calls.
+    They test the step limit, the time limit, the fallback, a bad tool call,
+    the question limit, a product id that did not come from a search, an id in
+    a guess that is not a record of the guest or a passage of this turn, a fact
+    whose quote is not in the chat, a guard that blocks twice, and the event
+    types.
 
 **Done when:** the loop tests pass. A live run of 3 scenarios ends with a reply.
-The live site still uses the fixed plan.
+This run costs model calls, so it runs only when you say so. The live site
+still uses the fixed plan.
 
 ### Phase 5: measure and switch
 
 1. Run `compare_engines.py` on the full scenario set.
-2. Send the results to Rita for a blind review.
+2. Send the results to Mrs Eve for a blind review.
 3. If the loop meets the switch criteria, set `CONCIERGE_ENGINE=react` on Render.
    Keep `fixed_plan.py` as the fallback.
 
@@ -1145,7 +1261,7 @@ The live site still uses the fixed plan.
 ### Phase 6: remove the old surfaces and update the docs
 
 1. The `/api/chat` and `/api/web` routes are already deleted (commit
-   `b9598a5`). After D2, delete `/search` and the files that only it uses.
+   `b9598a5`). `/search/products` stays (D2).
 2. Delete `clarification_generator.py` and the gate at `pipeline.py:362-371`.
 3. Rewrite the README architecture and the docs in section 9.11.
 
@@ -1159,16 +1275,17 @@ the code as it is.
 | Risk | What reduces it |
 |---|---|
 | The loop is too slow for a chat. | The time limit and the fallback. A third A/B arm with `gpt-4.1` as the loop model, if `o3` fails criterion 4. |
-| The same message takes a different path on each run. | Rita's rules stay in code. The A/B test runs each scenario three times. |
-| The reply tone gets worse. | The loop fills the same single-call prompt that won the tone tests. The judge and Rita check it. |
-| The model invents a product or a source. | The harness accepts only product ids from `search_products` and only evidence ids from tools or the Situation Model. |
+| The same message takes a different path on each run. The model now picks the decision state, so this can happen more often than today. | The guards stay in code. The A/B test runs each scenario three times and measures the consistency (section 10). |
+| The model guesses a wrong cause and sounds sure. | The guards block the known mistakes. The handover lists the limits, and the reply says them. Mrs Eve reviews the A/B replies blind. |
+| The reply tone gets worse. | The loop fills the same single-call prompt that won the tone tests. The judge and Mrs Eve check it. |
+| The model invents a product, a source, or a fact. | The harness accepts only product ids from `search_products`, only ids in a guess that are records of the guest or passages of this turn, and only facts whose quote is in the chat. |
 | Text in the catalogue or the blog posts tells the model what to do. | Tool results go to the model as data, with a label. The writer already labels catalogue copy (`response_composer.py:572-578`). |
 | The blog posts name products, and some posts are old. | The harness accepts product ids only from `search_products`. Each passage keeps its link and its date, so a reviewer can check it. |
-| A blog passage disagrees with Rita's rules. | The decision state from `build_strategy` is a fact for the model. The system prompt says that the rules win over the blog posts. |
-| `detect_signals` writes a wrong fact into the Situation Model, and the error stays. | Each record keeps the quote from the guest. A correction from the guest makes a new record that supersedes the old one. Rita can reject a record in `expert_validations`. No record is deleted, so each error can be traced. |
-| The readiness requirements make the loop ask too many questions. | The question limit (2 in a row) still applies. A gap can use the method `proceed_with_qualification`. The A/B test counts the questions. |
-| The new tables grow with every message. | Index the tables on `customer_id` and `status`. `get_history` reads the current state and only the records that relate to the open hypotheses. |
-| Memory that lives in one process is lost on a restart: the question count (`thesis_reasoner.py:52`), the stock cache (`stock_check.py:28`), the history cache (`advisor_chat.py:38`). | The history already reloads from `chat_messages`. The open gaps now live in `information_gaps`. Record the question count there too if restarts cause repeat questions. |
+| A blog passage disagrees with Mrs Eve's rules. | The system prompt says that Mrs Eve's notes win over the blog posts. The guards check every decision state. |
+| `detect_signals` writes a wrong fact into the Situation Model, and the error stays. | Each record keeps the quote from the guest. A correction from the guest makes a new record that supersedes the old one. No record is deleted, so each error can be traced. Later, Mrs Eve can reject a record (`docs/ROADMAP.md`). |
+| The model asks too few questions, or too many. | The question limit (2 in a row). The `check_before` notes say what to know before each path. The A/B test counts the questions, and how often a reset comes before the porosity is known. |
+| The new table grows with every message. | Index `situation_records` on `customer_id` and `status`. `get_history` reads only the active records. The harness saves a label only once. |
+| Memory that lives in one process is lost on a restart: the question count (`thesis_reasoner.py:52`), the stock cache (`stock_check.py:28`), the history cache (`advisor_chat.py:38`). | The history already reloads from `chat_messages`. The loop counts the questions in a row from `executions`, and reads the products shown from the advice records. The stock cache can stay in memory. |
 | The web chat is deleted, so no chat runs the alerts now. | The website never called the web chat, so guests lose nothing today. Phase 4b connects `chat_alerts.py` to the harness. |
 | A file is deleted that the website still calls. | Phase 6 waits for D2. |
 
@@ -1178,14 +1295,16 @@ the code as it is.
 
 | ID | Question | Recommendation |
 |---|---|---|
-| D1 | Does `detect_signals` run on every turn, as the information processor of the design? | Yes. The design needs one place that writes facts, with quotes, into the Situation Model. It reads the full session and the current state, which fixes the buildup problem. It is a small model call before the loop, not an `o3` step. The loop model can change a signal only with a quote. |
-| D2 | Which routes do the website and the app call today? | Partly answered on 3 December 2026: for chat, they call only the advisor chat, so the old chats are deleted. Still open: do they call `/search/products`, `/api/event`, `/api/vitals`, `/api/events`, or `/api/session`? |
+| D1 | Does `detect_signals` run on every turn, as the information processor of the design? | Yes. It is the one place that writes labels, with quotes, into the Situation Model. It reads the last 10 messages and the current situation (section 5.6). It is a small model call before the loop, not an `o3` step. |
+| D2 | Which routes do the website and the app call today? | Partly answered on 3 December 2026: for chat, they call only the advisor chat, so the old chats are deleted. On 4 December 2026 you decided that `/search/products` stays. Still open: do they call `/api/event`, `/api/vitals`, `/api/events`, or `/api/session`? |
 | D3 | How many products for each routine step? | Up to 3 for each step, for a maximum of 3 steps. `hidden` stays at 0. |
 | D4 | `_chat.txt` holds a real customer chat. Untrack it only, or also rewrite the git history? | It is untracked since 3 December 2026, and `.gitignore` keeps it out. Still open: a history rewrite. It changes every commit hash, so do it only if the repo is shared outside the team. |
 | D5 | Do you confirm the switch criteria in section 10? | Confirm them. The `executions` table holds the trace, so no separate trace table is necessary. |
 | D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Done. It was deleted on 3 December 2026. The result of its test stays in `data/reports/chained_comparison_v2.md`. |
 | D7 | Do you rebuild in TypeScript, in a new codebase? | The design assumes Python and Pydantic (design §14), and this plan follows it. A new codebase suits the A/B test, because the old app stays as the control. If you choose TypeScript, record the answers of the Python engine and JTE for many sample inputs. The TypeScript tools must give the same answers before the switch. The tools stay the same. The folder layout and phases 1 to 3 change. |
-| D8 | Who writes the readiness requirements for each decision state? | I draft them from the engine rules and the focus-group problems. Rita approves them before phase 4b. |
+| D8 | Who writes the guards and the `check_before` notes? (Version 2 asked this about the readiness requirements, which version 3 removes.) | I draft them from the engine rules and the focus-group problems (sections 6.2 and 6.3). Mrs Eve approves them before phase 4b. |
+| D9 | How long does "recently" last, for a clarifying wash, a chelating wash, and advice to reset? | Mrs Eve decides. Until she answers, use 14 days. Today it lasts for one chat. |
+| D10 | Can the loop model save facts that the labels miss, for example a corrected porosity or the products that the guest uses? | Yes. This gives memory between chats at no extra model call. Code keeps a fact only if its quote is in the chat, word for word, and code sets the category. So a guess cannot become a fact. |
 
 ---
 
@@ -1276,9 +1395,9 @@ results were the same before and after.
 - `app/core/database.py` (503 lines) holds one class for 8 tables. Split it
   by feature. It still imports `HairEvent` from `app/tracking/hair_events/`.
 - `app/chat/tools/compose_response/response_composer.py` (about 520 lines) holds the
-  prompt text and the code. The prompt-version tool reads its private names,
-  so `thesis_reasoner.py` still imports the private `_DECISION_EXPLANATIONS`.
-  The three decision-state dictionaries can move to one file (phase 2, step 4).
+  prompt text and the code. The prompt-version tool reads its private names.
+  (Done on 4 December 2026: the three decision-state dictionaries are in
+  `app/chat/knowledge/decision_states.py`.)
 - `app/routine/recommendations/recommendation_agent.py` awaits a stream, so every
   adaptive-nudge request fails, and the error is caught. Fixing it changes
   behaviour.

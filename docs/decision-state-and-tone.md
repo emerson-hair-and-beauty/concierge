@@ -82,7 +82,8 @@ Two things worth knowing if you touch this file:
   full sentences, on purpose.** An earlier version wrote them as polished
   prose, and the model quoted that prose verbatim into customer replies
   (5 of 5 generated replies repeated "buildup or a waxy coating" from the
-  `reset_first` note). If you edit `_DECISION_EXPLANATIONS`, don't write a
+  `reset_first` note). The notes are `writer_notes` in
+  `app/chat/knowledge/decision_states.py`. If you edit them, don't write a
   sentence you'd be comfortable seeing in a live reply.
 - **The structure templates were reverted once already** after a blind
   A/B test (`ed7cedf1db2a` vs `847425ed0fc1` — see `TONE_HANDOFF.md`). A

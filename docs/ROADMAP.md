@@ -1,5 +1,34 @@
 # Concierge Roadmap
 
+## Planned
+
+These items wait on purpose. Each item says what it is, why it waits, and where
+the work starts.
+
+### Outcomes in the situation model
+
+Decided on 4 December 2026, during the rebuild design.
+
+- **What:** record what happened after the concierge gave advice. For example:
+  "My curls are better since I started the gel." Outcomes are one of the five
+  record categories of the situation model.
+- **Why it matters:** an outcome shows if the advice worked for this guest. It
+  can support or weaken the guess about the cause.
+- **Why it waits:** the situation model comes first. An outcome is useful only
+  when the past advice for the guest (the decision state and the products shown)
+  is saved, so that we know which advice the outcome follows.
+- **Where to start:** add one label to the signal detector for a guest who
+  reports better or worse results. Later, also read the wash log and the hair
+  events (`app/tracking/`).
+
+### Expert-confirmed assessments
+
+- **What:** Mrs Eve confirms the cause for one guest. This is another record
+  category of the situation model.
+- **Why it waits:** today Mrs Eve reviews replies, not the condition of one guest.
+  The review tool also writes files in `data/reviews/`, and Render does not keep
+  these files.
+
 ## Environmental Factors — ✅ Built
 
 ### hard_water_service.py

@@ -65,6 +65,12 @@ def collect() -> dict[str, Any]:
         ):
             tables[key] = dict(value)
 
+    # The writer's decision state notes moved out of the composer, to
+    # app/chat/knowledge/decision_states.py. They keep their old table name, so
+    # the version id of unchanged text stays the same.
+    from app.chat.knowledge.decision_states import WRITER_NOTES
+    tables["decision_explanations"] = dict(WRITER_NOTES)
+
     return {"blocks": blocks, "tables": tables, "templates": templates}
 
 

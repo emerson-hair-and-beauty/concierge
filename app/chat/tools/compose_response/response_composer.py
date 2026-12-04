@@ -1,5 +1,6 @@
 from typing import AsyncGenerator
 
+from app.chat.knowledge.decision_states import WRITER_NOTES
 from app.chat.models import ResponseComposerInput
 from app.core.llm import stream_text
 
@@ -130,71 +131,9 @@ _SHORT_STRUCTURES = {
     "compare":      "Structure: the trade-off that actually matters → which one to pick.",
 }
 
-# ---------------------------------------------------------------------------
-# Decision state notes (internal — never shown to the user)
-#
-# Written as clipped notes, NOT as prose, and deliberately so. When these were
-# written as finished sentences the model quoted them verbatim into customer
-# replies: the reset_first note said "buildup or a waxy coating" and 5 out of 5
-# generated replies used that exact phrase. Same for "the cuticle to swell" from
-# the climate note. Polished prose in a prompt is an invitation to copy it.
-#
-# Keep the information, withhold the phrasing. If you edit these, do not write
-# a sentence you would be happy to read in a reply.
-# ---------------------------------------------------------------------------
-
-_DECISION_EXPLANATIONS = {
-    "repair_first": (
-        "CAUSE: structural damage, or persistent moisture loss after a wash.\n"
-        "NEED: protein reinforcement when the guest has colour, chemical, or heat damage, or high porosity. Without those, moisture comes first.\n"
-        "AVOID: heavy styling and heat styling. Light hold only.\n"
-        "PRIORITISE: repair, low manipulation."
-    ),
-    "reset_first": (
-        "CAUSE: use the guest's evidence to distinguish product/sebum residue from hard-water mineral deposits. Do not call mineral deposits product buildup.\n"
-        "EFFECT: absorption is blocked. Nothing applied on top of it penetrates.\n"
-        "NEED: clarifying wash for product/sebum residue; chelating wash for mineral deposits. These are different jobs. Never recommend a generic clarifying shampoo for minerals.\n"
-        "SEQUENCE: why absorption is blocked, then the reset, then what follows it."
-    ),
-    "scalp_calm_first": (
-        "CAUSE: the scalp is irritated, sensitive, or reactive. The scalp is the concern, not the hair.\n"
-        "AVOID: harsh treatments, proteins, heavy protocols, strong actives, heat, frequent manipulation.\n"
-        "PRIORITISE: gentle cleansing, soothing or anti-inflammatory ingredients, scalp-focused care.\n"
-        "IF A CHILD IS MENTIONED: maximum gentleness, extra caution."
-    ),
-    "climate_control_first": (
-        "CAUSE: the GCC climate is working against their results.\n"
-        "  humidity: cuticle swells, curl pattern lifts apart, frizz\n"
-        "  air conditioning: dehydrates with no visible frizz\n"
-        "  heat: speeds evaporation\n"
-        "NEED: anti-humectant and sealing strategy. Not more moisture.\n"
-        "AVOID: humectant-heavy and glycerin-containing formulas in high humidity.\n"
-        "PRIORITISE: glycerin-free stylers, occlusive finishers.\n"
-        "SEQUENCE: the climate mechanism, then the recommendation."
-    ),
-    "hold_and_definition_first": (
-        "CAUSE: structure and longevity. Moisture is not the issue.\n"
-        "NEED: anti-humectant strategy, gel cast, structure-building products.\n"
-        "TECHNIQUE: cast-and-scrunch, if they have not mentioned it."
-    ),
-    "reinforce_current_routine": (
-        "STATUS: the routine is working. The job is validation, not change.\n"
-        "DO: affirm what is producing results, and explain why it works.\n"
-        "AVOID: changing anything that works. Introducing new products.\n"
-        "OPTIONAL: one addition, only if genuinely additive and clearly safe."
-    ),
-    # REVERTED to ed7cedf1db2a. A CAUSE line was added to both of these and the
-    # blind A/B came back worse (2/8 against 5/8). See _RESPONSE_STRUCTURES.
-    "simplify_and_reduce_friction": (
-        "STATE: overwhelmed or frustrated. Nothing has worked so far.\n"
-        "DO: one step. One action.\n"
-        "AVOID: product lists, multi-part explanations, anything that adds a decision to make."
-    ),
-    "balanced_routine_first": (
-        "STATUS: no critical override. Build a balanced routine from the profile.\n"
-        "SEQUENCE: educate, then recommend."
-    ),
-}
+# The decision state notes for the writer live in
+# app/chat/knowledge/decision_states.py (WRITER_NOTES), with the other facts
+# about each state. Read the warning there before you edit them.
 
 # ---------------------------------------------------------------------------
 # Fixed scaffold — brand voice, philosophy, reasoning, task footer.
@@ -573,7 +512,7 @@ def render_response_prompt(
         humidity_response=profile.humidity_response or "not specified",
         routine_flags=", ".join(profile.routine_flags) or "none",
         decision_state=decision_state,
-        decision_explanation=_DECISION_EXPLANATIONS.get(decision_state, "Proceed with standard advisory."),
+        decision_explanation=WRITER_NOTES.get(decision_state, "Proceed with standard advisory."),
         conversation=_build_conversation_block(composer_input.recent_messages),
         response_mode=plan.response_mode,
         tone_instruction=overrides.get("tone_instruction", _TONE_INSTRUCTIONS.get(plan.tone_profile, "")),

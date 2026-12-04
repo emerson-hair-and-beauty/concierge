@@ -17,5 +17,5 @@ async def search_products_endpoint(request: SearchRequest):
     except Exception as e:
         return {"error": "search backend not available", "detail": str(e)}
 
-    results = query_products(request.query, top_k=request.top_k)
+    results = await query_products(request.query, top_k=request.top_k)
     return {"results": results}

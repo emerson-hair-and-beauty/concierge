@@ -10,20 +10,12 @@ from typing import Dict, List
 
 from app.chat.tools.search_products import stock_check
 from app.chat.tools.detect_signals.signal_detector import SIGNAL_NAMES
+from app.chat.knowledge.decision_states import SEARCH_TERMS
 from app.core.catalogue import query_products
 
 
-# Layer 1 — Decision state core: what the hair needs right now
-_DECISION_STATE_TERMS = {
-    "repair_first":                 "protein treatment bond repair breakage prevention elasticity restoration",
-    "reset_first":                  "clarifying shampoo remove product and sebum residue deep cleanse",
-    "scalp_calm_first":             "sensitive scalp soothing gentle cleanser anti-inflammatory fragrance free",
-    "climate_control_first":        "anti-humectant glycerin free humidity resistant frizz shield strong hold",
-    "hold_and_definition_first":    "strong hold curl gel definition frizz control cast method curl keeper",
-    "reinforce_current_routine":    "curl care moisture balance maintenance scalp health",
-    "simplify_and_reduce_friction": "lightweight leave-in simple routine easy curl care moisture",
-    "balanced_routine_first":       "curl care leave-in moisturiser styler hydration definition maintenance",
-}
+# Layer 1 — Decision state core: what the hair needs right now. The words for
+# each state live in app/chat/knowledge/decision_states.py (SEARCH_TERMS).
 
 # Layer 2 — Active signal terms: what the user is experiencing
 _SIGNAL_TERMS = {
@@ -67,7 +59,7 @@ _TEXTURE_TERMS = {
 def build_product_query(decision_state: str, active_signals: list, filters) -> str:
     parts = []
 
-    layer1 = _DECISION_STATE_TERMS.get(decision_state, "curl care moisturiser")
+    layer1 = SEARCH_TERMS.get(decision_state, "curl care moisturiser")
     parts.append(layer1)
 
     for signal in active_signals:

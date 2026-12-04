@@ -19,7 +19,7 @@ in `app/chat/tools/`:
 | 1 | `get_history/` | The profile, and what the session remembers: past signals, past decision states, the pending question |
 | 2 | `detect_signals/` | The signal detector and the intent detector |
 | 3 | `generate_thesis/` | The thesis step, which can ask one question |
-| 4 | `build_strategy/` | The decision engine (Rita's rules) |
+| 4 | `build_strategy/` | The decision engine (Mrs Eve's rules) |
 | 5 | `delivery_plan/` | The JTE delivery plan |
 | 6 | `search_products/` | The product search and the stock check |
 | 7 | `compose_response/` | The reply writer |

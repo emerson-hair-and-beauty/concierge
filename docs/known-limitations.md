@@ -36,7 +36,7 @@ where it lives.
   `app/chat/pipeline.py`.
 - The indexer never builds a `chelating` flag. The old flag check was dead code.
   The chelating product list is a short list of one: Kinky-Curly Come Clean.
-  Eve plans a "Chelating" column in the product matrix. Until then, a second
+  Mrs Eve plans a "Chelating" column in the product matrix. Until then, a second
   chelating product needs a new entry in `_CHELATING_PRODUCTS`.
 - The repair first-choice list is two products. The repair query filter covers
   only `Deep Conditioner` and `Treatment` categories. Other repair products
@@ -46,7 +46,7 @@ where it lives.
   removes it with no replacement.
 - Scenario 5 (thick 4C, breakage) gets a protein flag from the fragility
   texture modifier, not from damage. The fix plan allows a moisture-protein
-  balance here, but this is worth a check with Rita.
+  balance here, but this is worth a check with Mrs Eve.
 
 ## Session memory limits
 

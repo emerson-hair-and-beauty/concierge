@@ -24,28 +24,12 @@ from app.chat.models import (
     EnvironmentalContext,
     ProfileState,
 )
-from app.chat.tools.compose_response.response_composer import _DECISION_EXPLANATIONS
+from app.chat.knowledge.decision_states import RIVAL_PATHS, THESIS_PATHS, WRITER_NOTES
 
 THESIS_CLARIFY = os.getenv("THESIS_CLARIFY", "1") == "1"
 MAX_QUESTIONS = 2
 
-# Engine paths that name a cause, so the concierge can test them with a question.
-# reinforce_current_routine and simplify_and_reduce_friction do not name a cause:
-# when the engine picks one of them, the concierge gives advice without a question.
-THESIS_PATHS = {
-    "repair_first":              "damage: weak, broken, or overworked hair (heat, colour, tension, rough handling)",
-    "reset_first":               "buildup: product, oil, or hard water residue that sits on the hair or scalp",
-    "scalp_calm_first":          "a sensitive scalp: the scalp reacts to products, friction, or the wash routine",
-    "hold_and_definition_first": "hold: the styling products or method do not hold the curl",
-    "climate_control_first":     "climate: humidity, heat, or air conditioning works against the hair",
-    "balanced_routine_first":    "routine balance: the wash, moisture, and styling steps are out of balance",
-}
-
-# Rivals are the paths that the guest's answer can move the engine to. The signal
-# step turns the chat into these paths. Climate and routine balance come only from
-# the saved profile and the weather, so an answer in the chat cannot move the engine
-# there. A question about them cannot change the advice.
-RIVAL_PATHS = ("repair_first", "reset_first", "scalp_calm_first", "hold_and_definition_first")
+# THESIS_PATHS and RIVAL_PATHS live in app/chat/knowledge/decision_states.py.
 
 # Questions asked in a row for each session. The count goes back to 0 when the
 # concierge gives advice. It lives in memory, like the advisor chat history.
@@ -157,7 +141,7 @@ def build_prompt(
     return _PROMPT.format(
         thesis_path=thesis_path,
         thesis_plain=THESIS_PATHS.get(thesis_path, "no cause found yet. If the guest names symptoms, decision is \"advise\""),
-        thesis_notes=_DECISION_EXPLANATIONS.get(thesis_path, "") if thesis_path in THESIS_PATHS else "(none)",
+        thesis_notes=WRITER_NOTES.get(thesis_path, "") if thesis_path in THESIS_PATHS else "(none)",
         rivals=rivals,
         texture=profile.texture_label,
         porosity=profile.porosity,

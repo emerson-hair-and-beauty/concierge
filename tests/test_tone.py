@@ -12,6 +12,7 @@ import unittest
 
 from scripts.review import prompt_version
 from scripts.review import tone_judge, tone_rules
+from app.chat.knowledge.decision_states import WRITER_NOTES
 from app.chat.tools.compose_response import response_composer
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts" / "review"))
@@ -248,7 +249,7 @@ class PromptVersionTests(unittest.TestCase):
         self.assertEqual(flat["block:voice_block"], response_composer._VOICE_BLOCK)
         self.assertEqual(
             flat["decision_explanations:reset_first"],
-            response_composer._DECISION_EXPLANATIONS["reset_first"],
+            WRITER_NOTES["reset_first"],
         )
 
     def test_a_snapshot_survives_a_round_trip_through_json(self):

@@ -59,8 +59,9 @@ Supporting subsystems:
   that connects Klaviyo customer exports to signal detection.
 - [`docs/testing.md`](docs/testing.md) — what is actually tested, and how to
   run it.
-- [`docs/ROADMAP.md`](docs/ROADMAP.md) — environmental factors (hard water,
-  sweat) and the alerts pipeline.
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — the features planned for later, and
+  the record of the environmental factors (hard water, sweat) and the alerts
+  pipeline.
 - [`docs/TONE_HANDOFF.md`](docs/TONE_HANDOFF.md) — the narrative history of
   the tone system: what broke, what was learned, and why.
 - [`docs/PUSH_NOTIFICATIONS_SETUP.md`](docs/PUSH_NOTIFICATIONS_SETUP.md) — web
@@ -91,11 +92,12 @@ app/
     models.py       the data models of the chat
     turn_record.py  the record of each turn (Supabase `executions` table)
     product_cards.py  the products that the reply names, shaped for the website
+    knowledge/      Mrs Eve's rules as data: one entry for each decision state
     tools/          one folder for each tool of the chat:
       get_history/       1  profile, and the session memory (signals, states, questions)
       detect_signals/    2  signal detector and intent detector
       generate_thesis/   3  thesis step (one question when the cause is unclear)
-      build_strategy/    4  decision engine (Rita's rules)
+      build_strategy/    4  decision engine (Mrs Eve's rules)
       delivery_plan/     5  JTE delivery plan
       search_products/   6  product search and stock check
       compose_response/  7  reply writer
@@ -110,7 +112,7 @@ app/
 scripts/            tools that you run by hand
   catalogue/        index and merge the product matrix, the Emerson blog corpus
   replay/           replay real sessions
-  review/           Rita's reviews: the scripts, the word checks, the reply judge
+  review/           Mrs Eve's reviews: the scripts, the word checks, the reply judge
   phase1/           Phase 1 checks
   enrichment/       WhatsApp enrichment for Klaviyo
   sql/              table definitions for Supabase
