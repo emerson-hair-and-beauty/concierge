@@ -1,15 +1,17 @@
-"""Download Emerson blog articles and create Simasia's on-brand text corpus.
+"""Download the Emerson blog posts into the blog copy that the evidence reader reads.
 
 Usage:
     python scripts/catalogue/build_emerson_simasia_corpus.py
 
-The generated file intentionally contains the source URL above each article so
-the training material remains auditable and can be refreshed at any time.
+The file keeps the link above each post, so each finding can be traced to its
+post. Run the script again when Emerson publishes new posts. It makes no model
+calls. app/chat/knowledge/blog.py reads the file.
 """
 
 from __future__ import annotations
 
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urljoin
@@ -22,12 +24,23 @@ BASE_URL = "https://www.emersonhairandbeauty.com"
 BLOG_URL = f"{BASE_URL}/blogs/news"
 OUTPUT_PATH = Path("data/simasia/emerson_blog_corpus.txt")
 USER_AGENT = "concierge-simasia-corpus-builder/1.0"
+# The shop closes connections when many requests arrive at once (5 December
+# 2026), so the script sends two at a time and tries a dropped one again.
+WORKERS = 2
+ATTEMPTS = 4
 
 
 def fetch(url: str) -> str:
     request = Request(url, headers={"User-Agent": USER_AGENT})
-    with urlopen(request, timeout=30) as response:
-        return response.read().decode("utf-8", errors="replace")
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            with urlopen(request, timeout=30) as response:
+                return response.read().decode("utf-8", errors="replace")
+        except (ConnectionError, TimeoutError) as error:
+            if attempt == ATTEMPTS:
+                raise RuntimeError(f"Could not download {url} after {ATTEMPTS} attempts: {error}") from error
+            print(f"  {url}: {error}. Trying again in {2 ** attempt} seconds.")
+            time.sleep(2 ** attempt)
 
 
 def article_urls() -> list[str]:
@@ -48,7 +61,7 @@ def article_urls() -> list[str]:
     print(f"Found {last_page} blog index page(s).")
 
     urls = urls_from_html(first_page)
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
         pages = executor.map(lambda page: fetch(f"{BLOG_URL}?page={page}"), range(2, last_page + 1))
         for html in pages:
             urls.update(urls_from_html(html))
@@ -69,7 +82,7 @@ def extract_article(url: str) -> str:
 def main() -> None:
     urls = article_urls()
     print(f"Found {len(urls)} article(s). Extracting prose.")
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
         texts = list(executor.map(extract_article, urls))
     articles = [f"Source: {url}\n\n{text}" for url, text in zip(urls, texts)]
 
