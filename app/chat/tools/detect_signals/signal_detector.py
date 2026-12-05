@@ -43,7 +43,7 @@ clarified_recently: The guest reports already using a clarifying, detox, or deep
 
 chelated_recently: The guest reports already using a chelating shampoo or a hard-water wash and the current issue remains. A chelating wash removes mineral deposits. Do not set this for a clarifying or detox wash.
 
-mineral_buildup: Clear evidence points specifically to mineral deposits from hard water or pool water. Do not infer minerals from dryness, roughness, or GCC residence alone.
+mineral_buildup: Clear evidence points specifically to mineral deposits from hard water or pool water. Do not infer minerals from dryness, roughness, or where the guest lives alone.
 
 Conversation:
 {conversation}

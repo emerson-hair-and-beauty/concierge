@@ -23,7 +23,7 @@ class DetectorPromptRulesTests(unittest.TestCase):
         self.assertIn("clarified_recently", DETECTION_PROMPT)
         self.assertIn("chelated_recently", DETECTION_PROMPT)
         self.assertIn("mineral_buildup", DETECTION_PROMPT)
-        self.assertIn("Do not infer minerals from dryness, roughness, or GCC residence alone", DETECTION_PROMPT)
+        self.assertIn("Do not infer minerals from dryness, roughness, or where the guest lives alone", DETECTION_PROMPT)
 
     def test_clarifying_and_chelating_are_distinct_jobs(self):
         self.assertIn("A clarifying wash removes product and sebum residue", DETECTION_PROMPT)

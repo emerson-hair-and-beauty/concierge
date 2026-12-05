@@ -185,6 +185,9 @@ class AdviceTurnTests(unittest.TestCase):
     def test_the_model_reads_the_situation_with_labels(self):
         first = self.result["seen"][0]
         self.assertIn("MRS EVE'S DECISION STATES", first[0]["content"])
+        self.assertIn("FACTS THE SITUATION GIVES ARE KNOWN", first[0]["content"])
+        self.assertNotIn("Every guest lives in the UAE", first[0]["content"])
+        self.assertNotIn("hard water where they live: unknown", first[1]["content"])
         self.assertIn("[R1]", first[1]["content"])
         self.assertIn('the guest: "my hair feels waxy"', first[1]["content"])
         self.assertIn("- porosity: unknown", first[1]["content"])

@@ -167,7 +167,28 @@ def get_water_hardness(country: str, has_filtration: bool = False) -> str:
         "bahrain", "bh",
     }
 
-    if country.strip().lower() in gcc_countries:
+    # A guest often saves a city, not a country. Resolve the cities of the
+    # countries above, so "Dubai" gives the same answer as "UAE".
+    gcc_cities = {
+        "dubai": "uae",
+        "abu dhabi": "uae",
+        "sharjah": "uae",
+        "ajman": "uae",
+        "ras al khaimah": "uae",
+        "fujairah": "uae",
+        "umm al quwain": "uae",
+        "riyadh": "saudi arabia",
+        "jeddah": "saudi arabia",
+        "muscat": "oman",
+        "doha": "qatar",
+        "kuwait city": "kuwait",
+        "manama": "bahrain",
+    }
+
+    key = country.strip().lower()
+    key = gcc_cities.get(key, key)
+
+    if key in gcc_countries:
         return "hard"
 
     # Country alone is not enough to classify water outside the regions we

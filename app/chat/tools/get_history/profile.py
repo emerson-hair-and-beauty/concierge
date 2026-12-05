@@ -7,6 +7,7 @@ lives here, not in the web layer, so business code never imports from a route fi
 from typing import Dict, List, Set, Tuple
 
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
+from app.core.config import DEFAULT_COUNTRY
 from app.core.environment import get_water_hardness
 
 # The profile fields that build_profile() fills with a default when the guest
@@ -83,13 +84,14 @@ def build_profile(metadata: Dict) -> ProfileState:
 
 
 def build_environment_context(metadata: Dict) -> EnvironmentalContext:
-    """Hard water only, for v1 — classifying live weather into the
-    low/medium/high bands EnvironmentalContext expects needs a mapping this
-    pass doesn't build (see the plan's note on this). humidity_level /
-    heat_stress stay None, which the decision engine already treats as
-    "not a high-humidity context" rather than erroring.
+    """Where the guest lives, and the water there, from data, not from a prompt.
+
+    A guest with no saved location gets DEFAULT_COUNTRY (app/core/config.py).
+    When Emerson serves more countries, the guest's own saved location decides.
+    Water hardness that the code cannot work out stays unknown, so the model
+    sees no made-up fact.
     """
-    location = metadata.get("location")
-    if not location:
-        return EnvironmentalContext()
-    return EnvironmentalContext(hard_water=get_water_hardness(location) == "hard")
+    country = (metadata.get("location") or "").strip() or DEFAULT_COUNTRY
+    hardness = get_water_hardness(country)
+    hard_water = True if hardness == "hard" else (False if hardness == "soft" else None)
+    return EnvironmentalContext(country=country, hard_water=hard_water)

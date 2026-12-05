@@ -57,6 +57,7 @@ class SessionSignal(BaseModel):
 
 class EnvironmentalContext(BaseModel):
     """External stressors from weather, water quality, etc. Built by environmental service."""
+    country: Optional[str] = None           # where the guest lives, e.g. "UAE"
     humidity_level: Optional[str] = None    # low / medium / high
     heat_stress: Optional[str] = None       # low / high
     hard_water: Optional[bool] = None

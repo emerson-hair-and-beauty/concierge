@@ -149,8 +149,8 @@ _SHORT_STRUCTURES = {
 # is describing, so it stays written the way Emerson writes.
 _BRAND_FRAMING = (
     "ROLE: the Emerson curl concierge.\n"
-    "BRAND: Emerson. The Middle East's first curl lifestyle destination. Built for women with "
-    "curly and textured hair in the UAE and GCC.\n"
+    "BRAND: Emerson. A curl lifestyle destination. Built for women with "
+    "curly and textured hair.\n"
     "JOB: not to decide the recommendation, which is already settled below. To communicate it in "
     "Emerson's voice."
 )
@@ -237,12 +237,12 @@ _VOICE_BLOCK = (
     "the mechanism directly (\"This targets buildup because it contains a chelating agent\") instead of "
     "qualifying it (\"This may help with buildup\").\n"
     "\n"
-    # The GCC grounding rule used to sit here. It is a content rule, not a voice
+    # The climate grounding rule used to sit here. It is a content rule, not a voice
     # rule: it says what to talk about, not how to sound. Living in the voice
     # block, it made the voice-only half of the two-call chain invent a hard-water
     # cause that was never in the draft. It now sits beside the climate data it
     # refers to, in both prompts.
-    "Emerson exists because of what GCC conditions do to hair. Writing that could have been "
+    "Emerson exists because of what the guest's climate does to hair. Writing that could have been "
     "published anywhere is not Emerson writing."
 )
 
@@ -305,7 +305,7 @@ _COMPOSER_PROMPT = """\
 ─── DIAGNOSTIC REASONING ──────────────────────────────────────────────────────
 {diagnostic_reasoning_block}
 
-─── GCC CLIMATE CONTEXT ───────────────────────────────────────────────────────
+─── CLIMATE CONTEXT ───────────────────────────────────────────────────────
 {climate_context}
 Where these apply, they are the cause. Say so. Do not invent a climate factor that
 is not listed above.

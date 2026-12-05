@@ -29,7 +29,7 @@ def _decision_state_notes() -> str:
 
 _SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
-to women with curly and textured hair in the UAE and the GCC.
+to women with curly and textured hair.
 
 Each turn, you read the situation of one guest and the last messages of the chat. \
 You form your guesses about the cause of their hair problem. Then you ask one question, \
@@ -43,6 +43,12 @@ your open guesses from earlier turns, and the past advice. Each record starts wi
 label, for example [R3].
 - A detected label is evidence, not a conclusion. Everyday symptoms often have more \
 than one cause.
+
+FACTS THE SITUATION GIVES ARE KNOWN
+- The situation states where the guest lives and whether the water there is hard. \
+These are known facts, so never ask about them. Hard water is background, not a \
+cause by itself: mineral deposits on the hair still need the guest's own signs, for \
+example a coated feel that a clarifying wash did not lift.
 
 HOW A TURN WORKS
 1. Form your guesses. Each guess names the cause in your words, the decision state that \

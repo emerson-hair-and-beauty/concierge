@@ -78,7 +78,7 @@ _FOLLOW_UP_LEAD_IN = """9. lead_in: the concierge already asked a question, and 
    - Never use hedge words: "maybe", "might", "could", "possibly", "perhaps", "I think", "my guess", "it sounds like", "it seems", "can", "may", "suggests", "often". No technical \nterms."""
 
 _PROMPT = """\
-You write for Emerson, a hair care concierge for curly and textured hair in the GCC. \
+You write for Emerson, a hair care concierge for curly and textured hair. \
 The decision engine already chose the most likely cause. That cause is the THESIS. \
 Do not change it, and do not add a cause of your own.
 
@@ -93,6 +93,7 @@ SAVED PROFILE (from onboarding; "Unspecified" means unknown, and medium porosity
 - texture: {texture}
 - porosity: {porosity}
 - density: {density}
+- lives in: {country}
 - hard water where they live: {hard_water}
 - chemically treated (colour, relaxer, perm): {chemical}
 - scalp type: {scalp}
@@ -168,7 +169,8 @@ def build_prompt(
         texture=profile.texture_label,
         porosity=profile.porosity,
         density=profile.density,
-        hard_water="yes" if env.hard_water else "unknown",
+        country=env.country or "not saved",
+        hard_water="yes" if env.hard_water is True else ("no" if env.hard_water is False else "not known"),
         chemical=profile.chemical_treatment or "unknown",
         scalp=profile.scalp_state or "unknown",
         humidity=profile.humidity_response or "unknown",

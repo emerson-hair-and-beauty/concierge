@@ -65,7 +65,7 @@ class Evidence:
 
 _SYSTEM = """\
 You read the Emerson blog to find evidence for one question about a guest's hair. \
-Emerson sells curl care in the UAE and the GCC, and its blog teaches curl care.
+Emerson sells curl care, and its blog teaches curl care.
 
 You get the question, the guesses to test, and the list of posts. Open each post \
 whose title can bear on the question with read_post. You can open several posts at \

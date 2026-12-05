@@ -133,14 +133,22 @@ def describe_situation(
         ("OPEN GUESSES (not established)", group("hypothesis")),
         ("PAST ADVICE", group("advice")),
     ]
-    this_turn = [f"- hard water where they live: {'yes' if env.hard_water else 'unknown'}"]
+    # The situation shows where the guest lives and the water there, both from
+    # data (build_environment_context). The prompt names no country, so a value
+    # the code does not know is left out instead of shown as "unknown": that
+    # made the model ask about the water (live run, 5 December 2026).
+    this_turn = []
+    if env.country:
+        this_turn.append(f"- lives in: {env.country}")
+    if env.hard_water is not None:
+        this_turn.append(f"- hard water where they live: {'yes' if env.hard_water else 'no'}")
     if env.humidity_level:
         this_turn.append(f"- humidity: {env.humidity_level}")
     if intent:
         this_turn.append(
             f"- intent: {intent.journey_state}, feels {intent.emotional_state}, friction {intent.friction_score}"
         )
-    sections.append(("THIS TURN", this_turn))
+    sections.append(("THIS TURN", this_turn or ["- nothing new"]))
     return "\n\n".join(f"{title}:\n" + "\n".join(lines) for title, lines in sections)
 
 

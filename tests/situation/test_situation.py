@@ -189,3 +189,19 @@ class BlogSupportTests(unittest.TestCase):
                         source="loop_model", based_on=["blog:curl-detox-guide"])
         text = read.describe_situation([guess], PROFILE, set(), EnvironmentalContext(), labelled=True)
         self.assertIn("Guess: buildup (rests on blog:curl-detox-guide)", text)
+
+
+class WaterTests(unittest.TestCase):
+    def test_water_that_the_code_does_not_know_is_not_shown_as_unknown(self):
+        # The country and the water come from data, not from a prompt. A value
+        # the code does not know is left out; "unknown" made the model ask
+        # about the water (live run, 5 December 2026).
+        text = read.describe_situation([], PROFILE, set(), EnvironmentalContext())
+        self.assertNotIn("hard water", text)
+        self.assertIn("THIS TURN:\n- nothing new", text)
+
+    def test_the_country_and_water_come_from_the_environment(self):
+        env = EnvironmentalContext(country="UAE", hard_water=True)
+        text = read.describe_situation([], PROFILE, set(), env)
+        self.assertIn("- lives in: UAE", text)
+        self.assertIn("- hard water where they live: yes", text)

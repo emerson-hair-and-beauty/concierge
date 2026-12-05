@@ -73,7 +73,7 @@ DECISION_STATES: dict[str, DecisionState] = {
     ),
     "climate_control_first": DecisionState(
         writer_notes=(
-            "CAUSE: the GCC climate is working against their results.\n"
+            "CAUSE: the guest's climate is working against their results.\n"
             "  humidity: cuticle swells, curl pattern lifts apart, frizz\n"
             "  air conditioning: dehydrates with no visible frizz\n"
             "  heat: speeds evaporation\n"
