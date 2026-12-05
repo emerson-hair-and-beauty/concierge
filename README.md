@@ -172,6 +172,9 @@ data/               recorded outputs and source data
    CONCIERGE_ENGINE=fixed     # optional: "fixed" (default) or "loop"
    LOOP_MODEL=o3              # optional: the loop model
    LOOP_EFFORT=low            # optional: the loop model's reasoning effort
+   EVIDENCE_MODEL=gpt-4.1-mini  # optional: the model that reads the blog
+   LLM_LOG_FILE=              # optional, local only: log every model call to this file.
+                              # The lines hold the guests' words, so never set it on Render.
    WEATHER_API_KEY=
    OPEN_WEATHER_API_KEY=
    VAPID_PRIVATE_KEY=

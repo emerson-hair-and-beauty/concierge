@@ -161,3 +161,6 @@ data/baselines/
 
 # Focus-group transcripts. They hold guest names and emails.
 data/focus_group_*
+
+# Live loop runs (scripts/replay/live_loop.py): every model call, logged locally.
+data/loop_runs/

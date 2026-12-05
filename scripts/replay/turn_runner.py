@@ -12,6 +12,7 @@ import io
 import json
 import uuid
 from collections import defaultdict
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, SituationRecord, TurnContext
@@ -24,25 +25,52 @@ HISTORY_LIMIT = 10
 
 
 class MemoryStore:
-    """Stands in for signal_events, decision_state_events and situation_records during a replay."""
+    """Stands in for signal_events, decision_state_events, situation_records and the
+    turn records during a replay."""
 
     def __init__(self) -> None:
         self.signals: dict[str, set[str]] = defaultdict(set)
         self.states: dict[str, set[str]] = defaultdict(set)
         self.records: list[SituationRecord] = []
+        # The status of each turn of a chat, oldest first, for the question count of the loop.
+        self.turn_statuses: dict[str, list[str]] = defaultdict(list)
 
     def get_active_records(self, customer_id: str) -> list[SituationRecord]:
         return [r for r in self.records if r.customer_id == customer_id and r.status == "active"]
 
-    def add_records(self, records: list[SituationRecord]) -> None:
-        for record in records:
-            self.records.append(record.model_copy(update={"id": str(uuid.uuid4())}))
+    def add_records(self, records: list[SituationRecord]) -> list[SituationRecord]:
+        # Like the database, give each record an id and a time, and return the saved records.
+        saved = [r.model_copy(update={"id": str(uuid.uuid4()), "created_at": datetime.now(timezone.utc)})
+                 for r in records]
+        self.records.extend(saved)
+        return saved
 
-    def supersede_records(self, old_ids: list[str], new_record: SituationRecord) -> None:
-        self.add_records([new_record.model_copy(update={"supersedes_id": old_ids[-1]})])
+    def _mark_superseded(self, old_ids: list[str]) -> None:
         for i, record in enumerate(self.records):
             if record.id in old_ids:
                 self.records[i] = record.model_copy(update={"status": "superseded"})
+
+    def supersede_records(self, old_ids: list[str], new_record: SituationRecord) -> list[SituationRecord]:
+        saved = self.add_records([new_record.model_copy(update={"supersedes_id": old_ids[-1]})])
+        self._mark_superseded(old_ids)
+        return saved
+
+    def replace_records(self, old_ids: list[str], new_records: list[SituationRecord]) -> list[SituationRecord]:
+        saved = self.add_records(new_records)
+        self._mark_superseded(old_ids)
+        return saved
+
+    def record_turn(self, session_id: str, status: str) -> None:
+        """Keep the status of a finished turn, as the `executions` table would."""
+        self.turn_statuses[session_id].append(status)
+
+    def count_questions_in_a_row(self, session_id: str, look_back: int = 5) -> int:
+        count = 0
+        for status in reversed(self.turn_statuses[session_id][-look_back:]):
+            if status != "clarification":
+                break
+            count += 1
+        return count
 
     def get_logged_signals(self, session_id: str) -> list[str]:
         return sorted(self.signals[session_id])
@@ -67,8 +95,10 @@ class MemoryStore:
              patch.object(write, "log_decision_state", self.log_decision_state), \
              patch.object(write, "save_answer", lambda *a, **k: None), \
              patch.object(read, "get_active_records", self.get_active_records), \
+             patch.object(read, "count_questions_in_a_row", self.count_questions_in_a_row), \
              patch.object(write, "add_records", self.add_records), \
-             patch.object(write, "supersede_records", self.supersede_records):
+             patch.object(write, "supersede_records", self.supersede_records), \
+             patch.object(write, "replace_records", self.replace_records):
             yield
 
 

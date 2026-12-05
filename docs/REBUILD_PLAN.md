@@ -1403,6 +1403,30 @@ still uses the fixed plan.
 - The new loop tests use a fake model. A test broke the loop on purpose in six
   places, and the tests caught each break. 288 offline tests pass.
 
+**The live run (5 December 2026).** `scripts/replay/live_loop.py` ran the loop
+on the three focus-group cases, two turns each, with the real models and no
+Supabase writes. `LLM_LOG_FILE` logged every model call, and the script wrote a
+transcript to `data/loop_runs/` (not in git). It cost about 15 US cents.
+
+- All 6 turns ended with a reply. OpenAI accepted the tool format. The fixed
+  plan never took a turn.
+- A question turn took 5.5 to 8 seconds. An advice turn took 12 to 31 seconds.
+  One `o3` step took 0.9 to 4.8 seconds. The slowest turn waited 17 seconds for
+  its first product search: the first search of a process connects to Pinecone.
+- The low-porosity case: the model asked about clarifying, then about hard
+  water, before it advised anything. It kept only the buildup guess open, and
+  not the low porosity in the profile.
+- The clarified-last-week case: the model asked which wash it was, then advised
+  a chelating wash for Dubai tap water (Come Clean), not a second clarifying
+  wash.
+- The routine case: the model advised a balanced routine, where the engine's
+  own pick was `reinforce_current_routine`, which does not fit a guest who has
+  no routine. It still named one product for each step (step 6 fixes this).
+- The model saved facts with words from the profile, not from the guest. The
+  harness dropped them, as it should.
+- The model never used `retrieve_evidence`. The questions and the replies used
+  dashes, which Emerson's voice does not use.
+
 Still to come in phase 4b:
 
 1. Step 5: the alerts in the harness.

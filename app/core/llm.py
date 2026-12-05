@@ -3,10 +3,15 @@ LLM Provider abstraction.
 Change LLM_PROVIDER in app/.env (or environment) to switch everything:
   LLM_PROVIDER=openai   (default)
   LLM_PROVIDER=gemini
+
+Every model call goes through the public functions of this file. Set
+LLM_LOG_FILE to log each call (see _log_call below).
 """
 import json
 import asyncio
-from typing import AsyncGenerator, Dict, List
+import time
+from datetime import datetime, timezone
+from typing import Any, AsyncGenerator, Awaitable, Dict, List
 
 from app.core.config import LLM_PROVIDER, OPENAI_API_KEY, GEMINI_API_KEY
 
@@ -48,6 +53,44 @@ GEMINI_EMBED_MODEL = "models/gemini-embedding-001"
 
 
 # ---------------------------------------------------------------------------
+# The local log of model calls
+# ---------------------------------------------------------------------------
+
+def _log_call(kind: str, model: str, request: Dict, response: Any, started: float) -> None:
+    """Add one line to LLM_LOG_FILE: the call, the model, the request, the answer, and the time.
+
+    Caution: a line holds the guest's words. Set LLM_LOG_FILE only on your own
+    computer, never on Render. Without it, nothing is logged.
+    scripts/replay/live_loop.py sets it for a live run.
+    """
+    path = os.getenv("LLM_LOG_FILE")
+    if not path:
+        return
+    entry = {
+        "at": datetime.now(timezone.utc).isoformat(),
+        "kind": kind,
+        "model": model,
+        "ms": int((time.monotonic() - started) * 1000),
+        "request": request,
+        "response": response,
+    }
+    with open(path, "a", encoding="utf-8") as log:
+        log.write(json.dumps(entry, ensure_ascii=False, default=str) + "\n")
+
+
+async def _logged(kind: str, model: str, request: Dict, call: Awaitable) -> Any:
+    """Wait for the call, and log it, also when it fails."""
+    started = time.monotonic()
+    try:
+        response = await call
+    except Exception as error:
+        _log_call(kind, model, request, {"error": repr(error)}, started)
+        raise
+    _log_call(kind, model, request, response, started)
+    return response
+
+
+# ---------------------------------------------------------------------------
 # generate_json — structured single-shot call, returns a dict
 # Used by: signal_detector, intent_detector, clarification_generator
 # ---------------------------------------------------------------------------
@@ -60,8 +103,8 @@ READER_PROVIDER = os.getenv("READER_PROVIDER", LLM_PROVIDER)
 
 async def generate_json(prompt: str) -> Dict:
     if READER_PROVIDER == "openai":
-        return await _openai_json(prompt)
-    return await _gemini_json(prompt)
+        return await _logged("generate_json", OPENAI_CHAT_MODEL, {"prompt": prompt}, _openai_json(prompt))
+    return await _logged("generate_json", GEMINI_CHAT_MODEL, {"prompt": prompt}, _gemini_json(prompt))
 
 
 # ---------------------------------------------------------------------------
@@ -80,14 +123,20 @@ THESIS_EFFORT = os.getenv("THESIS_EFFORT", "low")
 
 
 async def generate_reasoning_json(prompt: str, model: str | None = None, effort: str | None = None) -> Dict:
+    model, effort = model or THESIS_MODEL, effort or THESIS_EFFORT
+    return await _logged("generate_reasoning_json", model, {"prompt": prompt, "effort": effort},
+                         _openai_reasoning_json(prompt, model, effort))
+
+
+async def _openai_reasoning_json(prompt: str, model: str, effort: str) -> Dict:
     response = await _openai_client().chat.completions.create(
-        model=model or THESIS_MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": "Respond with valid JSON only."},
             {"role": "user", "content": prompt},
         ],
         response_format={"type": "json_object"},
-        reasoning_effort=effort or THESIS_EFFORT,
+        reasoning_effort=effort,
     )
     return json.loads(response.choices[0].message.content)
 
@@ -117,6 +166,11 @@ async def call_with_tools(
     caller checks it, because a model can write arguments that do not fit.
     `effort` is for a reasoning model; without it, the call uses temperature 0.
     """
+    request = {"messages": messages, "tools": [t["function"]["name"] for t in tools], "effort": effort}
+    return await _logged("call_with_tools", model, request, _openai_tool_step(messages, tools, model, effort))
+
+
+async def _openai_tool_step(messages: List[Dict], tools: List[Dict], model: str, effort: str | None) -> Dict:
     options = {"reasoning_effort": effort} if effort else {"temperature": 0}
     response = await _openai_client().chat.completions.create(
         model=model,
@@ -176,11 +230,23 @@ async def _gemini_json(prompt: str, schema: Dict | None = None) -> Dict:
 
 async def stream_text(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
     if LLM_PROVIDER == "openai":
-        async for chunk in _openai_stream(prompt, temperature):
-            yield chunk
+        model, source = OPENAI_COMPOSER_MODEL, _openai_stream(prompt, temperature)
     else:
-        async for chunk in _gemini_stream(prompt, temperature):
+        model, source = GEMINI_CHAT_MODEL, _gemini_stream(prompt, temperature)
+    started, parts, usage = time.monotonic(), [], None
+    request = {"prompt": prompt, "temperature": temperature}
+    try:
+        async for chunk in source:
+            if chunk.get("type") == "content":
+                parts.append(chunk["content"])
+            elif chunk.get("type") == "token_usage":
+                usage = chunk.get("usage")
             yield chunk
+    except Exception as error:
+        _log_call("stream_text", model, request, {"text": "".join(parts), "error": repr(error)}, started)
+        raise
+    # The log keeps the whole reply as one text, not the pieces of the stream.
+    _log_call("stream_text", model, request, {"text": "".join(parts), "usage": usage}, started)
 
 
 async def _openai_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
@@ -262,9 +328,14 @@ async def _gemini_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerato
 # ---------------------------------------------------------------------------
 
 async def embed(text: str) -> List[float]:
+    started = time.monotonic()
     if LLM_PROVIDER == "openai":
-        return await _openai_embed(text)
-    return await _gemini_embed(text)
+        model, vector = OPENAI_EMBED_MODEL, await _openai_embed(text)
+    else:
+        model, vector = GEMINI_EMBED_MODEL, await _gemini_embed(text)
+    # The log keeps the size of the vector, not its numbers.
+    _log_call("embed", model, {"text": text}, {"dimensions": len(vector)}, started)
+    return vector
 
 
 async def _openai_embed(text: str) -> List[float]:
