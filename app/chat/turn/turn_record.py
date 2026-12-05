@@ -20,10 +20,11 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
+from app.chat.situation.read import EXECUTION_TABLE
 from app.core.resilience import safe_call
 from app.core.supabase import get_supabase
 
-TABLE = "executions"
+TABLE = EXECUTION_TABLE
 
 # Saves that the guest does not wait for. A reference stops the task being
 # collected before it ends.
@@ -76,6 +77,9 @@ class TurnRecorder:
             self.reply_chars += len(content or "")
         elif kind == "token_usage":
             self.token_usage.append({"model": event.get("model"), "usage": event.get("usage")})
+        elif kind == "trace":
+            # The loop sends one trace event for each tool call.
+            self.note("tool_call", content)
         elif kind == "error":
             self.status = "error"
             self.note("error", content)

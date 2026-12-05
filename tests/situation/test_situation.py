@@ -123,3 +123,69 @@ class WriteTests(unittest.TestCase):
     def test_a_failed_write_never_raises(self):
         with patch.object(write, "get_secret_supabase", side_effect=ConnectionError("down")):
             write.add_records([_record()])
+
+
+class LabelTests(unittest.TestCase):
+    def test_the_loop_model_reads_a_label_for_each_record(self):
+        records = [
+            _record(id="obs-1"),
+            _record(id="guess-1", category="hypothesis", field=None, value={"decision_state": "reset_first"},
+                    content="Guess: buildup from heavy butters (decision state reset_first)", quote=None,
+                    source="loop_model", based_on=["obs-1", "gone"]),
+        ]
+        self.assertEqual(read.record_labels(records), {"R1": "obs-1", "R2": "guess-1"})
+        text = read.describe_situation(records, PROFILE, set(), EnvironmentalContext(), labelled=True)
+        self.assertIn('- [R1] this chat: The signal detector set coated_feel to true.', text)
+        # A guess names the labels of the records that it rests on. An id that is not active shows nothing.
+        self.assertIn("[R2] this chat: Guess: buildup from heavy butters (decision state reset_first) (rests on R1)",
+                      text)
+
+    def test_the_detector_reads_no_labels(self):
+        text = read.describe_situation([_record(id="obs-1")], PROFILE, set(), EnvironmentalContext())
+        self.assertNotIn("[R1]", text)
+
+
+class QuestionCountTests(unittest.TestCase):
+    def _count(self, statuses):
+        fake = FakeTable([{"status": s} for s in statuses])
+        with patch.object(read, "get_secret_supabase", lambda: fake):
+            return read.count_questions_in_a_row("chat-1"), fake
+
+    def test_counts_the_questions_in_a_row_from_the_newest_turn(self):
+        count, fake = self._count(["clarification", "clarification", "completed", "clarification"])
+        self.assertEqual(count, 2)
+        self.assertIn(("table", "executions"), fake.calls)
+        self.assertIn(("order", ("started_at",), {"desc": True}), fake.calls)
+
+    def test_an_advice_turn_resets_the_count(self):
+        self.assertEqual(self._count(["completed", "clarification"])[0], 0)
+
+    def test_a_failed_read_counts_no_questions(self):
+        with patch.object(read, "get_secret_supabase", side_effect=ConnectionError("down")):
+            self.assertEqual(read.count_questions_in_a_row("chat-1"), 0)
+
+
+class ReplaceTests(unittest.TestCase):
+    def test_the_new_guesses_replace_the_old_set(self):
+        fake = FakeTable([{**_record(category="hypothesis", field=None, quote=None, source="loop_model").model_dump(
+            mode="json"), "id": "new-1"}])
+        with patch.object(write, "get_secret_supabase", lambda: fake):
+            saved = write.replace_records(["old-1", "old-2"], [_record(category="hypothesis", field=None, quote=None,
+                                                                       source="loop_model")])
+        self.assertEqual([r.id for r in saved], ["new-1"])
+        inserted = next(c[1][0] for c in fake.calls if c[0] == "insert")
+        self.assertNotIn("supersedes_id", inserted[0], "the set replaces the set, not one record")
+        self.assertIn(("in_", ("id", ["old-1", "old-2"]), {}), fake.calls)
+
+    def test_a_save_returns_the_records_with_their_ids(self):
+        fake = FakeTable([{**_record().model_dump(mode="json"), "id": "r-7"}])
+        with patch.object(write, "get_secret_supabase", lambda: fake):
+            self.assertEqual([r.id for r in write.add_records([_record()])], ["r-7"])
+
+
+class BlogSupportTests(unittest.TestCase):
+    def test_a_guess_shows_the_blog_posts_that_it_rests_on(self):
+        guess = _record(id="guess-1", category="hypothesis", field=None, content="Guess: buildup", quote=None,
+                        source="loop_model", based_on=["blog:curl-detox-guide"])
+        text = read.describe_situation([guess], PROFILE, set(), EnvironmentalContext(), labelled=True)
+        self.assertIn("Guess: buildup (rests on blog:curl-detox-guide)", text)

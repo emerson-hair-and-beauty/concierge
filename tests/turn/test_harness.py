@@ -6,7 +6,9 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-from app.chat.models import EnvironmentalContext, Product, ProfileState, SessionSignal, SituationRecord, TurnContext
+from app.chat.models import (
+    EnvironmentalContext, Guess, Product, ProfileState, ReportedFact, SessionSignal, SituationRecord, TurnContext,
+)
 from app.chat.situation import write
 from app.chat.turn import harness
 
@@ -127,3 +129,70 @@ class RememberAdviceTests(unittest.TestCase):
     def test_a_turn_without_a_decision_saves_nothing(self):
         added, _ = _saved(lambda: harness.remember_advice(CTX, None, []))
         self.assertEqual(added, [])
+
+
+class SaveObservationsNowTests(unittest.TestCase):
+    def test_the_loop_gets_the_records_after_the_saves(self):
+        # The loop waits for the saves, so a guess of this turn can rest on this turn's labels.
+        earlier = _earlier("clarified_recently", "I clarified last week", "r1")
+        other = _earlier("hold_loss", "my curls drop", "r2")
+
+        def fake_supersede(old_ids, record):
+            return [record.model_copy(update={"id": "r3"})]
+
+        with patch.object(write, "supersede_records", fake_supersede):
+            records = asyncio.run(harness.save_observations_now(
+                CTX, SessionSignal(), {}, {"clarified_recently": "I never clarified"}, [earlier, other]))
+        self.assertEqual([(r.id, r.field, r.value) for r in records],
+                         [("r2", "hold_loss", True), ("r3", "clarified_recently", False)])
+
+
+def _guesses_saved(guesses, records) -> list:
+    replaced = []
+
+    async def run():
+        harness.remember_guesses(CTX, guesses, records)
+        await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
+
+    with patch.object(write, "replace_records", lambda old_ids, new: replaced.append((old_ids, new))):
+        asyncio.run(run())
+    return replaced
+
+
+class RememberGuessesTests(unittest.TestCase):
+    def test_the_guesses_replace_the_guesses_of_the_turn_before(self):
+        old_guess = SituationRecord(customer_id="guest-1", category="hypothesis", content="Guess: old",
+                                    source="loop_model", id="g1")
+        records = [_earlier("coated_feel", "waxy and coated", "r1"), old_guess]
+        guess = Guess(cause="buildup from heavy butters", decision_state="reset_first", based_on=["R1", "R7"])
+        [(old_ids, new)] = _guesses_saved([guess], records)
+        self.assertEqual(old_ids, ["g1"])
+        self.assertEqual(len(new), 1)
+        # R1 is the coated_feel record. R7 is not a record of the guest, so it is dropped.
+        self.assertEqual((new[0].category, new[0].source, new[0].based_on), ("hypothesis", "loop_model", ["r1"]))
+        self.assertEqual(new[0].content, "Guess: buildup from heavy butters (decision state reset_first)")
+
+    def test_a_turn_without_guesses_keeps_the_old_ones(self):
+        self.assertEqual(_guesses_saved([], [_earlier("coated_feel", "waxy", "r1")]), [])
+
+
+class RememberFactsTests(unittest.TestCase):
+    def test_saves_a_fact_with_the_guest_words(self):
+        fact = ReportedFact(field="products_used", value="co-wash only", quote="I only co-wash")
+        added, _ = _saved(lambda: harness.remember_facts(CTX, [fact], []))
+        self.assertEqual([(r.category, r.field, r.value, r.quote, r.source) for r in added],
+                         [("user_reported_fact", "products_used", "co-wash only", "I only co-wash", "loop_model")])
+
+    def test_skips_a_fact_that_the_guest_did_not_say(self):
+        fact = ReportedFact(field="porosity", value="low", quote="my hair is low porosity")
+        added, superseded = _saved(lambda: harness.remember_facts(CTX, [fact], []))
+        self.assertEqual((added, superseded), ([], []))
+
+    def test_a_new_value_replaces_the_old_one_and_the_same_value_is_saved_once(self):
+        old = SituationRecord(customer_id="guest-1", category="user_reported_fact", field="products_used",
+                              value="shea butter", content="", quote="shea butter", source="loop_model", id="f1")
+        same = ReportedFact(field="products_used", value="Shea butter", quote="I only co-wash")
+        new = ReportedFact(field="products_used", value="co-wash only", quote="I only co-wash")
+        self.assertEqual(_saved(lambda: harness.remember_facts(CTX, [same], [old])), ([], []))
+        _, superseded = _saved(lambda: harness.remember_facts(CTX, [new], [old]))
+        self.assertEqual([(ids, r.value) for ids, r in superseded], [(["f1"], "co-wash only")])

@@ -36,41 +36,71 @@ def _row(record: SituationRecord) -> Dict:
     return record.model_dump(mode="json", exclude_none=True, exclude={"id", "created_at"})
 
 
-def add_records(records: List[SituationRecord]) -> None:
+def _insert(client, rows) -> List[SituationRecord]:
+    """Add the rows, and return them as the database saved them, with their ids.
+
+    The loop needs the ids at once: a guess of the same turn can rest on these records.
+    """
+    response = client.table(read.RECORD_TABLE).insert(rows).execute()
+    return [SituationRecord.model_validate(row) for row in (response.data or [])]
+
+
+def _mark_superseded(client, old_ids: List[str]) -> None:
+    client.table(read.RECORD_TABLE).update({"status": "superseded"}, returning="minimal").in_("id", old_ids).execute()
+
+
+def add_records(records: List[SituationRecord]) -> List[SituationRecord]:
+    """Add the records. Return the saved records, or an empty list when the save fails."""
     if not records:
-        return
-
-    def _write() -> None:
-        get_secret_supabase().table(read.RECORD_TABLE).insert(
-            [_row(r) for r in records], returning="minimal",
-        ).execute()
-
-    safe_call(
-        _write,
-        fallback=None,
+        return []
+    return safe_call(
+        lambda: _insert(get_secret_supabase(), [_row(r) for r in records]),
+        fallback=[],
         source="situation.write.add_records",
         detail=f"Could not save {len(records)} situation records for customer={records[0].customer_id!r}.",
     )
 
 
-def supersede_records(old_ids: List[str], new_record: SituationRecord) -> None:
+def supersede_records(old_ids: List[str], new_record: SituationRecord) -> List[SituationRecord]:
     """Add the new record, then mark the old ones superseded. The old records stay.
 
-    The new record points to the newest of the old ones.
+    The new record points to the newest of the old ones. Return the saved record.
     """
-    def _write() -> None:
+    def _write() -> List[SituationRecord]:
         client = get_secret_supabase()
-        row = _row(new_record.model_copy(update={"supersedes_id": old_ids[-1]}))
-        client.table(read.RECORD_TABLE).insert(row, returning="minimal").execute()
-        client.table(read.RECORD_TABLE).update(
-            {"status": "superseded"}, returning="minimal",
-        ).in_("id", old_ids).execute()
+        saved = _insert(client, _row(new_record.model_copy(update={"supersedes_id": old_ids[-1]})))
+        _mark_superseded(client, old_ids)
+        return saved
 
-    safe_call(
+    return safe_call(
         _write,
-        fallback=None,
+        fallback=[],
         source="situation.write.supersede_records",
         detail=f"Could not supersede situation records {old_ids!r} for customer={new_record.customer_id!r}.",
+    )
+
+
+def replace_records(old_ids: List[str], new_records: List[SituationRecord]) -> List[SituationRecord]:
+    """Add a new set of records in place of an old set, for example this turn's guesses.
+
+    No new record points to one old record, because the set replaces the set
+    (docs/REBUILD_PLAN.md, section 5.3). Return the saved records.
+    """
+    if not new_records:
+        return []
+
+    def _write() -> List[SituationRecord]:
+        client = get_secret_supabase()
+        saved = _insert(client, [_row(r) for r in new_records])
+        if old_ids:
+            _mark_superseded(client, old_ids)
+        return saved
+
+    return safe_call(
+        _write,
+        fallback=[],
+        source="situation.write.replace_records",
+        detail=f"Could not replace situation records {old_ids!r} for customer={new_records[0].customer_id!r}.",
     )
 
 

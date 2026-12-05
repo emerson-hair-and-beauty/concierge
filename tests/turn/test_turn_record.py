@@ -77,3 +77,13 @@ class TurnRecorderTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopTraceTests(unittest.TestCase):
+    def test_each_tool_call_of_the_loop_is_a_step_of_the_turn(self):
+        recorder = TurnRecorder("u1", "s1", engine="loop")
+        recorder.observe({"type": "trace", "content": {"tool": "build_strategy", "ms": 3, "status": "blocked"}})
+        record = recorder.finish()
+        self.assertEqual(record["engine"], "loop")
+        self.assertEqual([(a["action_type"], a["output"]["status"]) for a in record["actions"]],
+                         [("tool_call", "blocked")])

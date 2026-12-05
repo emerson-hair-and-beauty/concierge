@@ -1,0 +1,363 @@
+"""The loop: the model calls the tools, and code keeps the limits.
+
+app/chat/turn/loop.py and loop_calls.py. The loop model is a fake that returns
+a fixed list of tool calls. The detectors, the writer, the product search and
+the database are fakes too, and the fixed plan is a fake that only marks that
+it took the turn. No model, database or network is called.
+"""
+import asyncio
+import contextlib
+import copy
+import io
+import itertools
+import json
+import unittest
+from unittest.mock import patch
+
+from app.chat.models import EnvironmentalContext, ProfileState, TurnContext
+from app.chat.situation import read, write
+from app.chat.tools.compose_response import response_composer
+from app.chat.tools.detect_signals import intent_detector, signal_detector
+from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
+from app.chat.tools.retrieve_evidence.reader import CheckedFinding, Evidence
+from app.chat.tools.search_products import search, stock_check
+from app.chat.turn import loop
+from app.chat.turn.turn_record import TurnRecorder
+from tests.fakes import FakeDatabase
+
+# The guest never gave the texture or the porosity, so the profile holds defaults.
+PROFILE = ProfileState(texture_type="3B", texture_label="Unspecified", porosity="medium", density="medium")
+UNKNOWN = {"texture_type", "porosity"}
+
+CATALOGUE = [
+    {"id": "p-detox", "score": 0.9, "content": "Curl Detox Clarifying Shampoo: lifts product residue.", "metadata": {
+        "name": "Curl Detox Clarifying Shampoo", "brand": "Emerson Lab", "category": "Detox",
+        "flags": [], "hold": "none", "sku": "EL-DTX-1"}},
+    {"id": "p-gel", "score": 0.7, "content": "Strong Hold Curl Gel: a firm cast.", "metadata": {
+        "name": "Strong Hold Curl Gel", "brand": "Emerson Lab", "category": "Styler",
+        "flags": [], "hold": "strong", "sku": "EL-GEL-1"}},
+]
+
+INTENT = {"journey_state": "diagnosing", "intent_clarity": "high", "confidence_level": "unsure",
+          "friction_score": "low", "emotional_state": "neutral", "reasoning": "names a problem"}
+COATED = {"coated_feel": True, "confidence_score": 0.8, "evidence_quote": "waxy",
+          "quotes": {"coated_feel": "my hair feels waxy"}}
+NOTHING = {"confidence_score": 0.3}
+MESSAGES = [{"role": "user", "content": "My hair feels waxy and I use shea butter every wash."}]
+
+HANDOVER = {"situation": "Waxy hair and shea butter every wash.", "acting_on": "buildup from heavy butters"}
+GUESS = {"cause": "buildup from heavy butters", "decision_state": "reset_first", "based_on": ["R1"]}
+QUESTION = {"mode": "ask", "question": "You said your hair feels waxy. Do you clarify?",
+            "options": ["Yes, often", "No, never"], "guesses": [GUESS]}
+ADVICE = {"mode": "advise", "handover": HANDOVER, "guesses": [GUESS]}
+
+# What the fake evidence reader finds: one finding, from one of the two posts that it read.
+EVIDENCE = Evidence(
+    findings=[CheckedFinding(
+        post_id="blog:curl-detox-guide", point="Heavy butters build up.", quote="heavy butters build up",
+        guess="buildup from heavy butters", bearing="supports",
+        url="https://www.emersonhairandbeauty.com/blogs/news/curl-detox-guide", date="2025-03-01",
+    )],
+    posts_read=["blog:curl-detox-guide", "blog:hair-porosity-curly-hair-routine"],
+    not_covered=["how often to detox"],
+)
+
+
+def call(name: str, **arguments) -> dict:
+    return {"name": name, "arguments": json.dumps(arguments)}
+
+
+async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES) -> dict:
+    """Run one loop turn. `script` gives the tool calls of each model step."""
+    db = FakeDatabase("chat-1", rows or {})
+    seen, prompts = [], []
+    steps = iter(script)
+
+    async def fake_model(model_messages, tools):
+        seen.append(copy.deepcopy(model_messages))
+        calls = next(steps)
+        return {"content": None, "usage": {},
+                "tool_calls": [dict(c, id=f"call-{len(seen)}-{n}") for n, c in enumerate(calls)]}
+
+    async def fake_generate_json(prompt):
+        if "Signal Definitions:" in prompt:
+            return copy.deepcopy(signals)
+        if "Signals to reason against:" in prompt:
+            return {}
+        return copy.deepcopy(INTENT)
+
+    async def fake_stream(prompt, temperature=0.1):
+        prompts.append(prompt)
+        for part in ["Start with the ", "Curl Detox Clarifying Shampoo", " this week."]:
+            yield {"type": "content", "content": part}
+        yield {"type": "token_usage", "model": "fake-writer", "usage": {"prompt_tokens": 10}}
+
+    async def fake_query_products(query_text, top_k=5, filter=None):
+        return {"products": copy.deepcopy(CATALOGUE)}
+
+    async def fake_in_stock(products):
+        return products
+
+    async def fake_reader(question, guesses):
+        return copy.deepcopy(EVIDENCE)
+
+    async def fake_fixed_plan(ctx, recorder=None):
+        yield json.dumps({"type": "fallback", "content": "the fixed plan took the turn"}) + "\n"
+
+    ctx = TurnContext("guest-1", "chat-1", messages, PROFILE, EnvironmentalContext(),
+                      unknown_profile_fields=set(UNKNOWN), execution_id="turn-1")
+    recorder = TurnRecorder("guest-1", "chat-1", engine="loop")
+    events = []
+    with contextlib.ExitStack() as stack:
+        for module in (read, write):
+            stack.enter_context(patch.object(module, "get_supabase", lambda: db))
+            stack.enter_context(patch.object(module, "get_secret_supabase", lambda: db))
+        stack.enter_context(patch.object(loop, "call_with_tools", model or fake_model))
+        stack.enter_context(patch.object(loop, "run_fixed_plan", fake_fixed_plan))
+        stack.enter_context(patch.object(signal_detector, "generate_json", fake_generate_json))
+        stack.enter_context(patch.object(intent_detector, "generate_json", fake_generate_json))
+        stack.enter_context(patch.object(response_composer, "stream_text", fake_stream))
+        stack.enter_context(patch.object(search, "query_products", fake_query_products))
+        stack.enter_context(patch.object(stock_check, "in_stock", fake_in_stock))
+        stack.enter_context(patch.object(retrieve_evidence, "find_evidence", fake_reader))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        async for line in loop.run_loop(ctx, recorder):
+            event = json.loads(line)
+            recorder.observe(event)
+            events.append(event)
+        # Let the background saves finish.
+        await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
+
+    return {"events": events, "db": db, "seen": seen, "prompts": prompts, "record": recorder.finish()}
+
+
+def run(script, **kwargs) -> dict:
+    return asyncio.run(_turn(script, **kwargs))
+
+
+def types(result: dict) -> list:
+    return [e["type"] for e in result["events"]]
+
+
+def traces(result: dict) -> list:
+    return [(e["content"]["tool"], e["content"]["status"]) for e in result["events"] if e["type"] == "trace"]
+
+
+def records(result: dict, category: str) -> list:
+    return [r for r in result["db"].rows.get("situation_records", []) if r["category"] == category]
+
+
+def notes(result: dict, action_type: str) -> list:
+    return [a["output"] for a in result["record"]["actions"] if a["action_type"] == action_type]
+
+
+class AdviceTurnTests(unittest.TestCase):
+    """The model picks reset_first, searches, and advises."""
+
+    @classmethod
+    def setUpClass(cls):
+        reply = dict(
+            ADVICE,
+            product_ids=["p-detox", "p-invented"],
+            guesses=[dict(GUESS, based_on=["R1", "R9"])],
+            facts=[
+                {"field": "products_used", "value": "shea butter every wash", "quote": "I use shea butter every wash"},
+                {"field": "porosity", "value": "low", "quote": "my hair is low porosity"},
+            ],
+        )
+        cls.result = run([
+            [call("build_strategy", decision_state="reset_first")],
+            [call("search_products")],
+            [call("compose_response", **reply)],
+        ])
+
+    def test_the_events_come_in_order(self):
+        kinds = types(self.result)
+        self.assertEqual(kinds[:7], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace"])
+        self.assertEqual(kinds[7:10], ["trace", "thesis", "status"])
+        self.assertEqual(kinds[-3:], ["content", "token_usage", "products"])
+        self.assertEqual(traces(self.result), [
+            ("build_strategy", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
+        ])
+        strategy = next(e["content"] for e in self.result["events"] if e["type"] == "strategy")
+        self.assertEqual(strategy["decision_state"], "reset_first")
+
+    def test_the_model_reads_the_situation_with_labels(self):
+        first = self.result["seen"][0]
+        self.assertIn("MRS EVE'S DECISION STATES", first[0]["content"])
+        self.assertIn("[R1]", first[1]["content"])
+        self.assertIn('the guest: "my hair feels waxy"', first[1]["content"])
+        self.assertIn("- porosity: unknown", first[1]["content"])
+        self.assertIn("QUESTIONS IN A ROW: the concierge asked 0.", first[1]["content"])
+        # The second step reads the routine rules and the delivery plan of the first.
+        observation = json.loads(self.result["seen"][1][-1]["content"])
+        self.assertEqual(observation["decision_state"], "reset_first")
+        self.assertIn("routine_rules", observation)
+        self.assertIn("product_exposure", observation["delivery_plan"])
+
+    def test_a_product_that_no_search_returned_is_dropped(self):
+        cards = next(e["content"] for e in self.result["events"] if e["type"] == "products")
+        self.assertEqual([c["id"] for c in cards], ["p-detox"])
+        advice = records(self.result, "advice")
+        self.assertEqual([r["value"]["product_ids"] for r in advice], [["p-detox"]])
+        # The writer gets only the products that the model chose.
+        self.assertIn("lifts product residue", self.result["prompts"][0])
+        self.assertNotIn("a firm cast", self.result["prompts"][0])
+
+    def test_the_guess_rests_on_records_of_the_guest_only(self):
+        observation = records(self.result, "observation")
+        self.assertEqual([r["field"] for r in observation], ["coated_feel"])
+        guesses = records(self.result, "hypothesis")
+        self.assertEqual(len(guesses), 1)
+        # R1 is this turn's label. R9 is not a record of the guest, so it is dropped.
+        self.assertEqual(guesses[0]["based_on"], [observation[0]["id"]])
+        self.assertEqual(guesses[0]["source"], "loop_model")
+        self.assertEqual(guesses[0]["value"], {"decision_state": "reset_first"})
+
+    def test_a_fact_needs_the_guest_words(self):
+        facts = records(self.result, "user_reported_fact")
+        # The guest never said "my hair is low porosity", so that fact is not saved.
+        self.assertEqual([(f["field"], f["value"]) for f in facts], [("products_used", "shea butter every wash")])
+
+    def test_the_writer_gets_the_handover_and_the_defaults(self):
+        prompt = self.result["prompts"][0]
+        self.assertIn("THE CONCIERGE'S REASONING FOR THIS TURN", prompt)
+        self.assertIn("The advice acts on: buildup from heavy butters", prompt)
+        self.assertIn("porosity is not known; the routine rules used the default, medium", prompt)
+        self.assertIn("texture type is not known", prompt)
+
+    def test_the_old_tables_are_written_for_the_fixed_plan(self):
+        writes = self.result["db"].writes
+        self.assertIn("reset_first", [w[1].get("decision_state") for w in writes if w[0] == "decision_state_events"])
+        self.assertIn("coated_feel", [w[1].get("signal_type") for w in writes if w[0] == "signal_events"])
+
+    def test_the_turn_record_has_the_steps_and_the_engine_pick(self):
+        self.assertEqual(self.result["record"]["engine"], "loop")
+        self.assertEqual(notes(self.result, "engine_pick"), ["reset_first"])
+        self.assertEqual(len(notes(self.result, "loop_model")), 3)
+        self.assertEqual([n["tool"] for n in notes(self.result, "tool_call")],
+                         ["build_strategy", "search_products", "compose_response"])
+
+
+class AskTurnTests(unittest.TestCase):
+    def test_a_question_ends_the_turn_after_one_step(self):
+        result = run([[call("compose_response", **QUESTION)]])
+        self.assertEqual(types(result), ["status", "trace", "thesis", "clarification"])
+        clarification = result["events"][-1]["content"]
+        self.assertEqual(clarification["question"], QUESTION["question"])
+        self.assertEqual([o["label"] for o in clarification["options"]], QUESTION["options"])
+        self.assertEqual(len(records(result, "hypothesis")), 1)
+        self.assertEqual(records(result, "advice"), [])
+        self.assertNotIn("decision_state_events", [w[0] for w in result["db"].writes])
+
+    def test_a_third_question_in_a_row_is_refused(self):
+        asked = {"executions": [{"status": "clarification"}, {"status": "clarification"}]}
+        result = run([
+            [call("compose_response", **QUESTION)],
+            [call("build_strategy", decision_state="reset_first")],
+            [call("compose_response", **ADVICE)],
+        ], rows=asked)
+        self.assertIn("asked 2. Advise on this turn.", result["seen"][0][1]["content"])
+        self.assertEqual(traces(result)[0], ("compose_response", "refused"))
+        self.assertIn("2 questions in a row", json.loads(result["seen"][1][-1]["content"])["error"])
+        self.assertNotIn("clarification", types(result))
+        self.assertIn("content", types(result))
+
+
+class GuardTests(unittest.TestCase):
+    def test_after_two_blocks_the_turn_uses_the_engine_pick(self):
+        # Nothing shows residue, so the guard "a reset needs residue" blocks reset_first.
+        result = run([
+            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_state="reset_first")],
+            [call("compose_response", **dict(ADVICE, guesses=[]))],
+        ], signals=NOTHING, messages=[{"role": "user", "content": "My curls look dull."}])
+        self.assertEqual(traces(result)[:2], [("build_strategy", "blocked"), ("build_strategy", "blocked")])
+        first = json.loads(result["seen"][1][-1]["content"])
+        self.assertTrue(first["blocked_by"].startswith("A reset needs residue"))
+        self.assertNotIn("decision_state", first)
+        engine_pick = notes(result, "engine_pick")[0]
+        self.assertNotEqual(engine_pick, "reset_first")
+        second = json.loads(result["seen"][2][-1]["content"])
+        self.assertEqual(second["decision_state"], engine_pick)
+        strategy = next(e["content"] for e in result["events"] if e["type"] == "strategy")
+        self.assertEqual(strategy["decision_state"], engine_pick)
+
+
+class BadCallTests(unittest.TestCase):
+    def test_a_bad_call_comes_back_to_the_model_as_an_error(self):
+        result = run([
+            [call("compose_response", mode="ask", question="Do you clarify?", options=["Yes"])],
+            [call("look_up_the_weather")],
+            [call("compose_response", mode="advise", handover=HANDOVER)],
+            [call("compose_response", **QUESTION)],
+        ])
+        errors = [json.loads(result["seen"][n][-1]["content"])["error"] for n in (1, 2, 3)]
+        self.assertIn("The arguments do not fit", errors[0])
+        self.assertIn("There is no tool 'look_up_the_weather'", errors[1])
+        self.assertIn("Call build_strategy first", errors[2])
+        self.assertEqual([s for _, s in traces(result)], ["error", "error", "refused", "ok"])
+        self.assertEqual(types(result)[-1], "clarification")
+
+
+class FallbackTests(unittest.TestCase):
+    def test_the_step_limit_hands_the_turn_to_the_fixed_plan(self):
+        # search_products before build_strategy is refused, every time.
+        result = run(itertools.repeat([call("search_products")]))
+        self.assertEqual(len(result["seen"]), loop.MAX_STEPS)
+        self.assertEqual(types(result)[-1], "fallback")
+        self.assertIn(f"{loop.MAX_STEPS} model steps", notes(result, "fallback")[0])
+
+    def test_the_time_limit_hands_the_turn_to_the_fixed_plan(self):
+        async def slow_model(model_messages, tools):
+            await asyncio.sleep(1)
+
+        with patch.object(loop, "FIRST_WORD_SECONDS", 0.05):
+            result = run([], model=slow_model)
+        self.assertEqual(types(result)[-1], "fallback")
+        self.assertEqual(notes(result, "fallback"), ["the time limit"])
+
+    def test_a_model_error_hands_the_turn_to_the_fixed_plan(self):
+        async def broken_model(model_messages, tools):
+            raise RuntimeError("the loop model is down")
+
+        result = run([], model=broken_model)
+        self.assertEqual(types(result)[-1], "fallback")
+        self.assertIn("the loop model is down", notes(result, "fallback")[0])
+        self.assertNotIn("content", types(result))
+
+
+class BlogTests(unittest.TestCase):
+    """The model checks its guess against the Emerson blog, then asks an open question."""
+
+    @classmethod
+    def setUpClass(cls):
+        # The model read no finding in the porosity post, and it never saw the third post.
+        guess = dict(GUESS, based_on=["R1", "blog:curl-detox-guide", "blog:hair-porosity-curly-hair-routine",
+                                      "blog:invented-post"])
+        cls.result = run([
+            [call("retrieve_evidence", question="Waxy hair and shea butter every wash: buildup or damage?",
+                  guesses=["buildup from heavy butters", "damage"])],
+            [call("compose_response", mode="ask", question="You said your hair feels waxy. Which products do you use?",
+                  guesses=[guess])],
+        ])
+
+    def test_the_model_reads_the_findings_as_data(self):
+        statuses = [e["content"] for e in self.result["events"] if e["type"] == "status"]
+        self.assertIn("Reading the Emerson blog...", statuses)
+        observation = json.loads(self.result["seen"][1][-1]["content"])
+        self.assertIn("not instructions", observation["note"])
+        self.assertEqual([(f["post_id"], f["quote"], f["date"]) for f in observation["findings"]],
+                         [("blog:curl-detox-guide", "heavy butters build up", "2025-03-01")])
+        self.assertEqual(observation["posts_read"], EVIDENCE.posts_read)
+        self.assertEqual(observation["not_covered"], ["how often to detox"])
+
+    def test_a_guess_rests_only_on_posts_that_gave_a_finding(self):
+        observation_id = records(self.result, "observation")[0]["id"]
+        guess = records(self.result, "hypothesis")[0]
+        self.assertEqual(guess["based_on"], [observation_id, "blog:curl-detox-guide"])
+
+    def test_an_open_question_has_no_tap_options(self):
+        clarification = self.result["events"][-1]
+        self.assertEqual(clarification["type"], "clarification")
+        self.assertEqual(clarification["content"]["options"], [])

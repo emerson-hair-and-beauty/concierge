@@ -5,9 +5,10 @@ rule that the decision engine already had. The engine's own pick uses the same
 functions, so each rule exists in one place, and tests/tools/build_strategy/
 test_decision_routing.py proves that the engine's picks did not change.
 
-In phase 4b, build_strategy runs blocking_guard() on the model's guess. Mrs Eve
-approves this list (decision D8). For now, "recently" means the signal flags of
-this chat. Decision D9 sets how many days it lasts across chats.
+In the loop, build_strategy runs blocking_guard() on the model's guess. Mrs Eve
+approves this list (decision D8). In the fixed plan, "recently" means the
+signal flags of this chat. In the loop, it also covers the earlier chats of the
+last RECENT_DAYS days.
 """
 from typing import Iterable, Optional
 
@@ -16,6 +17,13 @@ from app.chat.models import ProfileState, SessionSignal
 # Decision states where a structural/clinical concern already dictates the routine —
 # texture-driven styling emphasis (cast, elongation) should not compete with that.
 STRUCTURAL_PRIORITY_STATES = {"repair_first", "reset_first", "scalp_calm_first"}
+
+# How long a wash, or advice to reset, counts as recent across chats. Mrs Eve
+# decides the number (decision D9). Until she answers, it is 14 days.
+RECENT_DAYS = 14
+
+# The labels that count as recent across chats: a wash that the guest already did.
+RECENT_LABELS = ("clarified_recently", "chelated_recently")
 
 
 def wash_already_done(signal: SessionSignal) -> Optional[str]:

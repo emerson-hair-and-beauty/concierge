@@ -63,6 +63,7 @@ def get_secret_supabase() -> Client:
     The secret key ignores row level security, so only server code uses it, and
     only for the tables that the publishable key must not reach. Today that is
     situation_records, which holds the guests' own words
-    (scripts/sql/create_situation_records.sql).
+    (scripts/sql/create_situation_records.sql), and the reads of the turn
+    records (executions), which the publishable key can only add to.
     """
     return _client("secret_instance", "SUPABASE_SECRET_KEY")

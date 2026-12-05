@@ -7,6 +7,7 @@ tools never do them:
 - run the engine and stream its events, record the turn, and catch a failure,
 - save the signals and merge them with the signals of earlier turns,
 - save each label as a situation record, with the guest's words, and the advice,
+- save the loop model's guesses, and the facts that it quoted,
 - save the thesis questions and their answers, and the decision states.
 
 Every save goes through app/chat/situation/write.py, the turn record, or the
@@ -16,12 +17,14 @@ import asyncio
 import json
 import traceback
 from collections import defaultdict
-from typing import AsyncGenerator, Callable, Dict, List, Set
+from typing import AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import (
     SIGNAL_NAMES,
     ClarificationRequest,
+    Guess,
     Product,
+    ReportedFact,
     SessionSignal,
     SituationRecord,
     TurnContext,
@@ -33,6 +36,7 @@ from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
 from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core.database import get_db
+from app.core.text import plain, quote_in, words
 
 # Saves that the guest does not wait for. A reference stops the task being
 # collected before it ends.
@@ -113,6 +117,7 @@ async def stream_turn(
     session_id: str,
     messages: List[Dict[str, str]],
     engine: Callable[[TurnContext, TurnRecorder], AsyncGenerator[str, None]],
+    engine_name: str = "fixed",
 ) -> AsyncGenerator[str, None]:
     """Run one turn through the engine, and stream its events to the website.
 
@@ -123,7 +128,7 @@ async def stream_turn(
     # The Supabase client blocks. Run it in a thread so other users are not held up.
     metadata = await asyncio.to_thread(db.get_user_metadata, user_id) or {}
     shown = _shown_products[session_id]
-    recorder = TurnRecorder(user_id, session_id)
+    recorder = TurnRecorder(user_id, session_id, engine=engine_name)
     ctx = TurnContext(
         user_id=user_id,
         session_id=session_id,
@@ -219,31 +224,31 @@ async def process_session_signals(user_id: str, session_id: str, messages: List[
 # The situation records (docs/REBUILD_PLAN.md, sections 5.1 and 5.6)
 # ---------------------------------------------------------------------------
 
-def _plain(text: str) -> str:
-    """Text for a word-for-word check: lower case, straight quotes, single spaces."""
-    for curly, straight in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"')):
-        text = text.replace(curly, straight)
-    return " ".join(text.lower().split())
-
-
-def _words(quote: str) -> str:
-    """The words of a quote, without the punctuation that the model adds at its ends."""
-    return _plain(quote).strip(" .,!?;:'\"")
-
-
 def _in_guest_words(quote: str, messages: List[Dict[str, str]]) -> bool:
     """True when the quote is in the guest's own messages, word for word."""
-    said = _plain(" ".join(m.get("content") or "" for m in messages if m.get("role") == "user"))
-    return bool(_words(quote)) and _words(quote) in said
+    return quote_in(quote, " ".join(m.get("content") or "" for m in messages if m.get("role") == "user"))
 
 
-def _save_label(ctx: TurnContext, label: str, value: bool, quote: str, active: List[SituationRecord]) -> None:
-    if any(r.value == value and _words(r.quote or "") == _words(quote) for r in active):
-        return   # the same words again: the detector reads each message on about 5 turns
-    record = SituationRecord(
-        customer_id=ctx.user_id,
-        session_id=ctx.session_id,
-        execution_id=ctx.execution_id,
+# A change to the records: the new record, and the ids of the records that it replaces.
+_Change = Tuple[SituationRecord, List[str]]
+
+
+def _record(ctx: TurnContext, **fields) -> SituationRecord:
+    """A new record of this guest, this chat and this turn."""
+    return SituationRecord(customer_id=ctx.user_id, session_id=ctx.session_id, execution_id=ctx.execution_id, **fields)
+
+
+def _save_change(record: SituationRecord, replaced: List[str]) -> List[SituationRecord]:
+    """Save one change. Return the saved record, with its id."""
+    saved = write.supersede_records(replaced, record) if replaced else write.add_records([record])
+    return saved or []
+
+
+def _label_change(ctx: TurnContext, label: str, value: bool, quote: str, active: List[SituationRecord]) -> Optional[_Change]:
+    if any(r.value == value and words(r.quote or "") == words(quote) for r in active):
+        return None   # the same words again: the detector reads each message on about 5 turns
+    record = _record(
+        ctx,
         category="observation",
         field=label,
         value=value,
@@ -252,11 +257,31 @@ def _save_label(ctx: TurnContext, label: str, value: bool, quote: str, active: L
         source="detect_signals",
     )
     # A record with the other value is out of date now. The new record replaces it.
-    replaced = [r.id for r in active if r.value != value and r.id]
-    if replaced:
-        _in_background(write.supersede_records, replaced, record)
-    else:
-        _in_background(write.add_records, [record])
+    return record, [r.id for r in active if r.value != value and r.id]
+
+
+def _observation_changes(
+    ctx: TurnContext,
+    signals: SessionSignal,
+    quotes: Dict[str, str],
+    corrections: Dict[str, str],
+    records: List[SituationRecord],
+) -> List[_Change]:
+    window = ctx.messages[-WINDOW:]
+    active: Dict[str, List[SituationRecord]] = defaultdict(list)
+    for record in records:
+        if record.category == "observation" and record.field:
+            active[record.field].append(record)
+
+    changes = []
+    for label in signal_detector.LABEL_NAMES:
+        quote = quotes.get(label)
+        if getattr(signals, label) and quote and _in_guest_words(quote, window):
+            changes.append(_label_change(ctx, label, True, quote, active[label]))
+    for label, quote in corrections.items():
+        if label in signal_detector.LABEL_NAMES and _in_guest_words(quote, window):
+            changes.append(_label_change(ctx, label, False, quote, active[label]))
+    return [change for change in changes if change]
 
 
 def remember_observations(
@@ -271,21 +296,88 @@ def remember_observations(
     A label is saved only when its quote is in the guest's own messages, word for
     word, so the detector cannot invent a fact. A correction saves the label as
     false. `records` are the guest's active records from get_history. The saves
-    run in the background.
+    run in the background, because the fixed plan does not read them on this turn.
+    """
+    for change in _observation_changes(ctx, signals, quotes, corrections, records):
+        _in_background(_save_change, *change)
+
+
+async def save_observations_now(
+    ctx: TurnContext,
+    signals: SessionSignal,
+    quotes: Dict[str, str],
+    corrections: Dict[str, str],
+    records: List[SituationRecord],
+) -> List[SituationRecord]:
+    """The same saves as remember_observations(), but the loop waits for them.
+
+    Return the guest's active records after the saves. The loop model then sees
+    this turn's labels as records, and a guess of this turn can rest on them.
+    """
+    changes = _observation_changes(ctx, signals, quotes, corrections, records)
+    saved = await asyncio.gather(*(asyncio.to_thread(_save_change, *change) for change in changes))
+    replaced = {record_id for _, ids in changes for record_id in ids}
+    return [r for r in records if r.id not in replaced] + [r for batch in saved for r in batch]
+
+
+def remember_guesses(
+    ctx: TurnContext, guesses: List[Guess], records: List[SituationRecord], evidence_ids: Set[str] = frozenset(),
+) -> None:
+    """Save the loop model's guesses of this turn. They replace the guesses of the turn before.
+
+    The model states again each guess that stays open (docs/REBUILD_PLAN.md,
+    section 5.3). Each guess names what it rests on: the labels of the guest's
+    records, and the ids of the blog posts that gave a finding on this turn (`evidence_ids`).
+    Anything else is dropped. A turn without a guess keeps the old guesses. The
+    save runs in the background.
+    """
+    if not guesses:
+        return
+    labels = read.record_labels(records)
+    known = {**labels, **{post_id: post_id for post_id in evidence_ids}}
+    new = []
+    for guess in guesses:
+        unknown = [name for name in guess.based_on if name not in known]
+        if unknown:
+            print(f"[Harness] A guess names records or posts that it cannot rest on, dropped: {unknown}")
+        new.append(_record(
+            ctx,
+            category="hypothesis",
+            value={"decision_state": guess.decision_state},
+            content=f"Guess: {guess.cause} (decision state {guess.decision_state})",
+            source="loop_model",
+            based_on=[known[name] for name in guess.based_on if name in known],
+        ))
+    old = [r.id for r in records if r.category == "hypothesis" and r.id]
+    _in_background(write.replace_records, old, new)
+
+
+def remember_facts(ctx: TurnContext, facts: List[ReportedFact], records: List[SituationRecord]) -> None:
+    """Save each fact that the guest told the loop model, with the guest's words (decision D10).
+
+    A fact is saved only when its quote is in the guest's own messages, word for
+    word, so a guess cannot become a fact. Code sets the category. A fact with
+    the same value is saved once, and a new value replaces the old one. The
+    saves run in the background.
     """
     window = ctx.messages[-WINDOW:]
-    active: Dict[str, List[SituationRecord]] = defaultdict(list)
-    for record in records:
-        if record.category == "observation" and record.field:
-            active[record.field].append(record)
-
-    for label in signal_detector.LABEL_NAMES:
-        quote = quotes.get(label)
-        if getattr(signals, label) and quote and _in_guest_words(quote, window):
-            _save_label(ctx, label, True, quote, active[label])
-    for label, quote in corrections.items():
-        if label in signal_detector.LABEL_NAMES and _in_guest_words(quote, window):
-            _save_label(ctx, label, False, quote, active[label])
+    for fact in facts:
+        if not _in_guest_words(fact.quote, window):
+            print(f"[Harness] A fact quotes words that the guest did not say, dropped: {fact.field}={fact.value!r}")
+            continue
+        same_field = [r for r in records if r.category == "user_reported_fact" and r.field == fact.field]
+        if any(plain(str(r.value)) == plain(fact.value) for r in same_field):
+            continue
+        record = _record(
+            ctx,
+            category="user_reported_fact",
+            field=fact.field,
+            value=fact.value,
+            content=f"{fact.field.replace('_', ' ')}: {fact.value}",
+            quote=fact.quote,
+            source="loop_model",
+        )
+        _in_background(_save_change, record, [r.id for r in same_field if r.id])
 
 
 def remember_advice(ctx: TurnContext, decision_state: str | None, products: List[Product]) -> None:
@@ -296,10 +388,8 @@ def remember_advice(ctx: TurnContext, decision_state: str | None, products: List
     if not decision_state:
         return
     named = f", and named {', '.join(p.metadata.name for p in products)}" if products else ""
-    _in_background(write.add_records, [SituationRecord(
-        customer_id=ctx.user_id,
-        session_id=ctx.session_id,
-        execution_id=ctx.execution_id,
+    _in_background(write.add_records, [_record(
+        ctx,
         category="advice",
         field="decision_state",
         value={"decision_state": decision_state, "product_ids": [p.id for p in products]},

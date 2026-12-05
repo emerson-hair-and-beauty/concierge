@@ -8,11 +8,13 @@ Tools may import this module. Only the harness writes, through write.py.
   text that the model reads.
 - The session tables of the fixed plan: signal_events (each signal of a chat,
   saved once) and decision_state_events (each decision state of a chat, saved once).
+- The turn records (`executions`): how many questions in a row the concierge asked.
 
 A failed read gives an empty memory.
 """
-from typing import Iterable, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
+from app.chat.knowledge.blog import POST_ID_PREFIX
 from app.chat.models import EnvironmentalContext, ProfileState, SessionIntent, SituationRecord
 from app.core.resilience import safe_call
 from app.core.supabase import get_secret_supabase, get_supabase
@@ -20,6 +22,7 @@ from app.core.supabase import get_secret_supabase, get_supabase
 RECORD_TABLE = "situation_records"
 SIGNAL_TABLE = "signal_events"
 DECISION_STATE_TABLE = "decision_state_events"
+EXECUTION_TABLE = "executions"
 
 
 # ---------------------------------------------------------------------------
@@ -74,11 +77,27 @@ def _profile_lines(profile: ProfileState, unknown: Set[str]) -> List[str]:
     ]
 
 
-def _record_lines(records: Iterable[SituationRecord]) -> List[str]:
+def record_labels(records: List[SituationRecord]) -> Dict[str, str]:
+    """The short label of each record ("R1", "R2", ...), and the record's id.
+
+    The loop model reads the labels, not the ids, and names them in the guesses.
+    The harness turns them back into ids. The label is the place of the record
+    in the list, so describe_situation() and this function give the same labels.
+    """
+    return {f"R{n}": record.id for n, record in enumerate(records, start=1) if record.id}
+
+
+def _record_lines(numbered: List[Tuple[str, SituationRecord]], labelled: bool, label_of: Dict[str, str]) -> List[str]:
     lines = []
-    for record in records:
+    for label, record in numbered:
+        prefix = f"[{label}] " if labelled else ""
         quote = f' — the guest: "{record.quote}"' if record.quote else ""
-        lines.append(f"- {_date(record)}: {record.content}{quote}")
+        # A guess rests on records (shown by their labels) and on blog posts (shown by their ids).
+        rests_on = [
+            label_of.get(i, i) for i in record.based_on if i in label_of or i.startswith(POST_ID_PREFIX)
+        ] if labelled else []
+        support = f" (rests on {', '.join(rests_on)})" if rests_on else ""
+        lines.append(f"- {prefix}{_date(record)}: {record.content}{quote}{support}")
     return lines or ["- none"]
 
 
@@ -88,23 +107,31 @@ def describe_situation(
     unknown_profile_fields: Set[str],
     env: EnvironmentalContext,
     intent: Optional[SessionIntent] = None,
+    labelled: bool = False,
 ) -> str:
     """The situation as the model reads it, grouped by category (section 5.7).
 
     The groups keep apart what the guest said, what the code detected, what is
-    only a guess, and what the concierge advised.
+    only a guess, and what the concierge advised. With `labelled`, each record
+    starts with its label (record_labels()), and each guess names the labels of
+    the records that it rests on. The loop model needs the labels; the detector
+    does not.
     """
-    by_category = {}
-    for record in records:
-        by_category.setdefault(record.category, []).append(record)
+    label_of = {record_id: label for label, record_id in record_labels(records).items()}
+    by_category: Dict[str, List[Tuple[str, SituationRecord]]] = {}
+    for n, record in enumerate(records, start=1):
+        by_category.setdefault(record.category, []).append((f"R{n}", record))
+
+    def group(category: str) -> List[str]:
+        return _record_lines(by_category.get(category, []), labelled, label_of)
 
     sections = [
         ("CURL PROFILE (the guest's quiz answers; \"unknown\" means the guest never gave it)",
          _profile_lines(profile, unknown_profile_fields)),
-        ("WHAT THE GUEST TOLD US", _record_lines(by_category.get("user_reported_fact", []))),
-        ("WHAT THE CODE DETECTED, with the guest's words", _record_lines(by_category.get("observation", []))),
-        ("OPEN GUESSES (not established)", _record_lines(by_category.get("hypothesis", []))),
-        ("PAST ADVICE", _record_lines(by_category.get("advice", []))),
+        ("WHAT THE GUEST TOLD US", group("user_reported_fact")),
+        ("WHAT THE CODE DETECTED, with the guest's words", group("observation")),
+        ("OPEN GUESSES (not established)", group("hypothesis")),
+        ("PAST ADVICE", group("advice")),
     ]
     this_turn = [f"- hard water where they live: {'yes' if env.hard_water else 'unknown'}"]
     if env.humidity_level:
@@ -166,3 +193,41 @@ def get_session_decision_states(session_id: str) -> Set[str]:
             "may be served again instead of progressing to hold_and_definition_first."
         ),
     ))
+
+
+# ---------------------------------------------------------------------------
+# The turn records
+# ---------------------------------------------------------------------------
+
+def count_questions_in_a_row(session_id: str, look_back: int = 5) -> int:
+    """How many of the newest turns of the chat asked the guest a question, in a row.
+
+    The turn records hold it, so a restart does not reset the count
+    (docs/REBUILD_PLAN.md, section 6.4). The publishable key can only add turn
+    records, so the secret key reads them.
+    """
+    def _fetch() -> int:
+        response = (
+            get_secret_supabase().table(EXECUTION_TABLE)
+            .select("status")
+            .eq("session_id", session_id)
+            .order("started_at", desc=True)
+            .limit(look_back)
+            .execute()
+        )
+        count = 0
+        for row in response.data or []:
+            if row.get("status") != "clarification":
+                break
+            count += 1
+        return count
+
+    return safe_call(
+        _fetch,
+        fallback=0,
+        source="situation.read.count_questions_in_a_row",
+        detail=(
+            f"Cannot read the turn records for session={session_id!r}. The loop counts "
+            "0 questions in a row, so the concierge can ask again on this turn."
+        ),
+    )

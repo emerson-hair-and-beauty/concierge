@@ -45,3 +45,64 @@ class ComposeResponseToolTests(unittest.TestCase):
         self.assertIn("message 7", prompts[0])
         self.assertIn("message 2", prompts[0])
         self.assertNotIn("message 1", prompts[0])
+
+
+def _advice_parts(handover=None):
+    intent = SessionIntent(journey_state="diagnosing", intent_clarity="high", confidence_level="unsure",
+                           friction_score="low", emotional_state="neutral")
+    with redirect_stdout(io.StringIO()):
+        strategy = build_strategy_payload(PROFILE, SessionSignal(coated_feel=True), EnvironmentalContext(), intent)
+        plan = resolve_delivery_plan(strategy.jte_input, strategy.decision_state)
+    return tool.Input(strategy=strategy, delivery_plan=plan, handover=handover)
+
+
+def _collect(inp):
+    prompts = []
+
+    async def fake_stream(prompt, temperature=0.1):
+        prompts.append(prompt)
+        yield {"type": "content", "content": "Hello"}
+
+    async def collect():
+        ctx = TurnContext(user_id="u1", session_id="s1", messages=MESSAGES, profile=PROFILE,
+                          env=EnvironmentalContext())
+        return [chunk async for chunk in tool.run(inp, ctx)]
+
+    with patch.object(response_composer, "stream_text", fake_stream), redirect_stdout(io.StringIO()):
+        return asyncio.run(collect()), prompts
+
+
+class AskModeTests(unittest.TestCase):
+    def test_ask_sends_one_question_without_a_model(self):
+        chunks, prompts = _collect(tool.Input(mode="ask", question="Do you clarify?", options=["Yes", "No"]))
+        self.assertEqual(prompts, [])
+        self.assertEqual([c.as_event() for c in chunks], [{"type": "clarification", "content": {
+            "question": "Do you clarify?",
+            "options": [{"label": "Yes", "signal_hint": None}, {"label": "No", "signal_hint": None}],
+        }}])
+
+    def test_ask_needs_two_to_four_options(self):
+        with self.assertRaises(ValueError):
+            tool.Input(mode="ask", question="Do you clarify?", options=["Yes"])
+        with self.assertRaises(ValueError):
+            tool.Input(mode="ask", question="Do you clarify?", options=["A", "B", "C", "D", "E"])
+
+    def test_advise_needs_the_strategy(self):
+        with self.assertRaises(ValueError):
+            tool.Input(mode="advise")
+
+
+class HandoverTests(unittest.TestCase):
+    def test_the_writer_gets_the_handover_after_the_notes(self):
+        handover = tool.Handover(situation="Waxy hair.", acting_on="buildup from heavy butters",
+                                 limits=["porosity is not known"])
+        _, prompts = _collect(_advice_parts(handover))
+        self.assertIn("THE CONCIERGE'S REASONING FOR THIS TURN", prompts[0])
+        self.assertIn("The advice acts on: buildup from heavy butters", prompts[0])
+        self.assertIn("- porosity is not known", prompts[0])
+        self.assertIn("Do not add a cause that is not in these notes.", prompts[0])
+
+    def test_without_a_handover_the_prompt_does_not_change(self):
+        # The fixed plan has no handover. tests/turn/test_fixed_plan.py checks its prompts too.
+        _, prompts = _collect(_advice_parts())
+        self.assertNotIn("THE CONCIERGE'S REASONING", prompts[0])

@@ -221,6 +221,7 @@ class ResponseComposerInput(BaseModel):
     candidate_products: List[dict] = []          # filtered products from Pinecone
     recent_messages: List[dict] = []             # last N turns — composer must read user's actual words
     conversation_summary: Optional[str] = None   # from Librarian / memory layer
+    handover: Optional[str] = None               # the loop model's handover, as text (docs/REBUILD_PLAN.md, section 6.5)
 
 
 # ---------------------------------------------------------------------------
@@ -273,6 +274,27 @@ class SituationRecord(BaseModel):
     status: Literal["active", "superseded"] = "active"
     supersedes_id: Optional[str] = None
     created_at: Optional[datetime] = None     # set by the database
+
+
+class Guess(BaseModel):
+    """One guess of the loop model about the cause (docs/REBUILD_PLAN.md, section 6.1).
+
+    The harness saves it as a hypothesis record. A guess becomes a fact only
+    through a new record, never by itself.
+    """
+    cause: str                                # the cause, in the model's own words
+    decision_state: str                       # one of Mrs Eve's decision states
+    based_on: List[str] = []                  # the labels of the records that it rests on, e.g. "R3"
+
+
+class ReportedFact(BaseModel):
+    """A fact that the guest told the concierge, with the guest's exact words (decision D10).
+
+    The harness saves it only when the quote is in the guest's own messages, word for word.
+    """
+    field: str                                # e.g. "porosity" or "products_used"
+    value: str                                # e.g. "low" or "shea butter every wash"
+    quote: str                                # the guest's exact words
 
 
 # ---------------------------------------------------------------------------

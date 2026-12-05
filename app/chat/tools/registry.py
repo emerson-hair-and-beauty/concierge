@@ -8,10 +8,12 @@ the shared models in app/chat/models.py, because a tool never imports another
 tool. compose_response streams the reply, so its run() yields one Output for
 each piece.
 
-The fixed plan calls every tool as code. In phase 4b, the loop reads this list,
-and the model sees the Input of each tool that it can call as the tool's
-description. tests/tools/test_tool_boundaries.py checks that every tool folder
-is in this list.
+The fixed plan calls every tool except retrieve_evidence, as code. The loop
+model calls four of them (retrieve_evidence, build_strategy, search_products,
+compose_response) through app/chat/turn/loop_calls.py. There the model gives only what is its choice, for
+example the decision state, and code fills the rest of the tool's Input from
+the turn. tests/tools/test_tool_boundaries.py checks that every tool folder is
+in this list.
 """
 from dataclasses import dataclass
 from typing import Callable, Type
@@ -24,6 +26,7 @@ from app.chat.tools.delivery_plan import tool as delivery_plan
 from app.chat.tools.detect_signals import tool as detect_signals
 from app.chat.tools.generate_thesis import tool as generate_thesis
 from app.chat.tools.get_history import tool as get_history
+from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.search_products import tool as search_products
 
 
@@ -42,6 +45,7 @@ TOOLS = {
         Tool("get_history", get_history.Input, get_history.Output, get_history.run),
         Tool("detect_signals", detect_signals.Input, detect_signals.Output, detect_signals.run),
         Tool("generate_thesis", generate_thesis.Input, generate_thesis.Output, generate_thesis.run),
+        Tool("retrieve_evidence", retrieve_evidence.Input, retrieve_evidence.Output, retrieve_evidence.run),
         Tool("build_strategy", build_strategy.Input, build_strategy.Output, build_strategy.run),
         Tool("delivery_plan", delivery_plan.Input, delivery_plan.Output, delivery_plan.run),
         Tool("search_products", search_products.Input, search_products.Output, search_products.run),

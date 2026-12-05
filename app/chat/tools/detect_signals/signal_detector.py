@@ -93,6 +93,11 @@ Return JSON with boolean keys for every signal and context fact above, plus conf
 # Every label: the signals, then the context facts.
 LABEL_NAMES = SIGNAL_NAMES + CONTEXT_FACT_NAMES
 
+# The definition of each label, as the detector reads it. The loop model reads
+# the same text, so the detector and the model use the same words
+# (docs/REBUILD_PLAN.md, section 6.2).
+SIGNAL_DEFINITIONS = DETECTION_PROMPT.split("Signal Definitions:\n\n")[1].split("\n\nConversation:")[0]
+
 # Added after either prompt: the guest's words behind each label, one quote for
 # each label (docs/REBUILD_PLAN.md, section 5.6). A quote is not a condition for
 # a label, because that would change the labels that the fixed plan uses.

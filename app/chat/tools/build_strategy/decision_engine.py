@@ -378,6 +378,7 @@ def build_strategy_payload(
     intent: SessionIntent,
     delivered_states: frozenset[str] = frozenset(),
 ) -> StrategyPayload:
+    """The engine's own pick, with the routine rules and the product filters for it."""
     # Step 1 — hard overrides
     decision_state = _resolve_hard_override(signal, env, profile, delivered_states)
 
@@ -386,7 +387,21 @@ def build_strategy_payload(
         decision_state = _resolve_secondary_state(intent, signal, env, profile, delivered_states)
 
     print(f"[DecisionEngine] decision_state={decision_state}")
+    return strategy_for_state(decision_state, profile, signal, env, intent)
 
+
+def strategy_for_state(
+    decision_state: str,
+    profile: ProfileState,
+    signal: SessionSignal,
+    env: EnvironmentalContext,
+    intent: SessionIntent,
+) -> StrategyPayload:
+    """Mrs Eve's routine rules and product filters for one decision state.
+
+    The engine's own pick uses it, and so does the loop, after the guards pass
+    the model's guess (docs/REBUILD_PLAN.md, section 6.3).
+    """
     # Step 2 — conflict resolution produces constraints and filters
     routine_constraints = _resolve_routine_constraints(decision_state, profile, signal)
     product_filters = _resolve_product_filters(decision_state, profile, env, signal)

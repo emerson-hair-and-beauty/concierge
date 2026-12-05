@@ -92,6 +92,55 @@ async def generate_reasoning_json(prompt: str, model: str | None = None, effort:
     return json.loads(response.choices[0].message.content)
 
 
+# ---------------------------------------------------------------------------
+# call_with_tools — one step of a model that calls tools, returns a dict
+# Used by: the loop (app/chat/turn/loop.py). docs/REBUILD_PLAN.md, section 4.
+# ---------------------------------------------------------------------------
+
+# The same model and effort as the thesis step, because they gave the clearest
+# questions (see THESIS_MODEL above). The A/B test can try another model here.
+LOOP_MODEL  = os.getenv("LOOP_MODEL",  "o3")
+LOOP_EFFORT = os.getenv("LOOP_EFFORT", "low")
+
+# The evidence reader opens and reads blog posts. It reads a lot of text, so it
+# uses a fast, low-cost model. It is not a reasoning model, so it has no effort.
+EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-4.1-mini")
+
+
+async def call_with_tools(
+    messages: List[Dict], tools: List[Dict], model: str = LOOP_MODEL, effort: str | None = LOOP_EFFORT,
+) -> Dict:
+    """One step: the model reads the messages and calls one or more of the tools.
+
+    Returns {"content": str | None, "tool_calls": [{"id", "name", "arguments"}],
+    "usage": {...}}. "arguments" is the JSON text that the model wrote. The
+    caller checks it, because a model can write arguments that do not fit.
+    `effort` is for a reasoning model; without it, the call uses temperature 0.
+    """
+    options = {"reasoning_effort": effort} if effort else {"temperature": 0}
+    response = await _openai_client().chat.completions.create(
+        model=model,
+        messages=messages,
+        tools=tools,
+        # Each loop ends only with a tool, so every step calls one.
+        tool_choice="required",
+        **options,
+    )
+    message = response.choices[0].message
+    usage = response.usage
+    return {
+        "content": message.content,
+        "tool_calls": [
+            {"id": call.id, "name": call.function.name, "arguments": call.function.arguments}
+            for call in (message.tool_calls or [])
+        ],
+        "usage": {
+            "prompt_tokens": usage.prompt_tokens if usage else 0,
+            "completion_tokens": usage.completion_tokens if usage else 0,
+        },
+    }
+
+
 async def _openai_json(prompt: str) -> Dict:
     client = _openai_client()
     response = await client.chat.completions.create(

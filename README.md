@@ -22,7 +22,9 @@ The backend is a FastAPI app (`app/main.py`). It has two live surfaces:
    app call only this chat route. It runs the fixed plan
    (`app/chat/turn/fixed_plan.py`): signal and intent detection,
    the decision engine, the thesis step, the JTE delivery plan, the product
-   search, and the brand-voice reply writer. See
+   search, and the brand-voice reply writer. The loop
+   (`app/chat/turn/loop.py`), where a model calls the same tools, is built
+   but not live; see [`docs/chat-orchestration.md`](docs/chat-orchestration.md). See
    [`docs/decision-state-and-tone.md`](docs/decision-state-and-tone.md),
    [`docs/signal-detection.md`](docs/signal-detection.md), and
    [`docs/session-intent.md`](docs/session-intent.md).
@@ -84,15 +86,19 @@ app/
   main.py, phase1_main.py   the two apps that Render starts
   core/             shared code: config, model calls (llm), Supabase, the
                     database helpers, the product catalogue (Pinecone),
-                    environment (weather, hard water, sweat), error logging
+                    environment (weather, hard water, sweat), error logging,
+                    word-for-word quote checks (text)
   chat/             the advisor chat
     route.py        POST /api/advisor/chat/stream: saves the message, picks the engine
     search_route.py POST /search/products
     models.py       the data models of the chat, and the TurnContext that every tool reads
-    knowledge/      Mrs Eve's rules as data: one entry for each decision state
+    knowledge/      Mrs Eve's rules as data (one entry for each decision state), and the blog posts
     situation/      what the concierge remembers: read.py (tools may read), write.py (harness only)
     turn/           runs one turn:
-      fixed_plan.py     the tools below, in one fixed order
+      fixed_plan.py     the tools below, in one fixed order (the live site)
+      loop.py           the loop: a model reads the situation and calls the tools (not live yet)
+      loop_calls.py     the three tools that the loop model can call, and what code does for each
+      system_prompt.py  what the loop model reads
       harness.py        the work of every turn: the chat messages, every save
       turn_record.py    the record of each turn (Supabase `executions` table)
       product_cards.py  the products that the reply names, shaped for the website
@@ -100,7 +106,8 @@ app/
                     registry.py lists them:
       get_history/       1  the profile, and what earlier turns remember
       detect_signals/    2  signal detector and intent detector
-      generate_thesis/   3  thesis step (one question when the cause is unclear)
+      generate_thesis/   3  thesis step (one question when the cause is unclear); fixed plan only
+      retrieve_evidence/ 3  a reader reads the Emerson blog for evidence; loop only
       build_strategy/    4  decision engine (Mrs Eve's rules)
       delivery_plan/     5  JTE delivery plan
       search_products/   6  product search and stock check
@@ -121,7 +128,7 @@ scripts/            tools that you run by hand
   enrichment/       WhatsApp enrichment for Klaviyo
   sql/              table definitions for Supabase
   dashboard.py      the internal test bench (streamlit)
-tests/              tests and demo scripts; tools/ and turn/ follow app/chat/ (see docs/testing.md)
+tests/              tests and demo scripts; tools/, turn/ and loop/ follow app/chat/ (see docs/testing.md)
 docs/               documentation, and the rebuild plan
 data/               recorded outputs and source data
 ```
@@ -161,7 +168,10 @@ data/               recorded outputs and source data
    PINECONE_INDEX=
    SUPABASE_URL=
    SUPABASE_KEY=              # the publishable key
-   SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records
+   SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records and the turn records
+   CONCIERGE_ENGINE=fixed     # optional: "fixed" (default) or "loop"
+   LOOP_MODEL=o3              # optional: the loop model
+   LOOP_EFFORT=low            # optional: the loop model's reasoning effort
    WEATHER_API_KEY=
    OPEN_WEATHER_API_KEY=
    VAPID_PRIVATE_KEY=

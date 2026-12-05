@@ -37,6 +37,7 @@ from app.chat.tools.generate_thesis import clarification_generator, thesis_reaso
 from app.chat.tools.search_products import search, stock_check
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.turn_record import TurnRecorder
+from tests.fakes import FakeDatabase
 
 GOLDEN = Path(__file__).with_name("fixed_plan_golden.json")
 
@@ -174,66 +175,6 @@ SCENARIOS = {
         "reply": ["Detangle with a ", "Lightweight Leave-In Conditioner", " on damp hair."],
     }]},
 }
-
-
-class FakeDatabase:
-    """Stands in for Supabase. Keeps the rows, so a later turn reads what an earlier turn wrote."""
-
-    def __init__(self, session_id: str, seeded: dict):
-        self.rows = {table: [dict(row, session_id=session_id) for row in rows] for table, rows in seeded.items()}
-        self.writes = []
-
-    def table(self, name):
-        return _FakeQuery(self, name)
-
-
-class _FakeQuery:
-    def __init__(self, db, name):
-        self.db, self.name, self.filters, self.rows, self.changes = db, name, [], None, None
-
-    def select(self, *columns, **kwargs):
-        return self
-
-    def eq(self, column, value):
-        self.filters.append((column, lambda v, wanted=value: v == wanted))
-        return self
-
-    def in_(self, column, values):
-        self.filters.append((column, lambda v, wanted=set(values): v in wanted))
-        return self
-
-    def order(self, column, **kwargs):
-        return self
-
-    def insert(self, rows, **kwargs):
-        self.rows = rows if isinstance(rows, list) else [rows]
-        return self
-
-    def update(self, changes, **kwargs):
-        self.changes = changes
-        return self
-
-    def _matching(self):
-        return [r for r in self.db.rows.get(self.name, []) if all(test(r.get(c)) for c, test in self.filters)]
-
-    def execute(self):
-        if self.rows is not None:
-            for row in self.rows:
-                self.db.writes.append([self.name, {k: v for k, v in row.items() if not k.endswith("_at")}])
-                # The database gives each row an id. A counter keeps the test the same on each run.
-                self.db.rows.setdefault(self.name, []).append({"id": f"row-{len(self.db.writes)}", **row})
-            return _Response([])
-        if self.changes is not None:
-            for row in self._matching():
-                row.update(self.changes)
-                self.db.writes.append([self.name, {"updated": row["id"], **self.changes}])
-            return _Response([])
-        return _Response(self._matching())
-
-
-class _Response:
-    def __init__(self, data):
-        self.data = data
 
 
 def _fingerprint(text: str) -> str:

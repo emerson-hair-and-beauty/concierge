@@ -4,9 +4,9 @@ The advisor chat and the quiz-to-routine generator both start from this. It
 lives here, not in the web layer, so business code never imports from a route file.
 """
 
-from typing import Dict, Set
+from typing import Dict, List, Set, Tuple
 
-from app.chat.models import EnvironmentalContext, ProfileState
+from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
 from app.core.environment import get_water_hardness
 
 # The profile fields that build_profile() fills with a default when the guest
@@ -17,10 +17,40 @@ _FIELDS_WITH_DEFAULTS = {
     "density": "density",
 }
 
+# The values that Mrs Eve's rules know for each of these fields. A fact from the
+# chat changes the profile only when its value is one of them.
+PROFILE_FACT_VALUES = {
+    "texture_type": {f"{n}{c}" for n in "234" for c in "ABC"},
+    "porosity": {"low", "medium", "high"},
+    "density": {"low", "medium", "high"},
+}
+
 
 def unknown_profile_fields(metadata: Dict) -> Set[str]:
     """The profile fields that hold a default, not the guest's answer (section 5.4)."""
     return {name for name, key in _FIELDS_WITH_DEFAULTS.items() if not (metadata.get(key) or "").strip()}
+
+
+def apply_reported_facts(
+    profile: ProfileState, unknown: Set[str], records: List[SituationRecord],
+) -> Tuple[ProfileState, Set[str]]:
+    """The profile with the values that the guest gave in a chat, and the fields still unknown.
+
+    A value from the chat wins over the quiz answer (docs/REBUILD_PLAN.md,
+    section 5.1). The saved quiz answers do not change. `records` are oldest
+    first, so the newest fact for a field wins.
+    """
+    updates = {}
+    for record in records:
+        if record.category != "user_reported_fact" or record.field not in PROFILE_FACT_VALUES:
+            continue
+        value = str(record.value).strip()
+        value = value.upper() if record.field == "texture_type" else value.lower()
+        if value in PROFILE_FACT_VALUES[record.field]:
+            updates[record.field] = value
+    if "texture_type" in updates:
+        updates["texture_label"] = f"Type {updates['texture_type']}"
+    return profile.model_copy(update=updates), set(unknown) - set(updates)
 
 
 def build_profile(metadata: Dict) -> ProfileState:

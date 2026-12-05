@@ -345,6 +345,14 @@ the next step and drop the rest. Never run long to complete the structure.
 
 {task_footer}"""
 
+# The loop's handover goes into the diagnosis section, after the notes for the
+# decision state (docs/REBUILD_PLAN.md, section 6.5). The fixed plan has no
+# handover, so its prompt does not change.
+_HANDOVER_NOTES = """\
+THE CONCIERGE'S REASONING FOR THIS TURN (internal notes; the diagnosis is settled here):
+{handover}
+Do not add a cause that is not in these notes."""
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -497,6 +505,9 @@ def render_response_prompt(
     payload = composer_input.strategy_payload
     plan = composer_input.jte_delivery_plan
     decision_state = payload.decision_state or "balanced_routine_first"
+    decision_explanation = WRITER_NOTES.get(decision_state, "Proceed with standard advisory.")
+    if composer_input.handover:
+        decision_explanation += "\n\n" + _HANDOVER_NOTES.format(handover=composer_input.handover)
 
     return _COMPOSER_PROMPT.format(
         brand_framing=overrides.get("brand_framing", _BRAND_FRAMING),
@@ -512,7 +523,7 @@ def render_response_prompt(
         humidity_response=profile.humidity_response or "not specified",
         routine_flags=", ".join(profile.routine_flags) or "none",
         decision_state=decision_state,
-        decision_explanation=WRITER_NOTES.get(decision_state, "Proceed with standard advisory."),
+        decision_explanation=decision_explanation,
         conversation=_build_conversation_block(composer_input.recent_messages),
         response_mode=plan.response_mode,
         tone_instruction=overrides.get("tone_instruction", _TONE_INSTRUCTIONS.get(plan.tone_profile, "")),

@@ -16,6 +16,10 @@ GEMINI_API_KEY  = os.getenv("GEMINI_API_KEY", "")
 WEATHER_API_KEY       = os.getenv("WEATHER_API_KEY", "")
 OPEN_WEATHER_API_KEY  = os.getenv("OPEN_WEATHER_API_KEY", "")
 
+# The engine that runs a chat turn: "fixed" (the fixed plan) or "loop" (the
+# model calls the tools). docs/REBUILD_PLAN.md, phases 4b and 5.
+CONCIERGE_ENGINE = os.getenv("CONCIERGE_ENGINE", "fixed")
+
 # Provider credentials are validated when a provider-backed operation runs.
 # Keeping module import side-effect free lets health checks and routes that do not
 # use an LLM (including the Phase 1 mock API) start independently.

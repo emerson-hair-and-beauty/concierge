@@ -47,6 +47,11 @@ The tests of the chat follow the folders of `app/chat/`:
   - `generate_thesis/`: `test_thesis_rules.py`
   - `search_products/`: `test_first_choice_products.py`, `test_stock_check.py`
   - `compose_response/`: `test_product_exposure.py`
+  - `get_history/`: `test_profile_facts.py` (a profile value from the chat
+    wins over the quiz answer)
+  - `retrieve_evidence/`: `test_reader.py` (the reader reads posts until no
+    other post can add evidence, and keeps only findings that quote the post),
+    `test_blog_library.py` (the posts, with their links and dates)
 - `tests/tools/test_tool_boundaries.py`: every tool keeps the rules of
   `docs/REBUILD_PLAN.md`, section 8.2. A tool never imports another tool, and
   it never writes to the database.
@@ -59,9 +64,20 @@ The tests of the chat follow the folders of `app/chat/`:
 - `tests/turn/test_turn_record.py`: the turn records.
 - `tests/turn/test_harness.py`: the harness adds the guest's message to the
   chat once. It saves a label as a situation record only with the guest's own
-  words, and it saves the advice of each turn.
+  words, and it saves the advice of each turn, the loop model's guesses, and
+  the facts that it quoted.
+- `tests/turn/test_engine_choice.py`: the route picks the fixed plan or the loop.
+- `tests/loop/test_loop.py`: the loop runs whole turns with a fake loop model
+  that returns a fixed list of tool calls. The tests cover the event types, the
+  step limit, the time limit, the fallback to the fixed plan, a bad tool call,
+  the question limit, a product id that no search returned, a label in a guess
+  that is not a record of the guest, a fact without the guest's words, and a
+  guard that blocks twice.
+- `tests/loop/test_loop_evidence.py`: the evidence that the guards read across
+  chats ("recently", decision D9).
 - `tests/situation/test_situation.py`: the reads and writes of the situation
-  records, and the text that the model reads.
+  records, the labels and the text that the model reads, and the question count.
+- `tests/fakes.py`: the fake database that the tests of a whole turn share.
 - `test_search_route.py`: `POST /search/products`.
 
 The other tests:

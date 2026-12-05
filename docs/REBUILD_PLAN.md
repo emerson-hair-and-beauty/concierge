@@ -243,7 +243,7 @@ them. It does not rewrite them.
   the facts survived the second call (`data/reports/chained_comparison_v2.md:3-5`).
 - The question rules (`thesis_reasoner.py:177-195`): a maximum of 2 questions in
   a row, at least 2 tap options, and a lead-in sentence. The fixed plan keeps
-  them. The loop keeps only the limit and the tap options (section 6.4).
+  them. The loop keeps only the limit (section 6.4).
 - The tone tools: `tone_rules.py` (the word checks) and `tone_judge.py` (a
   `gpt-5` judge for offline tests, `tone_judge.py:48`). The Simasia tone model
   is deleted.
@@ -363,11 +363,11 @@ The first column is the step in your list.
 | 1 | `get_history` | Loads the situation of the guest: the active records, the open guesses, and the past advice. The harness loads the last 10 messages and the curl profile before the turn starts, because it also saves the messages. | `app/chat/situation/read.py`, `get_history/profile.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
 | 2 | `detect_signals` | Runs the signal detector and the intent detector at the same time. The signal detector also gets the current situation. It returns each label with a quote, and each label that the guest corrected. | `signal_detector.py`, `intent_detector.py` | Code, on every turn (D1) | Model (`gpt-4.1-mini`) |
 | 3 | `generate_thesis` | The thesis step of today. | `thesis_reasoner.py` | `fixed_plan.py` only. In the loop, the model makes the guess itself. | Model (`o3`, low effort) |
-| 3 | `retrieve_evidence` | Takes one or more guesses. Searches the Emerson blog posts for each guess. Returns the passages, each with an id, a link, and a date. | New. Data: `data/simasia/emerson_blog_corpus.txt` | The model, when it wants them | Code (one embedding call for each guess) |
+| 3 | `retrieve_evidence` | Takes the question to settle and up to 3 guesses. A reader model opens and reads the Emerson blog posts that bear on them, until no other post can add evidence. Returns findings, each with the post's exact words, its id, its link and its date. | New. Data: `data/simasia/emerson_blog_corpus.txt` (`app/chat/knowledge/blog.py`) | The model, when it wants them | Model (`gpt-4.1-mini`, a small loop of its own; no embedding) |
 | 4 | `build_strategy` | Takes the decision state of the model's guess. Runs the guards (section 6.3). If they pass, returns the routine rules and the product filters for that state. If not, returns the guard that blocked it. | `decision_engine.py`, `texture_modifiers.py`, `guards.py` (new) | The model | Code |
 | 5 | `delivery_plan` | The JTE. Takes the strategy. Returns the mode, the depth, the call to action, the product exposure, the tone, and the question strategy. | `jte.py` | Code, right after `build_strategy` passes. The model gets both results in one observation. | Code |
 | 6 | `search_products` | Takes one routine step (for example "cleanse"), the decision state, and a short need. Searches the index, adds the expert first choices, reranks, and checks live stock in Shopify. Returns up to N products, with a reason for each. | `search_products/search.py`, `stock_check.py`, `app/core/catalogue.py`, the per-step search in `app/routine/quiz/create_recommendations.py` | The model, once for each routine step, all at the same time | Code (one embedding call, one Shopify call) |
-| 7 | `compose_response` | **Ends the turn.** `advise` takes the handover (section 6.5) and the chosen product ids, fills the single-call prompt, and streams the reply. `ask` takes one question, 2 to 4 tap options, and the guess that the question tests. Both modes also carry the model's guesses and the facts that it quoted. The harness checks and saves them. | `response_composer.py` | The model, last | `advise`: model (`gpt-4.1`, streamed). `ask`: code. |
+| 7 | `compose_response` | **Ends the turn.** `advise` takes the handover (section 6.5) and the chosen product ids, fills the single-call prompt, and streams the reply. `ask` takes one question, with 2 to 4 tap options when the answer is one of a few choices, or none for an open question. Both modes also carry the model's guesses and the facts that it quoted. The harness checks and saves them. | `response_composer.py` | The model, last | `advise`: model (`gpt-4.1`, streamed). `ask`: code. |
 
 **"Resync" in your list** is the live Shopify stock check (`stock_check.py`).
 It stays inside `search_products`.
@@ -396,33 +396,36 @@ The model cannot skip these steps.
 | Save the chat messages | `app/chat/route.py` |
 | Run the guards, then `delivery_plan`, right after `build_strategy` | `pipeline.py` (`delivery_plan` only) |
 | After two blocks by a guard, use the engine's own pick for the turn | New (section 6.3) |
-| Save the guesses and the facts from `compose_response`. A fact needs a quote that is in the chat, word for word. Each id in the list of a guess must be a record of this guest or a passage from this turn. | New (section 5) |
+| Save the guesses and the facts from `compose_response`. A fact needs a quote that is in the chat, word for word. Each id in the list of a guess must be a record of this guest or a blog post that gave a finding on this turn. | New (section 5) |
 | Save an advice record on advice turns: the decision state and the products shown | `app/chat/situation/write.py`, `log_decision_state` (per chat today) |
 | Count the questions in a row from `executions`, and refuse a third question | `thesis_reasoner.py` (in memory today) |
-| Accept product ids only from `search_products` results, never from blog passages | New |
+| Accept product ids only from `search_products` results, never from blog posts | New |
 | Prefer products that were not shown before, from the advice records | `pipeline.py`, `route.py` (in memory today) |
 | Send product cards only for products that the reply names | `product_cards.py` |
 | Record the engine's own pick in the trace, for the A/B test. The model does not see it. | New (section 6.3) |
 | Run the alerts after the signals are known | `app/tracking/alerts/chat_alerts.py` (not called yet) |
 | Run the word checks on the final reply and log the result | `scripts/review/tone_rules.py` (not live today) |
 | During the A/B test, also write the old tables, so `fixed_plan.py` can take over a turn | New (section 5.5) |
-| Fall back to `fixed_plan.py` on a time-out, a bad tool call, or an error | New |
+| Fall back to `fixed_plan.py` on a time-out, a model error, or too many steps. A bad tool call goes back to the model as an error, and the step limit stops a model that repeats it. | New |
 
 ### 4.6 Limits and speed
 
 The limits are:
 
 - a maximum of 6 model steps,
-- a maximum of 20 seconds before the first word of the reply,
+- a maximum of 45 seconds before the first word of the reply (20 until 5
+  December 2026; you raised it so that a turn can read the blog),
 - after two blocks by a guard: the engine's own pick,
-- on a time-out, a bad tool call, or an error: `fixed_plan.py` takes the turn.
+- on a time-out, a model error, or too many steps: `fixed_plan.py` takes the turn,
+- a bad tool call: the model reads the error and tries again, inside the step limit.
 
 **Speed.** One `o3` call at low effort takes about 4.5 seconds. A question turn
 takes one step, so it starts after about 6 seconds, with `detect_signals`.
 Today the median is 8.0 seconds (the phase 0 baseline). An advice turn takes
 three steps, about 13 seconds before the reply starts, plus 1 to 2 seconds for
-`detect_signals`. Each extra step adds about 4.5 seconds. These numbers are
-estimates. The A/B test decides if the cost is acceptable. The status events
+`detect_signals`. Each extra step adds about 4.5 seconds. A turn that reads the
+blog adds the reading, up to 15 seconds, and one more step: about 25 to 35
+seconds in all. These numbers are estimates. The A/B test decides if the cost is acceptable. The status events
 ("Checking your profile…", "Finding products for your wash step…") show
 progress while the guest waits.
 
@@ -505,7 +508,7 @@ only the `status` of a row.
 | `content` | The record in words |
 | `quote` | The guest's exact words. A user-reported fact and a label from the chat must have one. |
 | `source` | `detect_signals`, `get_history`, `loop_model`, or `harness` |
-| `based_on` | For a guess: the ids of the records and the blog passages that it rests on |
+| `based_on` | For a guess: the ids of the records and the blog posts that it rests on |
 | `status` | `active` or `superseded` |
 | `supersedes_id` | The record that this record replaces |
 | `created_at` | The date and time |
@@ -637,7 +640,7 @@ observation, and later an outcome or a confirmation from Mrs Eve.
 | The definitions of the labels | `signal_detector.py` | In the system prompt, so the detector and the model use the same words |
 | Mrs Eve's guards | `build_strategy/guards.py` (new) | From `build_strategy`, when a guard blocks a guess |
 | Mrs Eve's routine rules for each path | `decision_engine.py` | From `build_strategy`, after the guards pass |
-| The Emerson blog posts | Pinecone, namespace `emerson_blogs` | From `retrieve_evidence` |
+| The Emerson blog posts | `data/simasia/emerson_blog_corpus.txt`, read through `app/chat/knowledge/blog.py` | From `retrieve_evidence` |
 | Customer knowledge | The situation model | From `get_history` |
 | Scientific and expert knowledge | — | Waits |
 
@@ -647,15 +650,17 @@ the guest already tried, the porosity, and the density when the guess is
 buildup from heavy products. The field is reference for the model. It is not a
 gate in code. Mrs Eve approves the text (D8).
 
-**The blog index.** Phase 4b adds `scripts/catalogue/index_blogs.py`. The script
-splits each of the 56 posts in `data/simasia/emerson_blog_corpus.txt` into
-passages and loads them into the Pinecone index, in the namespace
-`emerson_blogs`, apart from the products. Each post starts with a `Source:`
-line that gives its link. The script uses the same embedding model as the
-products (`text-embedding-3-small`, 384 dimensions). Each passage keeps its
-link and its post date. If you move the blog file, also change
-`scripts/catalogue/build_emerson_simasia_corpus.py`, which writes it. Retrieval
-is semantic search with a filter on the source type. Keyword search waits.
+**The blog reader** (changed on 5 December 2026: no index, no embedding).
+Semantic matching finds passages with similar words, not passages that answer
+the question, so `retrieve_evidence` reads instead. A reader model
+(`gpt-4.1-mini`) gets the question, the guesses, and the list of the posts
+with their titles and dates. It opens the posts that can bear on the question,
+reads them, and opens more where the posts point. It stops when no other post
+can add evidence; it does not read every post. Then it reports its findings.
+Code keeps a finding only when its quote is in the post, word for word. Two
+limits stop a reading that does not end: 6 steps and 15 seconds. At a limit,
+the reader reports what it found so far. If you move the blog file, also
+change `scripts/catalogue/build_emerson_simasia_corpus.py`, which writes it.
 
 > **Caution:** the blog posts name products, for example "Kinky-Curly Curling
 > Custard". The model must take products only from `search_products`, because
@@ -702,7 +707,8 @@ The model decides. In `ask` mode, `compose_response` checks only two limits:
 - A maximum of 2 questions in a row. Code counts them from `executions`, so a
   restart does not reset the count. After 2 questions, the model must advise,
   and the advice says what is still not known.
-- 2 to 4 tap options.
+- No tap options, or 2 to 4. The model gives tap options when the answer is one
+  of a few choices, and none for an open question (5 December 2026).
 
 The brand rules for a question go into the system prompt: use only the
 symptoms that the guest said, and use no hedge words and no medical words. They
@@ -739,7 +745,7 @@ The writer must not invent a diagnosis. The single-call prompt
 | Record statuses | `active`, `superseded` | `conflicting`, `dormant`, `invalidated` |
 | Links from a guess to its facts | A list of ids on the guess | A link table, if we must search the links from both sides |
 | Knowledge | Mrs Eve's notes, guards, and routine rules; the Emerson blog posts; the situation model | Scientific and expert knowledge |
-| Retrieval | Semantic search with a source filter | Keyword search next to it |
+| Retrieval | A reader model opens and reads the blog posts | — |
 | Ask or advise | The model decides. Code keeps the question limit. | — |
 | Expert review | — | A case for Mrs Eve, and a reply that says a person will follow up |
 | Image inspection | — | Image analysis |
@@ -776,6 +782,7 @@ app/
     turn/
       fixed_plan.py          the order of today, built from the same tools (was pipeline.py)
       loop.py                the ReAct loop (o3, low effort)
+      loop_calls.py          the tools that the loop model can call, and what code does for each
       system_prompt.py       the role, Mrs Eve's knowledge, the tool rules, and the limits
       harness.py             the work that code always does on each turn
       turn_record.py, product_cards.py   moved here, no change
@@ -789,7 +796,7 @@ app/
       get_history/           chat, curl profile, environment, weather, situation
       detect_signals/        signal_detector.py + intent_detector.py
       generate_thesis/       thesis_reasoner.py (fixed_plan.py only)
-      retrieve_evidence/     guesses -> blog passages
+      retrieve_evidence/     question + guesses -> a reader reads the blog -> findings
       build_strategy/        decision_engine.py + texture_modifiers.py + guards.py
       delivery_plan/         jte.py
       search_products/       index search, first choices, rerank, stock check
@@ -798,7 +805,7 @@ app/
     config.py                every environment variable in one place
     llm.py                   provider.py + a new call_with_tools()
     database.py              supabase_service.py + db_service.py
-    catalogue.py             pinecone_config.py + query_products.py, + a blog passage search
+    catalogue.py             pinecone_config.py + query_products.py
     environment.py           hard water, sweat, weather helpers
     resilience.py            no change
   routine/                   not part of the chat
@@ -806,7 +813,6 @@ app/
   tracking/                  not part of the chat
     hair_events/, alerts/, user/
 scripts/
-  catalogue/                 + index_blogs.py (new)
   replay/                    replays, the scenario set, the baseline, + compare_engines.py (new)
   review/                    the review scripts, tone_rules, tone_judge, prompt_version, review_store
   phase1/  enrichment/
@@ -860,7 +866,7 @@ Labels:
 | `app/main.py:5-12, 27-34` | FIX | Mount only the routers that stay. Remove `search`, `chat`, and `web_chat` after D2. |
 | `app/main.py:48-65` startup | KEEP | Thread pool size and the route print stay. |
 | `app/phase1_main.py` | KEEP | Phase 1 stays a separate app. |
-| `render.yaml:7-22` | FIX | Add `CONCIERGE_ENGINE`, `REACT_MODEL`, `REACT_EFFORT`. |
+| `render.yaml:7-22` | FIX | Add `CONCIERGE_ENGINE`, `LOOP_MODEL`, `LOOP_EFFORT`. The code defaults are `fixed`, `o3` and `low`. |
 | `render.phase1.yaml`, `Dockerfile` | KEEP | No change. |
 | `app/config.py:1-19` | CORE | Becomes `app/core/config.py`. It also takes the scattered reads: `provider.py:30-58`, `thesis_reasoner.py:29`, `tone_judge.py:48`. |
 | `app/pinecone_config.py:16-49` | CORE + FIX | Becomes part of `app/core/catalogue.py`. Lines 30-39 delete the live index when the size is wrong. Replace this with an error. A read must never delete data. |
@@ -874,7 +880,7 @@ Labels:
 
 | Element | Label | What happens |
 |---|---|---|
-| `advisor_chat.py:33-173` | FIX | Becomes `app/api/advisor.py`. The route stays thin. It picks the engine (`fixed` or `react`) and streams. |
+| `advisor_chat.py:33-173` | FIX | Becomes `app/api/advisor.py`. The route stays thin. It picks the engine (`fixed` or `loop`) and streams. |
 | `advisor_chat.py:38-76` history and save | TOOL + HARNESS | The read (`:51-65`) moves to `get_history`. The save (`:66-76`) moves to `harness.py`. |
 | `advisor_chat.py:79-105` `_build_profile` | TOOL | Moves to `tools/get_history/profile.py` in phase 3. `app/agents/orchestrator.py:8` then imports it from there, not from the API layer. For the loop, a value that the guest did not give stays `unknown` (section 5.4). |
 | `advisor_chat.py:108-118` environment | TOOL | Moves to `get_history`, with the profile. It adds the weather (section 4.4). |
@@ -932,7 +938,7 @@ Labels:
 | `clarification/clarification_generator.py:1-59` | DELETE | Runs only when `THESIS_CLARIFY=0` (`pipeline.py:364`). Delete it when `fixed_plan.py` drops that gate. |
 | `thesis/thesis_reasoner.py:29-53` paths and limits | FIX | `THESIS_PATHS` moves to `knowledge/decision_states.py`. `MAX_QUESTIONS` stays. |
 | `thesis_reasoner.py:55-175` prompt | TOOL | `generate_thesis`, which only `fixed_plan.py` calls. The loop model does this reasoning itself. The rules about lead-ins also go into the loop system prompt. |
-| `thesis_reasoner.py:177-202` `should_ask`, `question_text` | KEEP | They stay in `thesis_reasoner.py` for the fixed plan. In the loop, `compose_response` (`ask` mode) checks only the question limit and the tap options (section 6.4). |
+| `thesis_reasoner.py:177-202` `should_ask`, `question_text` | KEEP | They stay in `thesis_reasoner.py` for the fixed plan. In the loop, code checks only the question limit and the number of tap options (section 6.4). |
 | `thesis_reasoner.py:205-236` `run_thesis_step` | TOOL | `generate_thesis.run`. |
 | `thesis/thesis_answers.py:18-65` | TOOL + HARNESS | The read of the pending question (`:33`) moves to `get_history`. The save to `thesis_answers` stays in the harness. The loop needs no pending question: the model finds its open guess in the situation, and the question in the window (section 6.1). |
 
@@ -1317,8 +1323,7 @@ step waits for you.
    engines.
 6. Change the product limits: `search_products` for each step, and the writer
    groups up to N products for each step (D3).
-7. Write `scripts/catalogue/index_blogs.py` and run it. Then add
-   `retrieve_evidence`.
+7. Add `retrieve_evidence`: a reader model reads the blog posts (section 6.2).
 8. Check what the onboarding stores in the profile field `location`. If it is a
    city, add the weather to `get_history`, with the map to the humidity and heat
    bands.
@@ -1327,7 +1332,7 @@ step waits for you.
 10. Write loop tests with a fake model that returns a fixed list of tool calls.
     They test the step limit, the time limit, the fallback, a bad tool call,
     the question limit, a product id that did not come from a search, an id in
-    a guess that is not a record of the guest or a passage of this turn, a fact
+    a guess that is not a record of the guest or a post of this turn, a fact
     whose quote is not in the chat, a guard that blocks twice, and the event
     types.
 
@@ -1335,11 +1340,84 @@ step waits for you.
 This run costs model calls, so it runs only when you say so. The live site
 still uses the fixed plan.
 
+**Progress (5 December 2026):** the first part of phase 4b is built: steps 1,
+2, 3, 4, 7, 9 and 10. Steps 5, 6 and 8 come next. No model calls were made.
+
+- `app/core/llm.py` has `call_with_tools()`: `o3` at low effort, set by
+  `LOOP_MODEL` and `LOOP_EFFORT`. Every step must call a tool.
+- `app/chat/turn/loop.py` runs the turn. Before the loop, code runs
+  `get_history`, then `detect_signals` with the situation text. It waits for
+  the saves of the new labels, so the model sees them as records, and a guess
+  can rest on them. It writes the old tables too (section 5.5), and records the
+  engine's own pick in the turn record. The model never sees that pick.
+- `app/chat/turn/loop_calls.py` holds the four tools that the model can call:
+  `retrieve_evidence`, `build_strategy`, `search_products` and
+  `compose_response`. The model gives
+  only its choice, for example the decision state. Code fills the rest from the
+  turn. A call that does not fit goes back to the model as an error.
+- `app/chat/turn/system_prompt.py` holds what the model reads: its job, Mrs
+  Eve's notes for each decision state (with `check_before`), the label
+  definitions of the detector (the same text), and the limits. Each record in
+  the situation has a label, for example `[R3]`. The model names labels in its
+  guesses, and the harness turns them into ids.
+- Every guess carries the closest of Mrs Eve's 8 decision states. Code refuses
+  any other name. The model investigates until one path is clearly the
+  closest: it asks the guest, or it checks the blog. You confirmed this on 5
+  December 2026. The question limit stays at 2 in a row: you decided this on
+  5 December 2026.
+- Step 7, without embeddings (you decided this on 5 December 2026):
+  `retrieve_evidence` runs a reader loop (`retrieve_evidence/reader.py`) over
+  the blog library (`app/chat/knowledge/blog.py`). It reads the posts that
+  bear on the question until no other post can add evidence, and returns
+  findings that quote the posts word for word. A guess can rest on a post that
+  gave a finding on the same turn. The handover lists the blog references for
+  the writer. The quote check is shared with the harness (`app/core/text.py`).
+  The blog copy was refreshed on 5 December 2026: 63 posts, 8 of them new
+  since July. To refresh it again, run
+  `scripts/catalogue/build_emerson_simasia_corpus.py` (no model calls).
+- `build_strategy` has its loop mode: the model's decision state, then the
+  guards, then the routine rules (`strategy_for_state()` in
+  `decision_engine.py`, which the engine's own pick also uses). After two
+  blocks, the turn uses the engine's own pick.
+- `compose_response` has its `ask` mode (code, one question, with 2 to 4 tap
+  options or none for an open question) and the handover slot in the writer's
+  prompt. The fixed plan's
+  prompt did not change: the safety-net recording is the same.
+- The harness saves the guesses (they replace the guesses of the turn before),
+  the facts that the model quoted (only with the guest's words), and the
+  advice. A profile value from the chat (texture, porosity, density) wins over
+  the quiz answer from the next turn on.
+- "Recently" across chats: a clarifying or chelating wash, and advice to
+  reset, count for 14 days (D9, `RECENT_DAYS` in `guards.py`). A symptom from
+  an earlier chat does not trigger a guard.
+- The question count comes from the turn records, read with the secret key
+  (D11), so a restart does not reset it.
+- `CONCIERGE_ENGINE` picks the engine, `fixed` by default. A request can ask
+  for `"engine": "loop"`. Anyone who calls the route can use this field, and a
+  loop turn costs more, so remove the field or protect it before the loop is
+  public.
+- A tool call that does not fit goes back to the model as an error, not to the
+  fixed plan (section 4.6). The step limit stops a model that repeats it.
+- `search_products` still searches once for the whole strategy, as in the
+  fixed plan. Step 6 changes it to one search for each routine step.
+- The new loop tests use a fake model. A test broke the loop on purpose in six
+  places, and the tests caught each break. 288 offline tests pass.
+
+Still to come in phase 4b:
+
+1. Step 5: the alerts in the harness.
+2. Step 6: one search for each routine step, and up to 3 products for each
+   step (D3).
+3. Step 8: the weather in `get_history`.
+4. The word checks on the final reply (section 4.5).
+5. Mrs Eve's review of the guards and the `check_before` notes (D8).
+6. The live run of 3 scenarios. It costs model calls.
+
 ### Phase 5: measure and switch
 
 1. Run `compare_engines.py` on the full scenario set.
 2. Send the results to Mrs Eve for a blind review.
-3. If the loop meets the switch criteria, set `CONCIERGE_ENGINE=react` on Render.
+3. If the loop meets the switch criteria, set `CONCIERGE_ENGINE=loop` on Render.
    Keep `fixed_plan.py` as the fallback.
 
 **Done when:** the switch criteria pass, and you approve the switch.
@@ -1364,10 +1442,10 @@ the code as it is.
 | The same message takes a different path on each run. The model now picks the decision state, so this can happen more often than today. | The guards stay in code. The A/B test runs each scenario three times and measures the consistency (section 10). |
 | The model guesses a wrong cause and sounds sure. | The guards block the known mistakes. The handover lists the limits, and the reply says them. Mrs Eve reviews the A/B replies blind. |
 | The reply tone gets worse. | The loop fills the same single-call prompt that won the tone tests. The judge and Mrs Eve check it. |
-| The model invents a product, a source, or a fact. | The harness accepts only product ids from `search_products`, only ids in a guess that are records of the guest or passages of this turn, and only facts whose quote is in the chat. |
+| The model invents a product, a source, or a fact. | The harness accepts only product ids from `search_products`, only ids in a guess that are records of the guest or posts that gave a finding on this turn, and only facts whose quote is in the chat. |
 | Text in the catalogue or the blog posts tells the model what to do. | Tool results go to the model as data, with a label. The writer already labels catalogue copy (`response_composer.py:572-578`). |
-| The blog posts name products, and some posts are old. | The harness accepts product ids only from `search_products`. Each passage keeps its link and its date, so a reviewer can check it. |
-| A blog passage disagrees with Mrs Eve's rules. | The system prompt says that Mrs Eve's notes win over the blog posts. The guards check every decision state. |
+| The blog posts name products, and some posts are old. | The harness accepts product ids only from `search_products`. Each finding keeps the post's words, its link and its date, so a reviewer can check it. |
+| A blog post disagrees with Mrs Eve's rules. | The system prompt says that Mrs Eve's notes win over the blog posts. The guards check every decision state. |
 | `detect_signals` writes a wrong fact into the Situation Model, and the error stays. | Each record keeps the quote from the guest. A correction from the guest makes a new record that supersedes the old one. No record is deleted, so each error can be traced. Later, Mrs Eve can reject a record (`docs/ROADMAP.md`). |
 | The model asks too few questions, or too many. | The question limit (2 in a row). The `check_before` notes say what to know before each path. The A/B test counts the questions, and how often a reset comes before the porosity is known. |
 | The new table grows with every message. | Index `situation_records` on `customer_id` and `status`. `get_history` reads only the active records. The harness saves a label only once. |
@@ -1391,7 +1469,7 @@ the code as it is.
 | D8 | Who writes the guards and the `check_before` notes? (Version 2 asked this about the readiness requirements, which version 3 removes.) | I draft them from the engine rules and the focus-group problems (sections 6.2 and 6.3). Mrs Eve approves them before phase 4b. |
 | D9 | How long does "recently" last, for a clarifying wash, a chelating wash, and advice to reset? | Mrs Eve decides. Until she answers, use 14 days. Today it lasts for one chat. |
 | D10 | Can the loop model save facts that the labels miss, for example a corrected porosity or the products that the guest uses? | Yes. This gives memory between chats at no extra model call. Code keeps a fact only if its quote is in the chat, word for word, and code sets the category. So a guess cannot become a fact. |
-| D11 | Which key may read and write `situation_records`? | Decided on 4 December 2026: the secret key, as `SUPABASE_SECRET_KEY` on Render. Only the situation records use it. The publishable key is visible to anyone who opens the website, so it must not read the guests' words. The session tables have the same gap today (the access fix that waits for you). |
+| D11 | Which key may read and write `situation_records`? | Decided on 4 December 2026: the secret key, as `SUPABASE_SECRET_KEY` on Render. Only the situation records use it, and the reads of the turn records (`executions`), which give the question count of the loop (phase 4b). The publishable key is visible to anyone who opens the website, so it must not read the guests' words. The session tables have the same gap today (the access fix that waits for you). |
 
 ---
 
