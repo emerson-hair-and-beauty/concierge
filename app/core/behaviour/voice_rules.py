@@ -1,6 +1,6 @@
 """The words and marks that an Emerson reply never uses, and the advice for each kind of break.
 
-scripts/review/tone_rules.py checks a reply against these lists.
+app/core/voice_check.py (and scripts/review/tone_rules.py) checks a reply against these lists.
 """
 
 # Always a dodge, wherever they appear. Measured across Emerson's own blog these

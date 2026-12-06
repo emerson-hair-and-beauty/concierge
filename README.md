@@ -43,10 +43,11 @@ The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
   cron runs the rules through `POST /api/scenarios/run`, and the chat harness
   runs `app/tracking/alerts/chat_alerts.py` after each turn's signals are known.
   Documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
-- **Tone checks** — the word checks (`scripts/review/tone_rules.py`) and the
-  reply judge (`scripts/review/tone_judge.py`) serve the review scripts. The
-  live reply path does not run them yet. The Simasia tone model was deleted
-  on 3 December 2026.
+- **Tone checks** — the word checks (`app/core/voice_check.py`, re-exported by
+  `scripts/review/tone_rules.py`) run on every live reply in `harness.stream_turn`
+  and log violations to the turn record; the reply judge
+  (`scripts/review/tone_judge.py`) serves the review scripts. The Simasia tone
+  model was deleted on 3 December 2026.
 
 - **Recommendations** — a Pinecone-backed product search over Emerson's
   catalog. See [`docs/recommendations.md`](docs/recommendations.md).

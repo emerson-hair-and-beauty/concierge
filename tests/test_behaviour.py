@@ -81,6 +81,8 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.routine.quiz.create_recommendations", "PRODUCTS_PER_STEP", "QUIZ_PRODUCTS_PER_STEP"),
     ("scripts.review.tone_rules", "DASHES", "DASHES"),
     ("scripts.review.tone_rules", "_CATEGORIES", "VOICE_RULE_CATEGORIES"),
+    ("app.core.voice_check", "DASHES", "DASHES"),
+    ("app.core.voice_check", "_CATEGORIES", "VOICE_RULE_CATEGORIES"),
 ]
 
 

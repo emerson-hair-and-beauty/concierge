@@ -9,6 +9,7 @@ tools never do them:
 - save each label as a situation record, with the guest's words, and the advice,
 - save the loop model's guesses, and the facts that it quoted,
 - save the thesis questions and their answers, and the decision states,
+- run the word checks on the final reply and log the result,
 - run the chat alerts after the signals are known.
 
 Every save goes through app/chat/situation/write.py, the turn record, or the
@@ -36,6 +37,7 @@ from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
 from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
+from app.core import voice_check
 from app.core.behaviour.limits import CHAT_HISTORY
 from app.core.database import get_db
 from app.core.text import plain, quote_in, words
@@ -187,6 +189,17 @@ async def stream_turn(
     if full_reply:
         _remember_message(session_id, "assistant", full_reply)
         await asyncio.to_thread(_save_message, session_id, "assistant", full_reply, user_id)
+        try:
+            violations = [
+                {"category": v["category"], "found": v["found"]}
+                for v in voice_check.check(full_reply)
+            ]
+            recorder.note("voice_check", {"clean": not violations, "violations": violations})
+            if violations:
+                summary = ", ".join(f"{v['category']}:{v['found']}" for v in violations)
+                print(f"[VoiceCheck] Session {session_id} broke voice rules: {summary}")
+        except Exception as e:
+            print(f"[AdvisorChat] Voice check failed for session {session_id}: {e}")
 
     snapshot = _turn_signals(recorder)
     if snapshot is not None:

@@ -24,10 +24,9 @@ offending word rather than describing a vibe.
 
 from __future__ import annotations
 
-import re
-
-# The word lists, and the guidance for each kind of break, are in
-# app/core/behaviour/voice_rules.py. This file checks a text against them.
+# The word lists live in app/core/behaviour/voice_rules.py, and the check logic
+# lives in app/core/voice_check.py so the live chat harness can run it without
+# importing from scripts/. Re-export everything here for the review scripts.
 from app.core.behaviour.voice_rules import (
     BANNED_PHRASES,
     BANNED_WORDS,
@@ -37,42 +36,16 @@ from app.core.behaviour.voice_rules import (
     STRICT_HEDGES,
 )
 from app.core.behaviour.voice_rules import VOICE_RULE_CATEGORIES as _CATEGORIES
+from app.core.voice_check import check, guidance
 
-_ADDRESSES_READER = re.compile(r"\b(?:you|your|you're|youre)\b", re.I)
-
-
-def check(text: str) -> list[dict]:
-    """Return every rule violation in `text`, each with the exact words matched.
-
-    Empty list means the text is clean by these rules — which says nothing about
-    whether it sounds like Emerson. That question is the tone model's.
-    """
-    violations = []
-    reader_sentences = [s for s in re.split(r"(?<=[.!?])\s+", text) if _ADDRESSES_READER.search(s)]
-
-    for name, (patterns, summary, template) in _CATEGORIES.items():
-        found = []
-        for pattern in patterns:
-            found.extend(match.group(0) for match in re.finditer(pattern, text, flags=re.I))
-
-        if name == "hedge":
-            # Soft hedges only count where the sentence is about the reader.
-            for pattern in CONTEXTUAL_HEDGES:
-                for sentence in reader_sentences:
-                    found.extend(m.group(0) for m in re.finditer(pattern, sentence, flags=re.I))
-
-        if found:
-            unique = sorted({f.lower() for f in found})
-            quoted = ", ".join(f'"{f}"' for f in unique)
-            violations.append({
-                "category": name,
-                "summary": summary,
-                "found": unique,
-                "guidance": template.format(found=quoted),
-            })
-    return violations
-
-
-def guidance(violations: list[dict]) -> str:
-    """Combine violations into one instruction for a retry prompt."""
-    return "\n".join(v["guidance"] for v in violations)
+__all__ = [
+    "BANNED_PHRASES",
+    "BANNED_WORDS",
+    "CONTEXTUAL_HEDGES",
+    "DASHES",
+    "INTERNAL_LABELS",
+    "STRICT_HEDGES",
+    "_CATEGORIES",
+    "check",
+    "guidance",
+]

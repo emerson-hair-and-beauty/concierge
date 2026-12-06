@@ -310,3 +310,65 @@ class StreamTurnAlertTests(unittest.TestCase):
         self.assertEqual([e["type"] for e in events], ["content"])
         self.assertEqual(db.saved, [("assistant", "Your reply is safe.")])
         self.assertEqual(saved_turns[0]["status"], "completed")
+
+
+class StreamTurnVoiceCheckTests(unittest.TestCase):
+    """Section 4.5: harness.stream_turn runs word checks on every final reply and logs the result."""
+
+    def _run_reply(self, event_payload):
+        import json
+
+        class StubDB(FakeDatabase):
+            def get_user_metadata(self, user_id):
+                return {}
+
+        db = StubDB([])
+        saved_turns = []
+
+        async def fake_engine(ctx, recorder):
+            yield json.dumps(event_payload) + "\n"
+
+        async def collect():
+            async for _ in harness.stream_turn("u-voice", "sess-voice", MESSAGES, engine=fake_engine):
+                pass
+            await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
+
+        with patch.object(harness, "get_db", lambda: db), \
+             patch.object(harness, "save_turn_in_background", saved_turns.append):
+            asyncio.run(collect())
+        return saved_turns[0]
+
+    def test_clean_reply_logs_clean_voice_check(self):
+        record = self._run_reply({
+            "type": "content",
+            "content": "Start with a clarifying wash to lift buildup from low-porosity strands.",
+        })
+        checks = [a["output"] for a in record["actions"] if a["action_type"] == "voice_check"]
+        self.assertEqual(checks, [{"clean": True, "violations": []}])
+
+    def test_advice_reply_logs_dash_and_banned_word_violations(self):
+        record = self._run_reply({
+            "type": "content",
+            "content": "Start with a detox wash—this amazing cleanser clears the barrier.",
+        })
+        [check_out] = [a["output"] for a in record["actions"] if a["action_type"] == "voice_check"]
+        self.assertFalse(check_out["clean"])
+        self.assertEqual(
+            check_out["violations"],
+            [
+                {"category": "dash", "found": ["—"]},
+                {"category": "banned_word", "found": ["amazing"]},
+            ],
+        )
+
+    def test_clarification_question_also_runs_voice_check(self):
+        record = self._run_reply({
+            "type": "clarification",
+            "content": {
+                "question": "You said your curls feel coated – when did you last clarify?",
+                "options": [{"label": "This week", "signal_hint": None}, {"label": "Never", "signal_hint": None}],
+            },
+        })
+        [check_out] = [a["output"] for a in record["actions"] if a["action_type"] == "voice_check"]
+        self.assertFalse(check_out["clean"])
+        self.assertEqual(check_out["violations"], [{"category": "dash", "found": ["–"]}])

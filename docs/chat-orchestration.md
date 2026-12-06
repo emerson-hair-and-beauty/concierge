@@ -48,9 +48,10 @@ See [`decision-state-and-tone.md`](decision-state-and-tone.md),
 [`signal-detection.md`](signal-detection.md), and
 [`session-intent.md`](session-intent.md).
 
-The chat-time alerts code is in `app/tracking/alerts/chat_alerts.py`. The
-harness (`app/chat/turn/harness.py`, `stream_turn`) runs it for both engines
-after each turn's signals are known.
+The harness (`app/chat/turn/harness.py`, `stream_turn`) runs the deterministic
+voice word checks (`app/core/voice_check.py`) on every final reply and runs
+`app/tracking/alerts/chat_alerts.py` for both engines after each turn's signals
+are known.
 
 ## The quiz-based routine generator
 

@@ -403,7 +403,7 @@ The model cannot skip these steps.
 | Send product cards only for products that the reply names | `product_cards.py` |
 | Record the engine's own pick in the trace, for the A/B test. The model does not see it. | New (section 6.3) |
 | Run the alerts after the signals are known | `app/tracking/alerts/chat_alerts.py` (via `harness.stream_turn`) |
-| Run the word checks on the final reply and log the result | `scripts/review/tone_rules.py` (not live today) |
+| Run the word checks on the final reply and log the result | `app/core/voice_check.py` (via `harness.stream_turn`; re-exported by `scripts/review/tone_rules.py`) |
 | During the A/B test, also write the old tables, so `fixed_plan.py` can take over a turn | New (section 5.5) |
 | Fall back to `fixed_plan.py` on a time-out, a model error, or too many steps. A bad tool call goes back to the model as an error, and the step limit stops a model that repeats it. | New |
 
@@ -1443,6 +1443,12 @@ still uses the fixed plan.
   `get_history` fetches the 24-hour weather forecast concurrently with the
   Supabase reads (bounded by `WEATHER_TIMEOUT_SECONDS`) and maps `peak_humidity`
   and `peak_heat` onto `EnvironmentalContext` for both engines.
+- Word checks on the final reply (section 4.5), built on 6 December 2026:
+  moved the deterministic word-list check logic into `app/core/voice_check.py`
+  (re-exported by `scripts/review/tone_rules.py` so `app/` never imports from
+  `scripts/`), and wired `harness.stream_turn` to run `voice_check.check()` on
+  every reply and clarification question for both engines, logging `clean` and
+  matched violations onto the `executions` turn record.
 - The new loop tests use a fake model. A test broke the loop on purpose in six
   places, and the tests caught each break. 288 offline tests pass.
 
@@ -1472,8 +1478,7 @@ transcript to `data/loop_runs/` (not in git). It cost about 15 US cents.
 
 Still to come in phase 4b:
 
-1. The word checks on the final reply (section 4.5).
-2. Mrs Eve's review of the guards and the `check_before` notes (D8).
+1. Mrs Eve's review of the guards and the `check_before` notes (D8).
 
 ### Phase 5: measure and switch
 
