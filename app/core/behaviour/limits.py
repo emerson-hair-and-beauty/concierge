@@ -27,8 +27,16 @@ SIGNAL_WINDOW = 10
 # The writer reads the guest's own words in this many of the newest messages.
 WRITER_RECENT_MESSAGES = 6
 
-# The products that one reply may name when the delivery plan is "selective".
+# The products that one reply of the fixed plan may name when the delivery plan
+# is "selective".
 WRITER_SELECTIVE_PRODUCTS = 3
+
+# The loop searches one routine step at a time. A search returns up to
+# CHAT_PRODUCTS_PER_STEP products, and a reply groups the products of up to
+# CHAT_MAX_PRODUCT_STEPS steps (decision D3). The focus group wanted a choice
+# for each step, not one product.
+CHAT_PRODUCTS_PER_STEP = 3
+CHAT_MAX_PRODUCT_STEPS = 3
 
 # A wash, or advice to reset, counts as recent for this many days across chats.
 # Mrs Eve decides the number (decision D9). Until she answers, it is 14.

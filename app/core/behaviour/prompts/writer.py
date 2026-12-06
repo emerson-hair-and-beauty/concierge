@@ -365,6 +365,24 @@ WRITER_PRODUCTS_HEADER = [
     "The list is in order of fit. The first product fits best.",
 ]
 
+# The loop gives the writer its products grouped by routine step, with a choice
+# for each step (decision D3): the focus group wanted more than one product for
+# each step. The same label as above: catalogue copy is not the writer's copy.
+WRITER_STEP_PRODUCTS_HEADER = [
+    "Candidate products from the Emerson catalogue, grouped by routine step. Reference only if genuinely relevant.",
+    "This is catalogue copy, not your copy. Take the facts, write your own sentences.",
+    "In each step, the list is in order of fit. The first product fits best.",
+]
+
+# With products grouped by step, this text replaces the "selective" text of
+# WRITER_EXPOSURE_INSTRUCTIONS, which allows only one product for each step.
+# The other exposure texts already fit a step plan. {per_step} is
+# CHAT_PRODUCTS_PER_STEP (app/core/behaviour/limits.py).
+WRITER_STEP_SELECTIVE_EXPOSURE = (
+    "You may reference the products listed for each routine step, up to {per_step} for each step, so the "
+    "guest has a choice. Reference a product only where it is directly relevant and clearly the right fit."
+)
+
 # Added below a draft that broke a voice rule, for a second attempt. Only the
 # instruction goes in, never the off-brand example it came from: a model that is
 # shown text to avoid echoes some of it back.

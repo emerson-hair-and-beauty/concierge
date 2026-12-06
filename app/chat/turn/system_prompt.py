@@ -16,7 +16,7 @@ from typing import Dict, List
 from app.chat.knowledge.decision_states import DECISION_STATES
 from app.chat.tools.detect_signals.signal_detector import SIGNAL_DEFINITIONS
 from app.chat.tools.get_history.profile import PROFILE_FACT_VALUES
-from app.core.behaviour.limits import MAX_QUESTIONS
+from app.core.behaviour.limits import CHAT_PRODUCTS_PER_STEP, MAX_QUESTIONS
 from app.core.behaviour.prompts.loop import LOOP_MUST_ADVISE, LOOP_SYSTEM_PROMPT, LOOP_TURN_MESSAGE
 
 
@@ -32,6 +32,7 @@ def _decision_state_notes() -> str:
 
 SYSTEM_PROMPT = LOOP_SYSTEM_PROMPT.format(
     max_questions=MAX_QUESTIONS,
+    products_per_step=CHAT_PRODUCTS_PER_STEP,
     profile_fields=", ".join(PROFILE_FACT_VALUES),
     decision_states=_decision_state_notes(),
     signal_definitions=SIGNAL_DEFINITIONS,

@@ -2,16 +2,25 @@
 apply the expert's first choices, rerank, and keep products that are in stock.
 
 Step 6 of the chat (docs/REBUILD_PLAN.md, section 4.4). The search_products
-tool calls fetch_candidate_products(). The routine generator reuses
-rerank_products().
+tool calls one of two searches:
+
+- fetch_candidate_products(): one search for the whole strategy. The fixed
+  plan uses it, as before the rebuild.
+- fetch_step_products(): one search for one routine step, in the catalogue
+  categories of that step (app/chat/knowledge/routine_steps.py). The loop uses
+  it, once for each step that needs a product (decision D3).
+
+The routine generator reuses rerank_products().
 """
 
 import asyncio
-from typing import Dict, List
+from typing import Dict, List, Optional, Set, Tuple
 
 from app.chat.models import SIGNAL_NAMES
 from app.chat.tools.search_products import stock_check
 from app.chat.knowledge.decision_states import SEARCH_TERMS
+from app.chat.knowledge.routine_steps import ROUTINE_STEPS, WASH_CATEGORIES
+from app.core.behaviour.limits import CHAT_PRODUCTS_PER_STEP
 from app.core.catalogue import query_products
 
 
@@ -223,55 +232,128 @@ def first_choice_products(products: list, decision_state: str, scalp: bool, mine
     else:
         chosen = detox_wash + detox_other
 
-    # Show one size of each product. The catalogue lists some products in two sizes.
+    return _one_size_each(chosen)
+
+
+def _one_size_each(products: list) -> list:
+    """Keep one size of each product, the first. The catalogue lists some products in two sizes."""
     unique, seen = [], set()
-    for p in chosen:
-        base = name(p).split(" (")[0]
+    for p in products:
+        base = ((p.get("metadata") or {}).get("name") or "").lower().split(" (")[0]
         if base not in seen:
             seen.add(base)
             unique.append(p)
     return unique
 
 
+def _active_signals(session_signal) -> list:
+    """The signals of the turn that shape the search words, with the mineral fact."""
+    if not session_signal:
+        return []
+    active = [k for k in SIGNAL_NAMES if getattr(session_signal, k, False)]
+    if session_signal.mineral_buildup:
+        active.append("mineral_buildup")
+    return active
+
+
+def _first_choice_filter(decision_state: str, minerals: bool) -> Optional[dict]:
+    """The filter of the search for Mrs Eve's first choices, or None when the path has none."""
+    if decision_state not in _FIRST_CHOICE_PATHS:
+        return None
+    if minerals:
+        return MINERAL_FIRST_CHOICE_FILTER
+    if decision_state == "repair_first":
+        return _REPAIR_FIRST_CHOICE_FILTER
+    return _FIRST_CHOICE_FILTER
+
+
+def _only_chelating(products: list) -> list:
+    """With mineral deposits, a wash is the chelating product (Mrs Eve: never a generic clarifier)."""
+    return [p for p in products if any(_is_expert_product(p, e) for e in _CHELATING_PRODUCTS)]
+
+
+def _first_then_rest(first: list, ranked: list) -> list:
+    """The expert's first choices lead the list. The search fills the rest."""
+    first_ids = {p.get("id") for p in first}
+    return first + [p for p in ranked if p.get("id") not in first_ids]
+
+
+def _prefer_new(ranked: list, shown_product_ids: Optional[set], enough: int) -> list:
+    """Products that the guest did not see yet, when there are enough of them; else all."""
+    if not shown_product_ids:
+        return ranked
+    fresh = [p for p in ranked if p.get("id") not in shown_product_ids]
+    return fresh if len(fresh) >= enough else ranked
+
+
 async def fetch_candidate_products(payload, session_signal=None, shown_product_ids: set = None, messages: list = None) -> list:
+    """One search for the whole strategy: up to 5 products in stock. The fixed plan uses it."""
     filters = payload.product_filters
     decision_state = payload.decision_state or "balanced_routine_first"
-    active_signals = [k for k in SIGNAL_NAMES if getattr(session_signal, k, False)] if session_signal else []
-    if session_signal and session_signal.mineral_buildup:
-        active_signals.append("mineral_buildup")
+    minerals = bool(session_signal and session_signal.mineral_buildup)
 
-    query = build_product_query(decision_state, active_signals, filters)
-    if decision_state in _FIRST_CHOICE_PATHS:
-        if session_signal and session_signal.mineral_buildup:
-            choice_filter = MINERAL_FIRST_CHOICE_FILTER
-        elif decision_state == "repair_first":
-            choice_filter = _REPAIR_FIRST_CHOICE_FILTER
-        else:
-            choice_filter = _FIRST_CHOICE_FILTER
+    query = build_product_query(decision_state, _active_signals(session_signal), filters)
+    choice_filter = _first_choice_filter(decision_state, minerals)
+    if choice_filter:
         result, first = await asyncio.gather(
             query_products(query, top_k=15),
             query_products(query, top_k=30, filter=choice_filter),
         )
-        first = first_choice_products(
-            first.get("products", []), decision_state, mentions_scalp(messages or []),
-            minerals=bool(session_signal and session_signal.mineral_buildup),
-        )
+        first = first_choice_products(first.get("products", []), decision_state, mentions_scalp(messages or []),
+                                      minerals=minerals)
     else:
         result, first = await query_products(query, top_k=15), []
     ranked = rerank_products(result.get("products", []), filters, top_n=15)
-    if session_signal and session_signal.mineral_buildup:
-        ranked = [
-            p for p in ranked
-            if any(_is_expert_product(p, e) for e in _CHELATING_PRODUCTS)
-        ]
-    # The expert's first choices lead the list. The search fills the rest.
-    first_ids = {p.get("id") for p in first}
-    ranked = first + [p for p in ranked if p.get("id") not in first_ids]
-
-    pool = ranked
-    if shown_product_ids:
-        fresh = [p for p in ranked if p.get("id") not in shown_product_ids]
-        pool = fresh if len(fresh) >= 3 else ranked
+    if minerals:
+        ranked = _only_chelating(ranked)
+    pool = _prefer_new(_first_then_rest(first, ranked), shown_product_ids, enough=3)
 
     # Check more than 5, so a sold-out product has a replacement.
     return (await stock_check.in_stock(pool[:10]))[:5]
+
+
+async def fetch_step_products(
+    payload,
+    step: str,
+    need: str = "",
+    session_signal=None,
+    shown_product_ids: set = None,
+    messages: list = None,
+) -> Tuple[list, Set[str]]:
+    """One search for one routine step: up to CHAT_PRODUCTS_PER_STEP products in stock.
+
+    It searches only the catalogue categories of the step. Mrs Eve's first
+    choices for the step come first. `need` is the loop model's short
+    description of what the guest needs from the step. Returns the products,
+    and the ids of the first choices among them.
+    """
+    routine_step = ROUTINE_STEPS[step]
+    if not routine_step.categories:
+        return [], set()
+    filters = payload.product_filters
+    decision_state = payload.decision_state or "balanced_routine_first"
+    minerals = bool(session_signal and session_signal.mineral_buildup)
+    step_filter = {"category": {"$in": list(routine_step.categories)}}
+
+    words = build_product_query(decision_state, _active_signals(session_signal), filters)
+    query = " ".join(part for part in (routine_step.title, need.strip(), words) if part)
+    choice_filter = _first_choice_filter(decision_state, minerals)
+    if choice_filter:
+        result, first = await asyncio.gather(
+            query_products(query, top_k=15, filter=step_filter),
+            query_products(query, top_k=30, filter={"$and": [choice_filter, step_filter]}),
+        )
+        first = first_choice_products(first.get("products", []), decision_state, mentions_scalp(messages or []),
+                                      minerals=minerals)
+    else:
+        result, first = await query_products(query, top_k=15, filter=step_filter), []
+    ranked = rerank_products(result.get("products", []), filters, top_n=15)
+    if minerals and WASH_CATEGORIES & set(routine_step.categories):
+        ranked = _only_chelating(ranked)
+    ranked = _one_size_each(_first_then_rest(first, ranked))
+    pool = _prefer_new(ranked, shown_product_ids, enough=CHAT_PRODUCTS_PER_STEP)
+
+    # Check more than the limit, so a sold-out product has a replacement.
+    products = (await stock_check.in_stock(pool[:CHAT_PRODUCTS_PER_STEP * 3]))[:CHAT_PRODUCTS_PER_STEP]
+    first_ids = {p.get("id") for p in first}
+    return products, {p.get("id") for p in products if p.get("id") in first_ids}

@@ -1411,8 +1411,23 @@ still uses the fixed plan.
   public.
 - A tool call that does not fit goes back to the model as an error, not to the
   fixed plan (section 4.6). The step limit stops a model that repeats it.
-- `search_products` still searches once for the whole strategy, as in the
-  fixed plan. Step 6 changes it to one search for each routine step.
+- Step 6, built on 6 December 2026: the loop searches one routine step at a
+  time. `app/chat/knowledge/routine_steps.py` maps each step of Mrs Eve's
+  rules to its catalogue categories. A step search looks only in those
+  categories, puts Mrs Eve's first choices for the step first, keeps the
+  hard-water rule for the wash step (only the chelating product), shows one
+  size of each product, prefers products the guest has not seen, and checks
+  the stock. It returns up to 3 products (D3, `CHAT_PRODUCTS_PER_STEP`). The
+  model searches each step that needs a product, and the searches of one model
+  step run at the same time. Code refuses a step that the routine rules leave
+  out. The writer gets the chosen products grouped by step: up to 3 for each
+  step, for up to 3 steps, in the order of the routine. With grouped products,
+  the writer's "selective" text allows a choice for each step. The fixed plan
+  keeps its one search and its total of 3 products, and its safety-net
+  recording did not change. The version stamp of the writer's prompt changed,
+  because it now covers the new text. Phase 1 (`app/routine/plans/generator.py`)
+  was switched to the same shared step map, closing its gaps for "Detox",
+  "Scalp Treatment", and "chelate".
 - The new loop tests use a fake model. A test broke the loop on purpose in six
   places, and the tests caught each break. 288 offline tests pass.
 
@@ -1443,12 +1458,10 @@ transcript to `data/loop_runs/` (not in git). It cost about 15 US cents.
 Still to come in phase 4b:
 
 1. Step 5: the alerts in the harness.
-2. Step 6: one search for each routine step, and up to 3 products for each
-   step (D3).
-3. Step 8: the weather in `get_history`.
-4. The word checks on the final reply (section 4.5).
-5. Mrs Eve's review of the guards and the `check_before` notes (D8).
-6. The live run of 3 scenarios. It costs model calls.
+2. Step 8: the weather in `get_history`.
+3. The word checks on the final reply (section 4.5).
+4. Mrs Eve's review of the guards and the `check_before` notes (D8).
+5. A second live run, to see the choice for each step. It costs model calls.
 
 ### Phase 5: measure and switch
 
@@ -1498,7 +1511,7 @@ the code as it is.
 |---|---|---|
 | D1 | Does `detect_signals` run on every turn, as the information processor of the design? | Yes. It is the one place that writes labels, with quotes, into the Situation Model. It reads the last 10 messages and the current situation (section 5.6). It is a small model call before the loop, not an `o3` step. |
 | D2 | Which routes do the website and the app call today? | Partly answered on 3 December 2026: for chat, they call only the advisor chat, so the old chats are deleted. On 4 December 2026 you decided that `/search/products` stays. Still open: do they call `/api/event`, `/api/vitals`, `/api/events`, or `/api/session`? |
-| D3 | How many products for each routine step? | Up to 3 for each step, for a maximum of 3 steps. `hidden` stays at 0. |
+| D3 | How many products for each routine step? | Up to 3 for each step, for a maximum of 3 steps. `hidden` stays at 0. Built this way in the loop on 6 December 2026 (`CHAT_PRODUCTS_PER_STEP`, `CHAT_MAX_PRODUCT_STEPS` in `app/core/behaviour/limits.py`). |
 | D4 | `_chat.txt` holds a real customer chat. Untrack it only, or also rewrite the git history? | It is untracked since 3 December 2026, and `.gitignore` keeps it out. Still open: a history rewrite. It changes every commit hash, so do it only if the repo is shared outside the team. |
 | D5 | Do you confirm the switch criteria in section 10? | Confirm them. The `executions` table holds the trace, so no separate trace table is necessary. |
 | D6 | Can the two-call writer (`response_composer.py:436-498, 830-891`) go? | Done. It was deleted on 3 December 2026. The result of its test stays in `data/reports/chained_comparison_v2.md`. |

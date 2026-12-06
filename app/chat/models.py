@@ -206,6 +206,13 @@ class Product(BaseModel):
         return self.model_dump(exclude_unset=True)
 
 
+class ProductStep(BaseModel):
+    """The products that a reply offers for one routine step (decision D3)."""
+    step: str                                 # e.g. "condition" (app/chat/knowledge/routine_steps.py)
+    title: str                                # e.g. "Condition"
+    products: List[Product]                   # best fit first
+
+
 # ---------------------------------------------------------------------------
 # Layer 4: Response Composer Input (everything the composer needs)
 # ---------------------------------------------------------------------------
@@ -223,6 +230,7 @@ class ResponseComposerInput(BaseModel):
     recent_messages: List[dict] = []             # last N turns — composer must read user's actual words
     conversation_summary: Optional[str] = None   # from Librarian / memory layer
     handover: Optional[str] = None               # the loop model's handover, as text (docs/REBUILD_PLAN.md, section 6.5)
+    products_by_step: List[ProductStep] = []     # the loop: the products grouped by routine step, in place of candidate_products
 
 
 # ---------------------------------------------------------------------------

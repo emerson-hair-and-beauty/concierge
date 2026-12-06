@@ -1,8 +1,12 @@
-"""A fake Supabase for the tests of a whole turn: tests/turn/test_fixed_plan.py and tests/loop/.
+"""Fakes for the tests of a whole turn: tests/turn/test_fixed_plan.py, tests/loop/ and the search tests.
 
-It keeps the rows, so a later turn reads what an earlier turn wrote, and it
-records every write. Nothing reaches a real database.
+- FakeDatabase stands in for Supabase. It keeps the rows, so a later turn reads
+  what an earlier turn wrote, and it records every write.
+- FakeCatalogue stands in for the product index, with its metadata filters.
+
+Nothing reaches a real database or index.
 """
+import copy
 
 
 class FakeDatabase:
@@ -68,3 +72,32 @@ class _FakeQuery:
 class _Response:
     def __init__(self, data):
         self.data = data
+
+
+def matches_filter(metadata: dict, condition) -> bool:
+    """True when product metadata passes a Pinecone metadata filter ($and, $or, $eq, $in)."""
+    for key, value in (condition or {}).items():
+        if key == "$and":
+            passed = all(matches_filter(metadata, part) for part in value)
+        elif key == "$or":
+            passed = any(matches_filter(metadata, part) for part in value)
+        elif isinstance(value, dict):
+            passed = all((op == "$eq" and metadata.get(key) == arg) or (op == "$in" and metadata.get(key) in arg)
+                         for op, arg in value.items())
+        else:
+            passed = metadata.get(key) == value
+        if not passed:
+            return False
+    return True
+
+
+class FakeCatalogue:
+    """Stands in for the product index. It applies the filter of each search, and records the search."""
+
+    def __init__(self, products: list):
+        self.products, self.searches = products, []
+
+    async def query(self, query_text, top_k=5, filter=None):
+        self.searches.append({"query": query_text, "top_k": top_k, "filter": filter})
+        found = [copy.deepcopy(p) for p in self.products if matches_filter(p.get("metadata") or {}, filter)]
+        return {"products": found[:top_k]}

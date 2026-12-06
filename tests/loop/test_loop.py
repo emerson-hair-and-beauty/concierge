@@ -21,9 +21,11 @@ from app.chat.tools.detect_signals import intent_detector, signal_detector
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.retrieve_evidence.reader import CheckedFinding, Evidence
 from app.chat.tools.search_products import search, stock_check
-from app.chat.turn import loop
+from app.chat.models import JTEDeliveryPlan, Product, SessionIntent, SessionSignal
+from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
+from app.chat.turn import loop, loop_calls
 from app.chat.turn.turn_record import TurnRecorder
-from tests.fakes import FakeDatabase
+from tests.fakes import FakeCatalogue, FakeDatabase
 
 # The guest never gave the texture or the porosity, so the profile holds defaults.
 PROFILE = ProfileState(texture_type="3B", texture_label="Unspecified", porosity="medium", density="medium")
@@ -70,6 +72,7 @@ def call(name: str, **arguments) -> dict:
 async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES) -> dict:
     """Run one loop turn. `script` gives the tool calls of each model step."""
     db = FakeDatabase("chat-1", rows or {})
+    catalogue = FakeCatalogue(CATALOGUE)
     seen, prompts = [], []
     steps = iter(script)
 
@@ -91,9 +94,6 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
         for part in ["Start with the ", "Curl Detox Clarifying Shampoo", " this week."]:
             yield {"type": "content", "content": part}
         yield {"type": "token_usage", "model": "fake-writer", "usage": {"prompt_tokens": 10}}
-
-    async def fake_query_products(query_text, top_k=5, filter=None):
-        return {"products": copy.deepcopy(CATALOGUE)}
 
     async def fake_in_stock(products):
         return products
@@ -117,7 +117,7 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
         stack.enter_context(patch.object(signal_detector, "generate_json", fake_generate_json))
         stack.enter_context(patch.object(intent_detector, "generate_json", fake_generate_json))
         stack.enter_context(patch.object(response_composer, "stream_text", fake_stream))
-        stack.enter_context(patch.object(search, "query_products", fake_query_products))
+        stack.enter_context(patch.object(search, "query_products", catalogue.query))
         stack.enter_context(patch.object(stock_check, "in_stock", fake_in_stock))
         stack.enter_context(patch.object(retrieve_evidence, "find_evidence", fake_reader))
         stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
@@ -128,7 +128,8 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
         # Let the background saves finish.
         await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
 
-    return {"events": events, "db": db, "seen": seen, "prompts": prompts, "record": recorder.finish()}
+    return {"events": events, "db": db, "seen": seen, "prompts": prompts, "record": recorder.finish(),
+            "searches": catalogue.searches}
 
 
 def run(script, **kwargs) -> dict:
@@ -167,17 +168,18 @@ class AdviceTurnTests(unittest.TestCase):
         )
         cls.result = run([
             [call("build_strategy", decision_state="reset_first")],
-            [call("search_products")],
+            [call("search_products", step="clarify", need="lift the residue"),
+             call("search_products", step="light_styler", need="light hold")],
             [call("compose_response", **reply)],
         ])
 
     def test_the_events_come_in_order(self):
         kinds = types(self.result)
-        self.assertEqual(kinds[:7], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace"])
-        self.assertEqual(kinds[7:10], ["trace", "thesis", "status"])
+        self.assertEqual(kinds[:8], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace", "trace"])
+        self.assertEqual(kinds[8:11], ["trace", "thesis", "status"])
         self.assertEqual(kinds[-3:], ["content", "token_usage", "products"])
         self.assertEqual(traces(self.result), [
-            ("build_strategy", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
+            ("build_strategy", "ok"), ("search_products", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
         ])
         strategy = next(e["content"] for e in self.result["events"] if e["type"] == "strategy")
         self.assertEqual(strategy["decision_state"], "reset_first")
@@ -239,7 +241,31 @@ class AdviceTurnTests(unittest.TestCase):
         self.assertEqual(notes(self.result, "engine_pick"), ["reset_first"])
         self.assertEqual(len(notes(self.result, "loop_model")), 3)
         self.assertEqual([n["tool"] for n in notes(self.result, "tool_call")],
-                         ["build_strategy", "search_products", "compose_response"])
+                         ["build_strategy", "search_products", "search_products", "compose_response"])
+
+    def test_each_search_looks_only_in_its_step(self):
+        # reset_first has first choices, so each step makes two searches: all products, and first choices.
+        filters = [s["filter"] for s in self.result["searches"]]
+        clarify = {"category": {"$in": ["Cleanser", "Detox"]}}
+        styler = {"category": {"$in": ["Styler"]}}
+        self.assertIn(clarify, filters)
+        self.assertIn(styler, filters)
+        self.assertTrue(any(f.get("$and", [None, None])[1] == clarify for f in filters if f))
+        self.assertTrue(any(s["query"].startswith("Clarify lift the residue") for s in self.result["searches"]))
+
+    def test_the_model_reads_each_step_with_its_first_choices(self):
+        observations = [json.loads(m["content"]) for m in self.result["seen"][2] if m["role"] == "tool"]
+        searches = {o["step"]: o["products"] for o in observations if "step" in o}
+        self.assertEqual([(p["id"], p["first_choice"]) for p in searches["clarify"]], [("p-detox", True)])
+        self.assertEqual([(p["id"], p["first_choice"]) for p in searches["light_styler"]], [("p-gel", False)])
+
+    def test_the_writer_gets_the_chosen_products_by_step(self):
+        prompt = self.result["prompts"][0]
+        self.assertIn("grouped by routine step", prompt)
+        self.assertIn("Clarify:\n- Curl Detox Clarifying Shampoo: lifts product residue.", prompt)
+        # The model did not choose the gel, so its step is not in the reply.
+        self.assertNotIn("Light styling:", prompt)
+        self.assertIn("up to 3 for each step", prompt)
 
 
 class AskTurnTests(unittest.TestCase):
@@ -364,3 +390,68 @@ class BlogTests(unittest.TestCase):
         clarification = self.result["events"][-1]
         self.assertEqual(clarification["type"], "clarification")
         self.assertEqual(clarification["content"]["options"], [])
+
+
+class ProductGroupTests(unittest.TestCase):
+    """The products of a reply: the steps that found them, in the limits of decision D3."""
+
+    def _turn(self, found_steps):
+        intent = SessionIntent(journey_state="diagnosing", intent_clarity="high", confidence_level="unsure",
+                                          friction_score="low", emotional_state="neutral")
+        with contextlib.redirect_stdout(io.StringIO()):
+            strategy = build_strategy_payload(PROFILE, SessionSignal(), EnvironmentalContext(), intent)
+        ctx = TurnContext("guest-1", "chat-1", MESSAGES, PROFILE, EnvironmentalContext())
+        turn = loop_calls.LoopTurn(ctx=ctx, records=[], signals=SessionSignal(), intent=intent,
+                                   delivered=[], session_states=[], engine_pick=strategy, questions_in_a_row=0)
+        turn.strategy = strategy
+        turn.found_steps = found_steps
+        turn.found = {i: Product(id=i, content=i) for ids in found_steps.values() for i in ids}
+        return turn
+
+    def test_steps_follow_the_routine_and_keep_the_limits(self):
+        # balanced_routine_first: cleanse, condition, moisturise, style, steam_or_heat_treatment.
+        turn = self._turn({
+            "style": ["s1", "s2", "s3"], "condition": ["c1", "c2", "c3"],
+            "cleanse": ["w1", "w2", "w3"], "moisturise": ["m1"],
+        })
+        chosen = ["s1", "s2", "c1", "w1", "w2", "w3", "m1", "x-invented", "s1"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            groups = loop._products_by_step(turn, chosen)
+        self.assertEqual([(g.step, g.title, [p.id for p in g.products]) for g in groups], [
+            ("cleanse", "Cleanse", ["w1", "w2", "w3"]),
+            ("condition", "Condition", ["c1"]),
+            ("moisturise", "Moisturise", ["m1"]),
+        ])
+
+    def test_a_step_keeps_at_most_three_products(self):
+        turn = self._turn({"style": ["s1", "s2", "s3", "s4"]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            [group] = loop._products_by_step(turn, ["s4", "s3", "s2", "s1"])
+        self.assertEqual([p.id for p in group.products], ["s4", "s3", "s2"])
+
+    def test_a_step_that_mrs_eve_leaves_out_is_refused(self):
+        turn = self._turn({})
+        turn.plan = JTEDeliveryPlan(
+            response_mode="educate", response_depth="short", cta_pressure="none", product_exposure="selective",
+            tone_profile="expert_calm", ask_strategy="no_question", readiness_band="medium", readiness_score=3)
+        turn.strategy = turn.strategy.model_copy(update={"routine_constraints": turn.strategy.routine_constraints.model_copy(
+            update={"forbidden_steps": ["style"]})})
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"step": "style"}), turn))
+        self.assertEqual(result.status, "refused")
+        self.assertIn("leave out 'style'", result.observation["error"])
+
+    def test_a_step_without_products_is_not_a_search(self):
+        turn = self._turn({})
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"step": "stretch_or_elongate"}), turn))
+        self.assertEqual(result.status, "error")
+
+
+class BatchTests(unittest.TestCase):
+    def test_searches_next_to_each_other_run_together(self):
+        names = ["build_strategy", "search_products", "search_products", "retrieve_evidence", "search_products",
+                 "compose_response"]
+        batches = loop._batches([{"name": n} for n in names])
+        self.assertEqual([[c["name"] for c in b] for b in batches], [
+            ["build_strategy"], ["search_products", "search_products"], ["retrieve_evidence"], ["search_products"],
+            ["compose_response"],
+        ])

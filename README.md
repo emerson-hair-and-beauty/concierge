@@ -119,7 +119,8 @@ app/
     route.py        POST /api/advisor/chat/stream: saves the message, picks the engine
     search_route.py POST /search/products
     models.py       the data models of the chat, and the TurnContext that every tool reads
-    knowledge/      Mrs Eve's rules as data (one entry for each decision state), and the blog posts
+    knowledge/      Mrs Eve's rules as data (one entry for each decision state), the routine
+                    steps and their catalogue categories, and the blog posts
     situation/      what the concierge remembers: read.py (tools may read), write.py (harness only)
     turn/           runs one turn:
       fixed_plan.py     the tools below, in one fixed order (the live site)

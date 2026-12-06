@@ -338,6 +338,37 @@ class SelectionTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             CatalogBatch(sync_id=uuid4(), generated_at=now(), products=[item, item])
 
+    def test_reset_and_scalp_plans_use_shared_step_categories(self):
+        async def categories_searched(concern_text, signal):
+            seen = {}
+            async def search(step, categories, profile, filters):
+                seen[step] = categories
+                return []
+            store = MockStore()
+            request = PlanRequest(**payload(porosity='medium', concern_text=concern_text))
+            row, _ = await store.create(request)
+            generator = PlanGenerator(
+                store,
+                detect_fn=AsyncMock(return_value=signal),
+                search_fn=search,
+                environment_fn=AsyncMock(return_value=EnvironmentalContext()),
+                compose_fn=AsyncMock(side_effect=prose),
+            )
+            await generator.build(request, row, [])
+            return seen
+
+        reset = asyncio.run(categories_searched(
+            'My hair feels coated and heavy.',
+            SessionSignal(buildup_present=True, coated_feel=True, evidence_quote='feels coated'),
+        ))
+        self.assertEqual(reset['clarify'], ['Cleanser', 'Detox'])
+
+        scalp = asyncio.run(categories_searched(
+            'My scalp feels itchy and tight.',
+            SessionSignal(scalp_sensitivity=True, evidence_quote='scalp feels itchy'),
+        ))
+        self.assertEqual(scalp['scalp_treatment'], ['Scalp Treatment', 'Treatment'])
+
 
 class StoreTests(unittest.IsolatedAsyncioTestCase):
     async def test_fatal_error_persists_sanitized_diagnostics_and_logs(self):

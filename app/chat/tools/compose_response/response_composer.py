@@ -29,13 +29,16 @@ from app.core.behaviour.prompts.writer import (
     WRITER_TONE_INSTRUCTIONS as _TONE_INSTRUCTIONS,
     WRITER_VOICE_BLOCK as _VOICE_BLOCK,
 )
+# A new text that shapes a reply also gets a private name, so the stamp covers it.
+from app.core.behaviour.prompts.writer import WRITER_STEP_SELECTIVE_EXPOSURE as _STEP_SELECTIVE_EXPOSURE
 from app.core.behaviour.ai_models import WRITER_TEMPERATURE
-from app.core.behaviour.limits import WRITER_SELECTIVE_PRODUCTS
+from app.core.behaviour.limits import CHAT_PRODUCTS_PER_STEP, WRITER_SELECTIVE_PRODUCTS
 from app.core.behaviour.prompts.writer import (
     WRITER_CLIMATE_NOTES,
     WRITER_DEFAULT_NOTES,
     WRITER_PRODUCTS_HEADER,
     WRITER_REVISION_NOTE,
+    WRITER_STEP_PRODUCTS_HEADER,
 )
 
 
@@ -104,6 +107,8 @@ def _resolve_structure(plan) -> str:
 
 def _build_products_section(composer_input: ResponseComposerInput) -> str:
     plan = composer_input.jte_delivery_plan
+    if composer_input.products_by_step:
+        return _build_step_products_section(composer_input)
     products = composer_input.candidate_products
 
     if plan.product_exposure == "hidden" or not products:
@@ -114,6 +119,25 @@ def _build_products_section(composer_input: ResponseComposerInput) -> str:
     for p in products[:limit]:
         lines.append(f"- {p.get('content', '')[:250]}")
     return "\n".join(lines)
+
+
+def _build_step_products_section(composer_input: ResponseComposerInput) -> str:
+    """The loop's products, grouped by routine step. The loop already keeps the limits of decision D3."""
+    if composer_input.jte_delivery_plan.product_exposure == "hidden":
+        return ""
+    lines = list(WRITER_STEP_PRODUCTS_HEADER)
+    for group in composer_input.products_by_step:
+        lines.append(f"{group.title}:")
+        lines += [f"- {p.content[:250]}" for p in group.products]
+    return "\n".join(lines)
+
+
+def _exposure_instruction(composer_input: ResponseComposerInput) -> str:
+    """How freely the reply may name products. Products grouped by step change the "selective" text."""
+    exposure = composer_input.jte_delivery_plan.product_exposure
+    if composer_input.products_by_step and exposure == "selective":
+        return _STEP_SELECTIVE_EXPOSURE.format(per_step=CHAT_PRODUCTS_PER_STEP)
+    return _EXPOSURE_INSTRUCTIONS.get(exposure, "")
 
 
 # ---------------------------------------------------------------------------
@@ -200,7 +224,7 @@ def render_response_prompt(
         tone_instruction=overrides.get("tone_instruction", _TONE_INSTRUCTIONS.get(plan.tone_profile, "")),
         depth_instruction=overrides.get("depth_instruction", _DEPTH_INSTRUCTIONS.get(plan.response_depth, "")),
         cta_instruction=overrides.get("cta_instruction", _CTA_INSTRUCTIONS.get(plan.cta_pressure, "")),
-        exposure_instruction=overrides.get("exposure_instruction", _EXPOSURE_INSTRUCTIONS.get(plan.product_exposure, "")),
+        exposure_instruction=overrides.get("exposure_instruction", _exposure_instruction(composer_input)),
         response_structure=overrides.get("response_structure", _resolve_structure(plan)),
         task_footer=overrides.get("task_footer", _TASK_FOOTER),
         products_section=_build_products_section(composer_input),

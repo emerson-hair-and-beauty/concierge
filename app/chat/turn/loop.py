@@ -23,7 +23,8 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import AsyncGenerator, Dict, List, Set
 
-from app.chat.models import SessionSignal, SituationRecord, TurnContext
+from app.chat.knowledge.routine_steps import ROUTINE_STEPS
+from app.chat.models import ProductStep, SessionSignal, SituationRecord, TurnContext
 from app.chat.situation import read
 from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.build_strategy.guards import RECENT_LABELS
@@ -38,7 +39,7 @@ from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
 from app.core.behaviour.limits import LOOP_FIRST_WORD_SECONDS as FIRST_WORD_SECONDS
 from app.core.behaviour.limits import LOOP_MAX_STEPS as MAX_STEPS
-from app.core.behaviour.limits import RECENT_DAYS
+from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, RECENT_DAYS
 from app.core.llm import call_with_tools
 
 
@@ -191,17 +192,34 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
                 "calls": [c["name"] for c in step["tool_calls"]],
             })
         messages.append(_assistant_message(step))
-        for call in step["tool_calls"]:
-            if call["name"] in _STATUS:
-                yield event("status", _STATUS[call["name"]])
-            result = await run_call_with_trace(call["name"], call["arguments"], turn)
-            for line in result.events:
-                yield line
-            if result.reply:
-                turn.reply = result.reply   # the turn ends; the other calls of this step do not run
-                return
-            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result.observation)})
+        for batch in _batches(step["tool_calls"]):
+            if batch[0]["name"] in _STATUS:
+                yield event("status", _STATUS[batch[0]["name"]])
+            results = await asyncio.gather(*(run_call_with_trace(c["name"], c["arguments"], turn) for c in batch))
+            for call, result in zip(batch, results):
+                for line in result.events:
+                    yield line
+                if result.reply:
+                    turn.reply = result.reply   # the turn ends; the other calls of this step do not run
+                    return
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(result.observation)})
     raise LoopFailed(f"{MAX_STEPS} model steps without an end to the turn")
+
+
+def _batches(calls: List[Dict]) -> List[List[Dict]]:
+    """The calls of one model step, in order. Searches next to each other form one batch.
+
+    The calls of a batch run at the same time: each search waits on the catalogue
+    and the shop, and the model gives one search for each routine step. Every
+    other call runs alone, so build_strategy finishes before a search needs it.
+    """
+    batches: List[List[Dict]] = []
+    for call in calls:
+        if batches and call["name"] == "search_products" and batches[-1][0]["name"] == "search_products":
+            batches[-1].append(call)
+        else:
+            batches.append([call])
+    return batches
 
 
 # ---------------------------------------------------------------------------
@@ -216,6 +234,33 @@ def _defaults_used(ctx: TurnContext) -> List[str]:
     return [
         f"{name.replace('_', ' ')} is not known; the routine rules used the default, {getattr(ctx.profile, name)}"
         for name in sorted(ctx.unknown_profile_fields)
+    ]
+
+
+def _products_by_step(turn: LoopTurn, chosen_ids: List[str]) -> List[ProductStep]:
+    """The products that the model chose, grouped by the routine step that found them (decision D3).
+
+    Only products that search_products returned on this turn count (section
+    4.5). A step keeps up to CHAT_PRODUCTS_PER_STEP products, in the model's
+    order, and the reply has up to CHAT_MAX_PRODUCT_STEPS steps, in the order of
+    the routine.
+    """
+    groups: Dict[str, List[str]] = {}
+    dropped = []
+    for product_id in dict.fromkeys(chosen_ids):
+        step = next((name for name, ids in turn.found_steps.items() if product_id in ids), None)
+        if step is None or len(groups.get(step, [])) >= CHAT_PRODUCTS_PER_STEP:
+            dropped.append(product_id)
+            continue
+        groups.setdefault(step, []).append(product_id)
+    routine = turn.strategy.routine_constraints.mandatory_steps
+    ordered = sorted(groups, key=lambda name: routine.index(name) if name in routine else len(routine))
+    dropped += [i for name in ordered[CHAT_MAX_PRODUCT_STEPS:] for i in groups[name]]
+    if dropped:
+        print(f"[Loop] Product ids outside the searches or the limits of decision D3, dropped: {dropped}")
+    return [
+        ProductStep(step=name, title=ROUTINE_STEPS[name].title, products=[turn.found[i] for i in groups[name]])
+        for name in ordered[:CHAT_MAX_PRODUCT_STEPS]
     ]
 
 
@@ -238,26 +283,20 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
     log_task = harness.start_saving_decision_state(
         ctx.user_id, ctx.session_id, turn.strategy.decision_state, turn.session_states,
     )
-    # Only products that search_products returned on this turn (section 4.5).
-    unknown = [i for i in reply.product_ids if i not in turn.found]
-    if unknown:
-        print(f"[Loop] The model named product ids that no search returned, dropped: {unknown}")
-    products = [] if turn.plan.product_exposure == "hidden" else [
-        turn.found[i] for i in reply.product_ids if i in turn.found
-    ]
+    groups = [] if turn.plan.product_exposure == "hidden" else _products_by_step(turn, reply.product_ids)
     handover = reply.handover.model_copy(update={"limits": reply.handover.limits + _defaults_used(ctx)})
 
     yield event("status", "Composing response...")
     text = ""
     async for piece in compose_response.run(compose_response.Input(
-        strategy=turn.strategy, delivery_plan=turn.plan, products=products, handover=handover,
+        strategy=turn.strategy, delivery_plan=turn.plan, products_by_step=groups, handover=handover,
     ), ctx):
         if piece.type == "content":
             text += piece.content or ""
         yield json.dumps(piece.as_event()) + "\n"
 
     # Show only the products the reply actually names.
-    mentioned = mentioned_products(products, text)
+    mentioned = mentioned_products([p for group in groups for p in group.products], text)
     if mentioned:
         yield event("products", [product_card(p) for p in mentioned])
     harness.remember_advice(ctx, turn.strategy.decision_state, mentioned)

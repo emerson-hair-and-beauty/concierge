@@ -45,7 +45,9 @@ The tests of the chat follow the folders of `app/chat/`:
   - `detect_signals/`: `test_signal_detector_rules.py`, `test_quotes.py` (the
     guest's words behind each label)
   - `generate_thesis/`: `test_thesis_rules.py`
-  - `search_products/`: `test_first_choice_products.py`, `test_stock_check.py`
+  - `search_products/`: `test_first_choice_products.py`, `test_stock_check.py`,
+    `test_step_search.py` (the search of one routine step), `test_routine_steps.py`
+    (every step of the rules is in the step map)
   - `compose_response/`: `test_product_exposure.py`
   - `get_history/`: `test_profile_facts.py` (a profile value from the chat
     wins over the quiz answer)

@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 from pydantic import ConfigDict, Field, StrictBool
 
+from app.chat.knowledge.routine_steps import ROUTINE_STEPS
 from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
 from app.chat.models import EnvironmentalContext, ProfileState, SessionIntent, SessionSignal
 from app.routine.plans.models import PlanProse, PlanSnapshot, StrictModel
@@ -20,27 +21,7 @@ log = logging.getLogger(__name__)
 # Keep detection bounded while reserving time in the 25-second plan budget.
 DETECTION_TIMEOUT_SECONDS = float(os.getenv('PLAN_DETECTION_TIMEOUT_SECONDS', '12'))
 
-# Fixed copy. Emerson can approve these titles without changing the rules.
-STEPS = {
-    'gentle_cleanse': ('Gentle cleanse', ['Cleanser']),
-    'cleanse': ('Cleanse', ['Cleanser']),
-    'clarify': ('Clarify', ['Cleanser']),
-    'condition': ('Condition', ['Instant Conditioner', 'Deep Conditioner']),
-    'light_condition': ('Light conditioning', ['Instant Conditioner']),
-    'protein_treatment': ('Protein treatment', ['Treatment', 'Deep Conditioner']),
-    'scalp_treatment': ('Scalp care', ['Treatment']),
-    'moisture_seal': ('Seal in moisture', ['Leave In', 'Oil']),
-    'moisturise': ('Moisturise', ['Leave In']),
-    'light_styler': ('Light styling', ['Styler']),
-    'anti_humectant_styler': ('Humidity protection', ['Styler']),
-    'style': ('Style', ['Styler']),
-    'gel_or_cast': ('Build definition and hold', ['Styler']),
-    'seal': ('Seal', ['Oil']),
-    'sealant': ('Seal', ['Oil']),
-    'steam_or_heat_treatment': ('Support moisture absorption', []),
-    'stretch_or_elongate': ('Gently stretch your curls', []),
-    'maintain_current_steps': ('Maintain your routine', []),
-}
+# The routine steps and their catalogue categories: app/chat/knowledge/routine_steps.py.
 LABELS = {
     'absorption_blocked': 'Blocked absorption', 'hold_loss': 'Loss of hold',
     'breakage_active': 'Active breakage', 'buildup_present': 'Product buildup',
@@ -227,7 +208,7 @@ class PlanGenerator:
         strategy = build_strategy_payload(profile, signal, env, intent)
 
         async def step_products(slug):
-            title, categories = STEPS[slug]
+            title, categories = ROUTINE_STEPS[slug].title, list(ROUTINE_STEPS[slug].categories)
             products = []
             if categories:
                 try:

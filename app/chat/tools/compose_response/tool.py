@@ -20,6 +20,7 @@ from app.chat.models import (
     ClarificationRequest,
     JTEDeliveryPlan,
     Product,
+    ProductStep,
     ResponseComposerInput,
     StrategyPayload,
     TurnContext,
@@ -65,6 +66,8 @@ class Input(BaseModel):
     strategy: Optional[StrategyPayload] = None
     delivery_plan: Optional[JTEDeliveryPlan] = None
     products: List[Product] = []
+    # The loop: the products grouped by routine step, in place of `products` (decision D3).
+    products_by_step: List[ProductStep] = []
     handover: Optional[Handover] = None
     # ask
     question: Optional[str] = None
@@ -107,6 +110,7 @@ async def run(inp: Input, ctx: TurnContext) -> AsyncGenerator[Output, None]:
         profile_state=ctx.profile,
         env=ctx.env,
         candidate_products=[p.as_dict() for p in inp.products],
+        products_by_step=inp.products_by_step,
         recent_messages=ctx.messages[-RECENT_MESSAGES:],
         conversation_summary=ctx.conversation_summary,
         handover=inp.handover.as_text() if inp.handover else None,
