@@ -1,5 +1,7 @@
 from app.chat.tools.search_products.search import rerank_products
 from app.core.catalogue import query_products
+from app.core.behaviour.prompts.quiz import QUIZ_PRODUCT_QUERY
+from app.core.behaviour.limits import QUIZ_PRODUCTS_PER_STEP as PRODUCTS_PER_STEP
 
 def parseRoutineStep(step: dict) -> str:
    ingredients = step.get('ingredients', [])
@@ -8,14 +10,11 @@ def parseRoutineStep(step: dict) -> str:
    else:
        ingredients_list = str(ingredients)
        
-   step_info = f"""
-    The user needs to: {step.get('action', 'N/A')}. Find products with the following: {ingredients_list}. Remember to {step.get('notes', 'N/A')}
-    Ensure the products fit these criteria.
-"""
+   step_info = QUIZ_PRODUCT_QUERY.format(
+       action=step.get('action', 'N/A'), ingredients=ingredients_list, notes=step.get('notes', 'N/A'),
+   )
    return step_info
 
-
-PRODUCTS_PER_STEP = 5
 
 
 def _unique_by_name(products: list) -> list:

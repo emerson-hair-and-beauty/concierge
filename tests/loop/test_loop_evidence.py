@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from app.chat.models import SessionSignal, SituationRecord
-from app.chat.tools.build_strategy.guards import RECENT_DAYS
+from app.core.behaviour.limits import RECENT_DAYS
 from app.chat.turn.loop import guard_signals, recent_advice
 
 NOW = datetime(2026, 12, 5, tzinfo=timezone.utc)

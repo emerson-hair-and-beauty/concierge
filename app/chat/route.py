@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.loop import run_loop
-from app.core.config import CONCIERGE_ENGINE
+from app.core.behaviour.switches import CONCIERGE_ENGINE
 
 router = APIRouter(tags=["advisor_chat"])
 

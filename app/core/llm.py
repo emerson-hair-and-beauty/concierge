@@ -13,12 +13,18 @@ import time
 from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Awaitable, Dict, List
 
-from app.core.config import LLM_PROVIDER, OPENAI_API_KEY, GEMINI_API_KEY
-
-# ---------------------------------------------------------------------------
-# Model config — override via env if needed
-# ---------------------------------------------------------------------------
 import os
+
+from app.core.behaviour.ai_models import (
+    DETECTOR_MODEL,
+    LOOP_EFFORT,
+    LOOP_MODEL,
+    THESIS_EFFORT,
+    THESIS_MODEL,
+    WRITER_MODEL,
+    WRITER_TEMPERATURE,
+)
+from app.core.config import LLM_PROVIDER, OPENAI_API_KEY, GEMINI_API_KEY
 
 _openai = None
 
@@ -32,19 +38,9 @@ def _openai_client():
         _openai = AsyncOpenAI(api_key=OPENAI_API_KEY)
     return _openai
 
-OPENAI_CHAT_MODEL     = os.getenv("OPENAI_CHAT_MODEL",     "gpt-4.1-mini")
-# gpt-4.1, not gpt-4o, and deliberately not gpt-5. Measured on the composer prompt
-# across three scenarios, two replies each, scored by scripts/review/tone_judge.py:
-#
-#   gpt-4o    3.8s   quality 3.58   met the length limit 0 times out of 6
-#   gpt-4.1   3.5s   quality 4.45   met the length limit 6 times out of 6
-#   gpt-5    39.7s   quality 4.40   met it, but spends ~1,600 tokens reasoning first
-#
-# gpt-4o cannot hold a sentence limit: told 1-3 sentences it writes 4 to 6, every
-# time, even after the contradictions in the prompt were removed. gpt-5 writes well
-# but is a reasoning model, and 40 seconds is not a chat reply. gpt-4.1 is the same
-# speed as what this replaced, with fewer output tokens.
-OPENAI_COMPOSER_MODEL = os.getenv("OPENAI_COMPOSER_MODEL", "gpt-4.1")
+# Which model does which job, and its effort, is in app/core/behaviour/ai_models.py
+# (MODELS). The settings below stay here: they belong to the providers, and the
+# embedding model and its size must match the product index.
 OPENAI_EMBED_MODEL    = os.getenv("OPENAI_EMBED_MODEL",    "text-embedding-3-small")
 EMBED_DIMENSIONS      = int(os.getenv("EMBED_DIMENSIONS",  "384"))
 
@@ -103,7 +99,7 @@ READER_PROVIDER = os.getenv("READER_PROVIDER", LLM_PROVIDER)
 
 async def generate_json(prompt: str) -> Dict:
     if READER_PROVIDER == "openai":
-        return await _logged("generate_json", OPENAI_CHAT_MODEL, {"prompt": prompt}, _openai_json(prompt))
+        return await _logged("generate_json", DETECTOR_MODEL, {"prompt": prompt}, _openai_json(prompt))
     return await _logged("generate_json", GEMINI_CHAT_MODEL, {"prompt": prompt}, _gemini_json(prompt))
 
 
@@ -112,15 +108,6 @@ async def generate_json(prompt: str) -> Dict:
 # Used by: thesis_reasoner. The effort setting controls how long the model
 # thinks. A higher effort costs more tokens and makes the guest wait longer.
 # ---------------------------------------------------------------------------
-
-# o3 at low effort. Measured on 10 cases (6 from a real Emerson WhatsApp chat):
-#   gpt-5.4-mini low  9/10 agree  2.8s  ~470 output tokens, but its questions were unclear
-#   o3 low            8/10 agree  4.5s  ~560 output tokens, the clearest questions
-#   gpt-5.4 / 5.5     8/10 agree  8-11s, no gain for the wait
-#   gpt-5.4-mini medium 8/10 agree 6.9s, ~1,550 output tokens: more thinking did not help
-THESIS_MODEL  = os.getenv("THESIS_MODEL",  "o3")
-THESIS_EFFORT = os.getenv("THESIS_EFFORT", "low")
-
 
 async def generate_reasoning_json(prompt: str, model: str | None = None, effort: str | None = None) -> Dict:
     model, effort = model or THESIS_MODEL, effort or THESIS_EFFORT
@@ -143,18 +130,8 @@ async def _openai_reasoning_json(prompt: str, model: str, effort: str) -> Dict:
 
 # ---------------------------------------------------------------------------
 # call_with_tools — one step of a model that calls tools, returns a dict
-# Used by: the loop (app/chat/turn/loop.py). docs/REBUILD_PLAN.md, section 4.
+# Used by: the loop (app/chat/turn/loop.py) and the blog reader. docs/REBUILD_PLAN.md, section 4.
 # ---------------------------------------------------------------------------
-
-# The same model and effort as the thesis step, because they gave the clearest
-# questions (see THESIS_MODEL above). The A/B test can try another model here.
-LOOP_MODEL  = os.getenv("LOOP_MODEL",  "o3")
-LOOP_EFFORT = os.getenv("LOOP_EFFORT", "low")
-
-# The evidence reader opens and reads blog posts. It reads a lot of text, so it
-# uses a fast, low-cost model. It is not a reasoning model, so it has no effort.
-EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-4.1-mini")
-
 
 async def call_with_tools(
     messages: List[Dict], tools: List[Dict], model: str = LOOP_MODEL, effort: str | None = LOOP_EFFORT,
@@ -198,7 +175,7 @@ async def _openai_tool_step(messages: List[Dict], tools: List[Dict], model: str,
 async def _openai_json(prompt: str) -> Dict:
     client = _openai_client()
     response = await client.chat.completions.create(
-        model=OPENAI_CHAT_MODEL,
+        model=DETECTOR_MODEL,
         messages=[
             {"role": "system", "content": "Respond with valid JSON only."},
             {"role": "user", "content": prompt},
@@ -228,9 +205,9 @@ async def _gemini_json(prompt: str, schema: Dict | None = None) -> Dict:
 # Used by: response_composer, routine_prompt
 # ---------------------------------------------------------------------------
 
-async def stream_text(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
+async def stream_text(prompt: str, temperature: float = WRITER_TEMPERATURE) -> AsyncGenerator:
     if LLM_PROVIDER == "openai":
-        model, source = OPENAI_COMPOSER_MODEL, _openai_stream(prompt, temperature)
+        model, source = WRITER_MODEL, _openai_stream(prompt, temperature)
     else:
         model, source = GEMINI_CHAT_MODEL, _gemini_stream(prompt, temperature)
     started, parts, usage = time.monotonic(), [], None
@@ -249,10 +226,10 @@ async def stream_text(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
     _log_call("stream_text", model, request, {"text": "".join(parts), "usage": usage}, started)
 
 
-async def _openai_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
+async def _openai_stream(prompt: str, temperature: float = WRITER_TEMPERATURE) -> AsyncGenerator:
     client = _openai_client()
     stream = await client.chat.completions.create(
-        model=OPENAI_COMPOSER_MODEL,
+        model=WRITER_MODEL,
         messages=[{"role": "user", "content": prompt}],
         stream=True,
         temperature=temperature,
@@ -270,7 +247,7 @@ async def _openai_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerato
     if prompt_tokens or completion_tokens:
         yield {
             "type": "token_usage",
-            "model": OPENAI_COMPOSER_MODEL,
+            "model": WRITER_MODEL,
             "usage": {
                 "prompt_tokens":     prompt_tokens,
                 "completion_tokens": completion_tokens,
@@ -279,7 +256,7 @@ async def _openai_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerato
         }
 
 
-async def _gemini_stream(prompt: str, temperature: float = 0.1) -> AsyncGenerator:
+async def _gemini_stream(prompt: str, temperature: float = WRITER_TEMPERATURE) -> AsyncGenerator:
     from google import genai
     from google.genai.errors import ClientError
     client = genai.Client(api_key=GEMINI_API_KEY)

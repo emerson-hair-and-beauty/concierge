@@ -73,6 +73,33 @@ Old outputs live in `data/`: review pages and comparison reports in
 `data/reports/`, the product spreadsheets in `data/catalogue/`, and recorded
 Phase 1 runs in `data/phase1_runs/`.
 
+## How the AI behaves: one folder
+
+Everything that shapes how the AI behaves, for the chat and the quiz, is in
+[`app/core/behaviour/`](app/core/behaviour/), one file for each part:
+
+```
+app/core/behaviour/
+  ai_models.py       which model does which job, and its effort
+  limits.py          model steps, seconds, questions in a row, messages read
+  switches.py        the engine, the default country, the thesis step
+  voice_rules.py     the words and marks that a reply never uses
+  prompts/           every prompt that a model reads, one file for each reader:
+    loop.py            the loop model and its tool descriptions
+    detectors.py       the signal detector and the intent detector
+    fixed_plan.py      the question steps of the fixed plan
+    blog_reader.py     the blog reader
+    writer.py          the reply writer, with the history of why it reads as it does
+    quiz.py            the quiz routine and its product search
+```
+
+To change how the AI behaves, change the file for that part. The modules
+import each name from its file and fill in the templates, and
+`tests/test_behaviour.py` fails if a module keeps its own copy of a prompt.
+Mrs Eve's knowledge (the decision states, the guards), the blog and the quiz
+answer tables stay with their own code; `app/core/behaviour/__init__.py` says
+where.
+
 ## Where things live
 
 The folders go from broad to narrow. `app/` holds three feature groups and
@@ -84,10 +111,10 @@ a feature.
 ```
 app/
   main.py, phase1_main.py   the two apps that Render starts
-  core/             shared code: config, model calls (llm), Supabase, the
-                    database helpers, the product catalogue (Pinecone),
-                    environment (weather, hard water, sweat), error logging,
-                    word-for-word quote checks (text)
+  core/             shared code: the behaviour manifest (behaviour/), config,
+                    model calls (llm), Supabase, the database helpers, the
+                    product catalogue (Pinecone), environment (weather, hard
+                    water, sweat), error logging, word-for-word quote checks (text)
   chat/             the advisor chat
     route.py        POST /api/advisor/chat/stream: saves the message, picks the engine
     search_route.py POST /search/products
@@ -169,10 +196,11 @@ data/               recorded outputs and source data
    SUPABASE_URL=
    SUPABASE_KEY=              # the publishable key
    SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records and the turn records
-   CONCIERGE_ENGINE=fixed     # optional: "fixed" (default) or "loop"
-   LOOP_MODEL=o3              # optional: the loop model
-   LOOP_EFFORT=low            # optional: the loop model's reasoning effort
-   EVIDENCE_MODEL=gpt-4.1-mini  # optional: the model that reads the blog
+   # Optional: each value below overrides its default in app/core/behaviour/.
+   CONCIERGE_ENGINE=fixed     # "fixed" (default) or "loop"
+   DEFAULT_COUNTRY=UAE        # the country of a guest who saved no location
+   LOOP_MODEL=o3              # the loop model, and LOOP_EFFORT its reasoning effort
+   EVIDENCE_MODEL=gpt-4.1-mini  # the model that reads the blog
    LLM_LOG_FILE=              # optional, local only: log every model call to this file.
                               # The lines hold the guests' words, so never set it on Render.
    WEATHER_API_KEY=

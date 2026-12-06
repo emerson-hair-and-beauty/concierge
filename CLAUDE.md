@@ -107,3 +107,14 @@ These principles govern all code written, modified, or refactored in this projec
 2. Prefer modifying and extending existing functionality over creating parallel implementations.
 3. Make the smallest coherent change that solves the problem.
 4. Avoid unrelated refactoring when implementing a feature or fixing a bug.
+
+## 11. The Behaviour Manifest
+
+1. Everything that shapes how the AI behaves lives in `app/core/behaviour/`, one file for each part: the models (`ai_models.py`), the limits (`limits.py`), the switches (`switches.py`), the voice rules (`voice_rules.py`), and every prompt that a model reads (`prompts/`, one file for each reader).
+2. Put each new prompt, model choice, limit, switch, or voice rule in the file for its part. Never write it in the module that uses it.
+3. Import each name from its own file, for example `from app.core.behaviour.limits import MAX_QUESTIONS`. Never copy a value or a text into a module.
+4. A template has `{names}` that the calling code fills in with `.format()`. The code that builds data for a prompt (the guest's situation, the chat, a tool result) stays in its own module.
+5. Knowledge stays with its own code: Mrs Eve's decision states and guards, the blog, and the quiz answer tables. `app/core/behaviour/__init__.py` says where each one is.
+6. No file in `app/core/behaviour/` imports from the app.
+7. When you move or change a prompt, keep its history comments with it. To prove that a move changed no text, compare every prompt, and sample prompts filled in for test guests, before and after the move. Also compare the writer's version stamp (`scripts/review/prompt_version.py`).
+8. `tests/test_behaviour.py` checks rules 2, 3 and 6. Do not weaken it to make a change pass.

@@ -35,6 +35,7 @@ from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
 from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
+from app.core.behaviour.limits import CHAT_HISTORY
 from app.core.database import get_db
 from app.core.text import plain, quote_in, words
 
@@ -61,7 +62,7 @@ _chat_cache: Dict[str, List[Dict[str, str]]] = defaultdict(list)
 _shown_products: Dict[str, Set[str]] = defaultdict(set)
 
 
-def load_chat(session_id: str, limit: int = 10) -> List[Dict[str, str]]:
+def load_chat(session_id: str, limit: int = CHAT_HISTORY) -> List[Dict[str, str]]:
     """Return a copy of the last messages of the chat.
 
     A copy, not the cache itself: open_turn adds the new message to the cache

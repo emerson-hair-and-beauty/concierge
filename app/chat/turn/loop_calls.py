@@ -41,12 +41,11 @@ from app.chat.models import (
 from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.compose_response.tool import Handover
 from app.chat.tools.delivery_plan import tool as delivery_plan
-from app.chat.tools.generate_thesis.thesis_reasoner import MAX_QUESTIONS
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.search_products import tool as search_products
-
-# After this many blocks by a guard, the turn uses the engine's own pick (section 6.3).
-MAX_GUARD_BLOCKS = 2
+from app.core.behaviour.limits import LOOP_MAX_GUARD_BLOCKS as MAX_GUARD_BLOCKS
+from app.core.behaviour.limits import MAX_QUESTIONS
+from app.core.behaviour.prompts.loop import LOOP_TOOL_DESCRIPTIONS
 
 # One of Mrs Eve's decision states, as the model can name it.
 DecisionStateName = Literal[tuple(DECISION_STATES)]
@@ -244,25 +243,19 @@ class _Call:
 
 CALLS: Dict[str, _Call] = {
     "retrieve_evidence": _Call(
-        "Find evidence in the Emerson blog. A reader reads every post that bears on your question, and returns "
-        "findings with the post's exact words and its id. Use it to check your guesses against what Emerson "
-        "teaches. A guess can rest on a post id that gave a finding.",
+        LOOP_TOOL_DESCRIPTIONS["retrieve_evidence"],
         retrieve_evidence.Input, _evidence,
     ),
     "build_strategy": _Call(
-        "Check the decision state of the guess that you act on against Mrs Eve's guards. If they pass, "
-        "returns her routine rules and the delivery plan. If a guard blocks it, returns the reason.",
+        LOOP_TOOL_DESCRIPTIONS["build_strategy"],
         PickArgs, _pick,
     ),
     "search_products": _Call(
-        "Find Emerson products in stock for the strategy that build_strategy returned. Returns ids, names "
-        "and short descriptions.",
+        LOOP_TOOL_DESCRIPTIONS["search_products"],
         SearchArgs, _search,
     ),
     "compose_response": _Call(
-        "End the turn. mode 'ask': send the guest one question with tap options. mode 'advise': the writer "
-        "writes the reply in Emerson's voice from your handover and the products that you chose. Always "
-        "give your guesses and the new facts.",
+        LOOP_TOOL_DESCRIPTIONS["compose_response"],
         ReplyArgs, _reply,
     ),
 }

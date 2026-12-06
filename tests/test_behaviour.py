@@ -1,0 +1,182 @@
+"""The behaviour manifest stays the one place for what shapes how the AI behaves.
+
+The folder app/core/behaviour/ holds the models, the limits, the switches, the
+voice rules and every prompt of the chat and the quiz, one file for each part.
+These tests fail when:
+
+- a module keeps its own copy of a text or a setting, not the manifest's,
+- a name is in two files of the manifest,
+- a long prompt text appears in the chat or quiz code outside the manifest,
+- a file of the manifest imports from the app, which would make imports go in a circle.
+
+The check for a long text is a safety net, not a proof: a text under
+LONG_TEXT characters can slip past it. Every prompt today is longer.
+"""
+import ast
+import importlib
+import pkgutil
+import unittest
+from collections import defaultdict
+from pathlib import Path
+
+import app.core.behaviour as manifest
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "app" / "core" / "behaviour"
+
+# The code that the manifest covers.
+COVERED = [ROOT / "app" / "chat", ROOT / "app" / "routine" / "quiz"]
+
+# Knowledge files: data that the prompts use, kept with its own code (see
+# app/core/behaviour/__init__.py).
+KNOWLEDGE = {
+    ROOT / "app" / "chat" / "knowledge" / "decision_states.py",
+    ROOT / "app" / "chat" / "knowledge" / "blog.py",
+    ROOT / "app" / "routine" / "quiz" / "classifier.py",
+}
+
+# A text this long, outside a docstring, is a prompt.
+LONG_TEXT = 200
+
+# (module, the name in the module, the name in the manifest)
+TAKEN_FROM_THE_MANIFEST = [
+    ("app.core.llm", "DETECTOR_MODEL", "DETECTOR_MODEL"),
+    ("app.core.llm", "WRITER_MODEL", "WRITER_MODEL"),
+    ("app.core.llm", "LOOP_MODEL", "LOOP_MODEL"),
+    ("app.core.llm", "THESIS_MODEL", "THESIS_MODEL"),
+    ("app.chat.route", "CONCIERGE_ENGINE", "CONCIERGE_ENGINE"),
+    ("app.chat.tools.get_history.profile", "DEFAULT_COUNTRY", "DEFAULT_COUNTRY"),
+    ("app.chat.turn.system_prompt", "LOOP_SYSTEM_PROMPT", "LOOP_SYSTEM_PROMPT"),
+    ("app.chat.turn.system_prompt", "LOOP_TURN_MESSAGE", "LOOP_TURN_MESSAGE"),
+    ("app.chat.turn.loop", "MAX_STEPS", "LOOP_MAX_STEPS"),
+    ("app.chat.turn.loop", "FIRST_WORD_SECONDS", "LOOP_FIRST_WORD_SECONDS"),
+    ("app.chat.turn.loop", "RECENT_DAYS", "RECENT_DAYS"),
+    ("app.chat.turn.loop_calls", "MAX_GUARD_BLOCKS", "LOOP_MAX_GUARD_BLOCKS"),
+    ("app.chat.turn.loop_calls", "MAX_QUESTIONS", "MAX_QUESTIONS"),
+    ("app.chat.turn.loop_calls", "LOOP_TOOL_DESCRIPTIONS", "LOOP_TOOL_DESCRIPTIONS"),
+    ("app.chat.turn.harness", "CHAT_HISTORY", "CHAT_HISTORY"),
+    ("app.chat.tools.detect_signals.tool", "WINDOW", "SIGNAL_WINDOW"),
+    ("app.chat.tools.detect_signals.signal_detector", "DETECTION_PROMPT", "SIGNAL_DETECTION_PROMPT"),
+    ("app.chat.tools.detect_signals.signal_detector", "FALLBACK_PROMPT", "SIGNAL_FALLBACK_PROMPT"),
+    ("app.chat.tools.detect_signals.signal_detector", "QUOTES_FORMAT", "SIGNAL_QUOTES_FORMAT"),
+    ("app.chat.tools.detect_signals.signal_detector", "KNOWN_FORMAT", "SIGNAL_KNOWN_FORMAT"),
+    ("app.chat.tools.detect_signals.intent_detector", "INTENT_PROMPT", "INTENT_PROMPT"),
+    ("app.chat.tools.generate_thesis.clarification_generator", "CLARIFICATION_PROMPT", "CLARIFICATION_PROMPT"),
+    ("app.chat.tools.generate_thesis.thesis_reasoner", "THESIS_PROMPT", "THESIS_PROMPT"),
+    ("app.chat.tools.generate_thesis.thesis_reasoner", "MAX_QUESTIONS", "MAX_QUESTIONS"),
+    ("app.chat.tools.generate_thesis.thesis_reasoner", "THESIS_CLARIFY", "THESIS_CLARIFY"),
+    ("app.chat.tools.retrieve_evidence.reader", "READER_SYSTEM_PROMPT", "READER_SYSTEM_PROMPT"),
+    ("app.chat.tools.retrieve_evidence.reader", "MAX_STEPS", "READER_MAX_STEPS"),
+    ("app.chat.tools.retrieve_evidence.reader", "READ_SECONDS", "READER_READ_SECONDS"),
+    ("app.chat.tools.retrieve_evidence.reader", "EVIDENCE_MODEL", "EVIDENCE_MODEL"),
+    ("app.chat.tools.compose_response.tool", "RECENT_MESSAGES", "WRITER_RECENT_MESSAGES"),
+    ("app.chat.tools.compose_response.response_composer", "_COMPOSER_PROMPT", "WRITER_PROMPT"),
+    ("app.chat.tools.compose_response.response_composer", "_VOICE_BLOCK", "WRITER_VOICE_BLOCK"),
+    ("app.chat.tools.compose_response.response_composer", "_TONE_INSTRUCTIONS", "WRITER_TONE_INSTRUCTIONS"),
+    ("app.chat.tools.compose_response.response_composer", "FIXED_SECTION_DEFAULTS", "WRITER_FIXED_SECTIONS"),
+    ("app.chat.tools.compose_response.response_composer", "_HANDOVER_NOTES", "WRITER_HANDOVER_NOTES"),
+    ("app.routine.quiz.routine_prompt", "ROUTINE_PROMPT", "ROUTINE_PROMPT"),
+    ("app.routine.quiz.create_recommendations", "QUIZ_PRODUCT_QUERY", "QUIZ_PRODUCT_QUERY"),
+    ("app.routine.quiz.create_recommendations", "PRODUCTS_PER_STEP", "QUIZ_PRODUCTS_PER_STEP"),
+    ("scripts.review.tone_rules", "DASHES", "DASHES"),
+    ("scripts.review.tone_rules", "_CATEGORIES", "VOICE_RULE_CATEGORIES"),
+]
+
+
+def _module_path(module: str) -> Path:
+    folder = ROOT / module.replace(".", "/")
+    return folder / "__init__.py" if folder.is_dir() else folder.with_suffix(".py")
+
+
+def _manifest_files() -> dict:
+    """Each file of the manifest, by its module name."""
+    return {info.name: importlib.import_module(info.name)
+            for info in pkgutil.walk_packages(manifest.__path__, manifest.__name__ + ".")}
+
+
+def _homes() -> dict:
+    """Each name of the manifest, and the files that set it."""
+    homes = defaultdict(list)
+    for module_name, module in _manifest_files().items():
+        for name in _assigned_at_top(_module_path(module_name)):
+            homes[name].append(module_name)
+    return homes
+
+
+def _from_the_manifest(name: str):
+    [home] = _homes()[name]
+    return getattr(importlib.import_module(home), name)
+
+
+def _assigned_at_top(path: Path) -> set:
+    """The names that the module sets itself, at the top level."""
+    names = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign):
+            names |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def _long_texts(path: Path) -> list:
+    """Each long text in the file that is not a docstring: (line, the start of the text)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                docstrings.add(id(first.value))
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            text = node.value
+        elif isinstance(node, ast.JoinedStr):
+            text = "".join(v.value for v in node.values if isinstance(v, ast.Constant))
+        else:
+            continue
+        if len(text) >= LONG_TEXT:
+            found.append((node.lineno, text[:60]))
+    return found
+
+
+class BehaviourManifestTests(unittest.TestCase):
+    def test_each_module_takes_its_texts_and_settings_from_the_manifest(self):
+        for module, local, name in TAKEN_FROM_THE_MANIFEST:
+            with self.subTest(module=module, name=local):
+                self.assertIs(getattr(importlib.import_module(module), local), _from_the_manifest(name))
+                # A number is the same object even in a copy, so also check that the module does not set it.
+                self.assertNotIn(local, _assigned_at_top(_module_path(module)))
+
+    def test_each_name_is_in_one_file_of_the_manifest(self):
+        homes = _homes()
+        self.assertGreater(len(homes), 60)
+        self.assertEqual({name: files for name, files in homes.items() if len(files) > 1}, {})
+
+    def test_no_prompt_text_outside_the_manifest(self):
+        for root in COVERED:
+            for path in sorted(root.rglob("*.py")):
+                if path in KNOWLEDGE:
+                    continue
+                with self.subTest(file=str(path.relative_to(ROOT))):
+                    self.assertEqual(_long_texts(path), [], "move this text to a file in app/core/behaviour/")
+
+    def test_the_check_finds_a_prompt_in_code(self):
+        sample = ROOT / "tests" / "_behaviour_sample.py"
+        sample.write_text(f'"""A docstring is not a prompt."""\nPROMPT = "{"word " * 50}"\n', encoding="utf-8")
+        try:
+            self.assertEqual([line for line, _ in _long_texts(sample)], [2])
+        finally:
+            sample.unlink()
+
+    def test_the_manifest_imports_nothing_from_the_app(self):
+        # Every part of the app imports the manifest, so the manifest must import none of them.
+        for path in sorted(MANIFEST.rglob("*.py")):
+            with self.subTest(file=str(path.relative_to(ROOT))):
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                imported = [a.name for node in ast.walk(tree) if isinstance(node, ast.Import) for a in node.names]
+                imported += [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
+                imported += ["(a relative import)" for node in ast.walk(tree)
+                             if isinstance(node, ast.ImportFrom) and node.level]
+                self.assertEqual([n for n in imported if n.startswith(("app", "scripts", "("))], [])

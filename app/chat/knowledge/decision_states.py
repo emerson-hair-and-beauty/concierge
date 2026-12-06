@@ -108,7 +108,7 @@ DECISION_STATES: dict[str, DecisionState] = {
     ),
     # REVERTED to ed7cedf1db2a. A CAUSE line was added to the notes of both
     # of these and the blind A/B came back worse (2/8 against 5/8). See
-    # _RESPONSE_STRUCTURES in response_composer.py.
+    # WRITER_RESPONSE_STRUCTURES in app/core/behaviour/prompts/writer.py.
     "simplify_and_reduce_friction": DecisionState(
         writer_notes=(
             "STATE: overwhelmed or frustrated. Nothing has worked so far.\n"

@@ -822,6 +822,19 @@ tests/
                 (a live test has the `live` mark and runs only with --live)
 ```
 
+**The behaviour manifest (6 December 2026).** Everything that shapes how the
+AI behaves, for the chat and the quiz, is in one folder: `app/core/behaviour/`,
+with one file for each part: the models and their effort (`ai_models.py`), the
+limits, the switches, the voice rules, and every prompt that a model reads
+(`prompts/`, one file for each reader). The modules import its names and
+fill in its templates. The move changed no text: a record of every prompt and
+of sample prompts, filled in before and after the move, is the same, and the
+version stamp of the writer's prompt (`scripts/review/prompt_version.py`) did
+not change. `tests/test_behaviour.py` keeps the manifest the one source. Mrs
+Eve's knowledge, the blog, and the quiz answer tables stay with their own code.
+The manifest is in `app/core/` because every part of the app may import from
+there, and it imports nothing from the app.
+
 ### 8.2 The tool contract
 
 Each tool folder holds a `tool.py`, next to the files that do the work:

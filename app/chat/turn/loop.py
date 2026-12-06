@@ -26,7 +26,7 @@ from typing import AsyncGenerator, Dict, List, Set
 from app.chat.models import SessionSignal, SituationRecord, TurnContext
 from app.chat.situation import read
 from app.chat.tools.build_strategy import tool as build_strategy
-from app.chat.tools.build_strategy.guards import RECENT_DAYS, RECENT_LABELS
+from app.chat.tools.build_strategy.guards import RECENT_LABELS
 from app.chat.tools.compose_response import tool as compose_response
 from app.chat.tools.detect_signals import tool as detect_signals
 from app.chat.tools.get_history import tool as get_history
@@ -36,12 +36,11 @@ from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.loop_calls import TOOL_SCHEMAS, LoopTurn, ReplyArgs, event, run_call_with_trace
 from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
+from app.core.behaviour.limits import LOOP_FIRST_WORD_SECONDS as FIRST_WORD_SECONDS
+from app.core.behaviour.limits import LOOP_MAX_STEPS as MAX_STEPS
+from app.core.behaviour.limits import RECENT_DAYS
 from app.core.llm import call_with_tools
 
-MAX_STEPS = 6
-# 45, not the 20 of the first plan: a turn that reads the blog takes 25 to 35
-# seconds, and the owner chose a thorough answer over a fast one (5 December 2026).
-FIRST_WORD_SECONDS = 45
 
 # The text that the website shows while a tool runs.
 _STATUS = {

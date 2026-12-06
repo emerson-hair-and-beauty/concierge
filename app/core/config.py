@@ -16,14 +16,9 @@ GEMINI_API_KEY  = os.getenv("GEMINI_API_KEY", "")
 WEATHER_API_KEY       = os.getenv("WEATHER_API_KEY", "")
 OPEN_WEATHER_API_KEY  = os.getenv("OPEN_WEATHER_API_KEY", "")
 
-# The engine that runs a chat turn: "fixed" (the fixed plan) or "loop" (the
-# model calls the tools). docs/REBUILD_PLAN.md, phases 4b and 5.
-CONCIERGE_ENGINE = os.getenv("CONCIERGE_ENGINE", "fixed")
-
-# The country of a guest who saved no location. Emerson serves the UAE today.
-# When it serves more countries, the guest's own location decides, and no
-# prompt names a country (5 December 2026).
-DEFAULT_COUNTRY = os.getenv("DEFAULT_COUNTRY", "UAE")
+# The settings that change how the AI behaves (the engine, the default country,
+# the models, the limits) are in app/core/behaviour/. This file keeps the keys
+# and the provider.
 
 # Provider credentials are validated when a provider-backed operation runs.
 # Keeping module import side-effect free lets health checks and routes that do not

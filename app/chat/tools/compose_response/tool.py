@@ -25,9 +25,8 @@ from app.chat.models import (
     TurnContext,
 )
 from app.chat.tools.compose_response import response_composer
+from app.core.behaviour.limits import WRITER_RECENT_MESSAGES as RECENT_MESSAGES
 
-# The writer reads the guest's own words from the last few messages.
-RECENT_MESSAGES = 6
 
 
 class Handover(BaseModel):

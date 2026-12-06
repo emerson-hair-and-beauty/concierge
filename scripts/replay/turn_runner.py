@@ -19,9 +19,10 @@ from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, Si
 from app.chat.situation import read, write
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.turn_record import TurnRecorder
+from app.core.behaviour.limits import CHAT_HISTORY
 
-# The advisor chat sends the last 10 messages as history (app/chat/turn/harness.py, load_chat).
-HISTORY_LIMIT = 10
+# The advisor chat sends the last CHAT_HISTORY messages as history (app/chat/turn/harness.py, load_chat).
+HISTORY_LIMIT = CHAT_HISTORY
 
 
 class MemoryStore:

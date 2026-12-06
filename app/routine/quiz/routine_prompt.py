@@ -1,7 +1,15 @@
-from app.core.llm import stream_text
-import json
+"""The routine writer of the quiz: fill in its prompt, and stream the routine.
 
-def routine_prompt(advice: dict) -> dict:
+The prompt texts are in app/core/behaviour/prompts/quiz.py (ROUTINE_PROMPT,
+ROUTINE_PLAN_NOTE), and the default number of steps is in
+app/core/behaviour/limits.py (ROUTINE_DEFAULT_STEPS).
+"""
+from app.core.behaviour.limits import ROUTINE_DEFAULT_STEPS
+from app.core.behaviour.prompts.quiz import ROUTINE_PLAN_NOTE, ROUTINE_PROMPT
+from app.core.llm import stream_text
+
+
+def routine_prompt(advice: dict) -> str:
     """
     Build a RoutineAgent prompt from the collated advice object.
 
@@ -24,84 +32,21 @@ def routine_prompt(advice: dict) -> dict:
     # Decision engine output (optional). It sets the main need, the step
     # count, and the steps the routine must include or leave out.
     strategy = advice.get("strategy")
-    step_count = 5
+    step_count = ROUTINE_DEFAULT_STEPS
     strategy_text = ""
     if strategy is not None:
         rc = strategy.routine_constraints
         step_count = rc.step_count_target
-        strategy_text = f"""
-== DECISION ENGINE PLAN ==
-The rules engine already decided what this hair needs first: {strategy.decision_state}
-  Steps the routine MUST include: {", ".join(rc.mandatory_steps) or "none"}
-  Steps the routine MUST NOT include: {", ".join(rc.forbidden_steps) or "none"}
-Follow this plan. In each step's "notes", say in one sentence how the step serves this plan.
-The example below shows 5 steps. Use exactly {step_count} steps, and name each step to fit the plan.
-"""
+        strategy_text = ROUTINE_PLAN_NOTE.format(
+            decision_state=strategy.decision_state,
+            mandatory_steps=", ".join(rc.mandatory_steps) or "none",
+            forbidden_steps=", ".join(rc.forbidden_steps) or "none",
+            step_count=step_count,
+        )
 
-    prompt = f"""
-You are the RoutineAgent for Emerson Curl Concierge.
-Your job is to create a personalised {step_count}-step wash day routine.
-{strategy_text}
-
-== PRIMARY GOAL ==
-The routine MUST be designed to achieve the following for this user:
-  {goals}
-
-Every step in the routine should directly serve this goal. Prioritise steps and ingredients that help achieve it.
-
-== CONSTRAINTS ==
-You must respect the following hair profile guardrails. These are facts about the user's hair that constrain HOW you achieve the goal:
-
-{directives}
-
-Active routine flags (these restrict or shape product and method choices):
-  {flags_text}
-
-== RULES ==
-- Do NOT recommend specific product names; another agent handles that.
-- Do NOT guess traits or add information not provided.
-- The routine must feel like a professional curl consultation recommendation.
-- GCC climate context: the routine should account for high-humidity conditions.
-
-Output JSON (exact format):
-{{
-  "goal": "{goals}",
-  "routine": [
-    {{
-      "step": "Cleanse",
-      "action": "...",
-      "ingredients": ["...", "..."],
-      "notes": "..."
-    }},
-    {{
-      "step": "Condition",
-      "action": "...",
-      "ingredients": ["...", "..."],
-      "notes": "..."
-    }},
-    {{
-      "step": "Treat",
-      "action": "...",
-      "ingredients": ["...", "..."],
-      "notes": "..."
-    }},
-    {{
-      "step": "Moisturize / Prep",
-      "action": "...",
-      "ingredients": ["...", "..."],
-      "notes": "..."
-    }},
-    {{
-      "step": "Style & Protect",
-      "action": "...",
-      "ingredients": ["...", "..."],
-      "notes": "..."
-    }}
-  ]
-}}
-
-Return ONLY valid JSON.
-"""
+    prompt = ROUTINE_PROMPT.format(
+        step_count=step_count, strategy_text=strategy_text, goals=goals, directives=directives, flags_text=flags_text,
+    )
     print(prompt)
     return prompt
 

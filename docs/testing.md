@@ -79,6 +79,10 @@ The tests of the chat follow the folders of `app/chat/`:
   records, the labels and the text that the model reads, and the question count.
 - `tests/fakes.py`: the fake database that the tests of a whole turn share.
 - `test_search_route.py`: `POST /search/products`.
+- `test_behaviour.py`: the behaviour manifest (`app/core/behaviour/`) stays
+  the one place for the prompts and the settings. The test fails when a module
+  keeps its own copy, when a long prompt text appears in the chat or quiz code
+  outside the manifest, or when the manifest imports from the app.
 
 The other tests:
 

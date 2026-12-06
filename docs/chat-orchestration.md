@@ -21,7 +21,8 @@ and streams the turn:
     `retrieve_evidence` (the Emerson blog), `build_strategy`, `search_products`
     and `compose_response`
     (`app/chat/turn/loop_calls.py`). Its instructions are in
-    `app/chat/turn/system_prompt.py`. On a time-out, a model error, or too many
+    `app/core/behaviour/prompts/loop.py`, and `app/chat/turn/system_prompt.py` fills them
+    in. On a time-out, a model error, or too many
     steps, the fixed plan takes the turn. The live site does not use it yet
     (`docs/REBUILD_PLAN.md`, phases 4b and 5).
 

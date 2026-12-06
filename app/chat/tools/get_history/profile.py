@@ -7,7 +7,7 @@ lives here, not in the web layer, so business code never imports from a route fi
 from typing import Dict, List, Set, Tuple
 
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
-from app.core.config import DEFAULT_COUNTRY
+from app.core.behaviour.switches import DEFAULT_COUNTRY
 from app.core.environment import get_water_hardness
 
 # The profile fields that build_profile() fills with a default when the guest
@@ -86,7 +86,7 @@ def build_profile(metadata: Dict) -> ProfileState:
 def build_environment_context(metadata: Dict) -> EnvironmentalContext:
     """Where the guest lives, and the water there, from data, not from a prompt.
 
-    A guest with no saved location gets DEFAULT_COUNTRY (app/core/config.py).
+    A guest with no saved location gets DEFAULT_COUNTRY (app/core/behaviour/switches.py).
     When Emerson serves more countries, the guest's own saved location decides.
     Water hardness that the code cannot work out stays unknown, so the model
     sees no made-up fact.

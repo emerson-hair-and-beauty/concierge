@@ -12,8 +12,8 @@ from pydantic import BaseModel
 
 from app.chat.models import SessionIntent, SessionSignal, TurnContext
 from app.chat.tools.detect_signals import intent_detector, signal_detector
+from app.core.behaviour.limits import SIGNAL_WINDOW as WINDOW
 
-WINDOW = 10
 
 
 class Input(BaseModel):
