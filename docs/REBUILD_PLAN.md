@@ -27,8 +27,8 @@ changes, so check a citation before you edit it.
   first, so the safety net in phase 0 still waits.
 - The old chat systems are deleted (commit `b9598a5`), before phase 6. You
   confirmed that the website and the app call only the advisor chat (D2).
-- The alerts code of the old web chat is now in
-  `app/tracking/alerts/chat_alerts.py`. Nothing calls it yet.
+- The alerts code of the old web chat is in
+  `app/tracking/alerts/chat_alerts.py`, wired into `app/chat/turn/harness.py` (`stream_turn`).
 - The routes `/api/event`, `/api/vitals`, `/api/events`, and `/api/session`
   moved to `app/tracking/hair_events/route.py`, with the same web addresses.
 - The files at the top level moved into `docs/` and `data/` (the moves in
@@ -403,7 +403,7 @@ The model cannot skip these steps.
 | Prefer products that were not shown before, from the advice records | `pipeline.py`, `route.py` (in memory today) |
 | Send product cards only for products that the reply names | `product_cards.py` |
 | Record the engine's own pick in the trace, for the A/B test. The model does not see it. | New (section 6.3) |
-| Run the alerts after the signals are known | `app/tracking/alerts/chat_alerts.py` (not called yet) |
+| Run the alerts after the signals are known | `app/tracking/alerts/chat_alerts.py` (via `harness.stream_turn`) |
 | Run the word checks on the final reply and log the result | `scripts/review/tone_rules.py` (not live today) |
 | During the A/B test, also write the old tables, so `fixed_plan.py` can take over a turn | New (section 5.5) |
 | Fall back to `fixed_plan.py` on a time-out, a model error, or too many steps. A bad tool call goes back to the model as an error, and the step limit stops a model that repeats it. | New |
@@ -1427,7 +1427,15 @@ still uses the fixed plan.
   recording did not change. The version stamp of the writer's prompt changed,
   because it now covers the new text. Phase 1 (`app/routine/plans/generator.py`)
   was switched to the same shared step map, closing its gaps for "Detox",
-  "Scalp Treatment", and "chelate".
+  "Scalp Treatment", and "chelate". In a follow-up after the second live run,
+  `search_products` was batched so the model passes up to 3 steps in one call
+  (run concurrently in code), the prompts were updated to keep 2 to 3 choices
+  per step, and `product_cards.py` normalises Unicode accents and trademark
+  marks.
+- Step 5, built on 6 December 2026: `harness.stream_turn` connects
+  `app/tracking/alerts/chat_alerts.py` for both engines (`fixed` and `loop`),
+  streaming any new `alert` events after the reply and recording them on the
+  turn record without ever blocking or failing the reply.
 - The new loop tests use a fake model. A test broke the loop on purpose in six
   places, and the tests caught each break. 288 offline tests pass.
 
@@ -1457,11 +1465,9 @@ transcript to `data/loop_runs/` (not in git). It cost about 15 US cents.
 
 Still to come in phase 4b:
 
-1. Step 5: the alerts in the harness.
-2. Step 8: the weather in `get_history`.
-3. The word checks on the final reply (section 4.5).
-4. Mrs Eve's review of the guards and the `check_before` notes (D8).
-5. A second live run, to see the choice for each step. It costs model calls.
+1. Step 8: the weather in `get_history`.
+2. The word checks on the final reply (section 4.5).
+3. Mrs Eve's review of the guards and the `check_before` notes (D8).
 
 ### Phase 5: measure and switch
 
@@ -1500,7 +1506,7 @@ the code as it is.
 | The model asks too few questions, or too many. | The question limit (2 in a row). The `check_before` notes say what to know before each path. The A/B test counts the questions, and how often a reset comes before the porosity is known. |
 | The new table grows with every message. | Index `situation_records` on `customer_id` and `status`. `get_history` reads only the active records. The harness saves a label only once. |
 | Memory that lives in one process is lost on a restart: the question count (`thesis_reasoner.py:52`), the stock cache (`stock_check.py:28`), the history cache (`advisor_chat.py:38`). | The history already reloads from `chat_messages`. The loop counts the questions in a row from `executions`, and reads the products shown from the advice records. The stock cache can stay in memory. |
-| The web chat is deleted, so no chat runs the alerts now. | The website never called the web chat, so guests lose nothing today. Phase 4b connects `chat_alerts.py` to the harness. |
+| The web chat is deleted, so alerts moved out of it. | `harness.stream_turn` now runs `chat_alerts.py` on every advisor chat turn. |
 | A file is deleted that the website still calls. | Phase 6 waits for D2. |
 
 ---

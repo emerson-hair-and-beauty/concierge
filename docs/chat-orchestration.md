@@ -48,8 +48,9 @@ See [`decision-state-and-tone.md`](decision-state-and-tone.md),
 [`signal-detection.md`](signal-detection.md), and
 [`session-intent.md`](session-intent.md).
 
-The chat-time alerts code is in `app/tracking/alerts/chat_alerts.py`. No chat calls it
-yet. `docs/REBUILD_PLAN.md`, phase 4b, connects it.
+The chat-time alerts code is in `app/tracking/alerts/chat_alerts.py`. The
+harness (`app/chat/turn/harness.py`, `stream_turn`) runs it for both engines
+after each turn's signals are known.
 
 ## The quiz-based routine generator
 

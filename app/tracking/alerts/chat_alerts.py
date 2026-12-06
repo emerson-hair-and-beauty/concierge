@@ -10,7 +10,8 @@ Alerts are optional. A failure here prints a log line and stops the alerts.
 It never stops the reply.
 """
 
-from typing import AsyncGenerator, Dict
+import asyncio
+from typing import AsyncGenerator, Dict, Optional
 
 from app.tracking.alerts.alert_service import process_alerts
 from app.core.database import get_db
@@ -20,10 +21,12 @@ from app.core.environment import get_city_environmental_data
 async def stream_chat_alerts(
     user_id: str,
     snapshot: Dict,
+    metadata: Optional[Dict] = None,
 ) -> AsyncGenerator[Dict, None]:
     env_kwargs: Dict = {}
     try:
-        metadata = get_db().get_user_metadata(user_id) or {}
+        if metadata is None:
+            metadata = await asyncio.to_thread(get_db().get_user_metadata, user_id) or {}
         location = metadata.get("location")
         if location:
             env_kwargs["country"] = location
@@ -32,12 +35,12 @@ async def stream_chat_alerts(
                 env_kwargs["temp_c"] = weather.get("peak_heat")
                 env_kwargs["humidity"] = weather.get("peak_humidity")
     except Exception as e:
-        print(f"[orchestrator] env context fetch failed: {e}")
+        print(f"[ChatAlerts] env context fetch failed: {e}")
 
     try:
-        alerts = process_alerts(user_id, snapshot, **env_kwargs)
+        alerts = await asyncio.to_thread(process_alerts, user_id, snapshot, **env_kwargs)
     except Exception as e:
-        print(f"[orchestrator] alert processing failed: {e}")
+        print(f"[ChatAlerts] alert processing failed: {e}")
         return
 
     for alert in alerts:

@@ -8,7 +8,8 @@ tools never do them:
 - save the signals and merge them with the signals of earlier turns,
 - save each label as a situation record, with the guest's words, and the advice,
 - save the loop model's guesses, and the facts that it quoted,
-- save the thesis questions and their answers, and the decision states.
+- save the thesis questions and their answers, and the decision states,
+- run the chat alerts after the signals are known.
 
 Every save goes through app/chat/situation/write.py, the turn record, or the
 chat messages table. A failed save never stops a reply.
@@ -38,6 +39,7 @@ from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core.behaviour.limits import CHAT_HISTORY
 from app.core.database import get_db
 from app.core.text import plain, quote_in, words
+from app.tracking.alerts.chat_alerts import stream_chat_alerts
 
 # Saves that the guest does not wait for. A reference stops the task being
 # collected before it ends.
@@ -113,6 +115,18 @@ async def open_turn(user_id: str, session_id: str, message: str) -> List[Dict[st
     return messages
 
 
+def _turn_signals(recorder: TurnRecorder) -> Optional[Dict]:
+    """The signal snapshot that the engine detected on this turn, or None if none ran."""
+    return next(
+        (
+            a["output"].get("signals")
+            for a in reversed(recorder.actions)
+            if a.get("action_type") == "detect_signals" and isinstance(a.get("output"), dict)
+        ),
+        None,
+    )
+
+
 async def stream_turn(
     user_id: str,
     session_id: str,
@@ -170,11 +184,20 @@ async def stream_turn(
         }) + "\n"
         return
 
-    save_turn_in_background(recorder.finish())
-
     if full_reply:
         _remember_message(session_id, "assistant", full_reply)
         await asyncio.to_thread(_save_message, session_id, "assistant", full_reply, user_id)
+
+    snapshot = _turn_signals(recorder)
+    if snapshot is not None:
+        try:
+            async for alert_event in stream_chat_alerts(user_id, snapshot, metadata=metadata):
+                recorder.observe(alert_event)
+                yield json.dumps(alert_event) + "\n"
+        except Exception as e:
+            print(f"[AdvisorChat] Alerts failed for session {session_id}: {e}")
+
+    save_turn_in_background(recorder.finish())
 
 
 # ---------------------------------------------------------------------------

@@ -80,6 +80,12 @@ class TurnRecorder:
         elif kind == "trace":
             # The loop sends one trace event for each tool call.
             self.note("tool_call", content)
+        elif kind == "alert":
+            self.note("alert", {
+                "alert_type": event.get("alert_type"),
+                "scenario": event.get("scenario"),
+                "source_type": event.get("source_type"),
+            })
         elif kind == "error":
             self.status = "error"
             self.note("error", content)

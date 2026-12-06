@@ -40,8 +40,8 @@ The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
 [`docs/REBUILD_PLAN.md`](docs/REBUILD_PLAN.md).
 
 - **Alerts** — turn signals plus weather into proactive prompts. The daily
-  cron runs the rules through `POST /api/scenarios/run`. The chat-time code
-  is in `app/tracking/alerts/chat_alerts.py`, but no chat calls it yet.
+  cron runs the rules through `POST /api/scenarios/run`, and the chat harness
+  runs `app/tracking/alerts/chat_alerts.py` after each turn's signals are known.
   Documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Tone checks** — the word checks (`scripts/review/tone_rules.py`) and the
   reply judge (`scripts/review/tone_judge.py`) serve the review scripts. The

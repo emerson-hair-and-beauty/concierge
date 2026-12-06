@@ -196,3 +196,117 @@ class RememberFactsTests(unittest.TestCase):
         self.assertEqual(_saved(lambda: harness.remember_facts(CTX, [same], [old])), ([], []))
         _, superseded = _saved(lambda: harness.remember_facts(CTX, [new], [old]))
         self.assertEqual([(ids, r.value) for ids, r in superseded], [(["f1"], "co-wash only")])
+
+
+class StreamTurnAlertTests(unittest.TestCase):
+    """Step 5: harness.stream_turn runs chat_alerts for both engines after signals are known."""
+
+    def _run_stream(self, engine_fn, engine_name="fixed", metadata=None, weather=None, alert_side_effect=None):
+        import json
+        from app.tracking.alerts import alert_service, chat_alerts
+
+        metadata_calls = []
+        logged_alerts = []
+
+        class StubDB(FakeDatabase):
+            def get_user_metadata(self, user_id):
+                metadata_calls.append(user_id)
+                return dict(metadata or {})
+
+        db = StubDB([])
+        saved_turns = []
+
+        async def fake_weather(location, attribute="all"):
+            return weather
+
+        async def collect():
+            events = []
+            async for line in harness.stream_turn(
+                "u-alert", f"sess-{engine_name}", MESSAGES, engine=engine_fn, engine_name=engine_name,
+            ):
+                events.append(json.loads(line))
+            await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
+            return events
+
+        alert_patches = [
+            patch.object(alert_service, "filter_unsent", lambda user_id, alerts: alerts),
+            patch.object(alert_service, "log_sent", lambda user_id, alert: logged_alerts.append(alert.alert_type)),
+        ]
+        if alert_side_effect is not None:
+            alert_patches = [patch.object(chat_alerts, "process_alerts", side_effect=alert_side_effect)]
+
+        with patch.object(harness, "get_db", lambda: db), \
+             patch.object(harness, "save_turn_in_background", saved_turns.append), \
+             patch.object(chat_alerts, "get_city_environmental_data", fake_weather), \
+             alert_patches[0], \
+             (alert_patches[1] if len(alert_patches) > 1 else patch.object(alert_service, "log_sent", lambda *a: None)):
+            events = asyncio.run(collect())
+
+        return events, db, saved_turns, metadata_calls, logged_alerts
+
+    def test_both_engines_emit_alerts_and_record_them_without_duplicate_metadata_read(self):
+        import json
+
+        async def fake_engine(ctx, recorder):
+            recorder.note("detect_signals", {"signals": {"buildup_present": True}, "intent": {}})
+            yield json.dumps({"type": "content", "content": "Start with a clarifying wash."}) + "\n"
+
+        for engine_name in ("fixed", "loop"):
+            with self.subTest(engine=engine_name):
+                events, db, saved_turns, metadata_calls, logged_alerts = self._run_stream(
+                    fake_engine,
+                    engine_name=engine_name,
+                    metadata={"location": "UAE"},
+                    weather={"peak_heat": 38.0, "peak_humidity": 75},
+                )
+                self.assertEqual(metadata_calls, ["u-alert"])
+                self.assertEqual(db.saved, [("assistant", "Start with a clarifying wash.")])
+                self.assertEqual(
+                    set(logged_alerts),
+                    {"buildup_filtration_check", "sweat_high_humidity", "hard_water_cleansing"},
+                )
+
+                alert_events = [e for e in events if e.get("type") == "alert"]
+                self.assertEqual(
+                    {e["alert_type"] for e in alert_events},
+                    {"buildup_filtration_check", "sweat_high_humidity", "hard_water_cleansing"},
+                )
+
+                self.assertEqual(len(saved_turns), 1)
+                recorded_alerts = [a["output"] for a in saved_turns[0]["actions"] if a["action_type"] == "alert"]
+                self.assertEqual(
+                    {a["alert_type"] for a in recorded_alerts},
+                    {"buildup_filtration_check", "sweat_high_humidity", "hard_water_cleansing"},
+                )
+                for item in recorded_alerts:
+                    self.assertNotIn("message", item)
+
+    def test_fallback_uses_the_latest_signal_snapshot(self):
+        import json
+
+        async def fallback_engine(ctx, recorder):
+            # Loop ran first with no signals, then fell back to fixed plan which detected coated_feel.
+            recorder.note("detect_signals", {"signals": {"coated_feel": False}, "intent": {}})
+            recorder.note("fallback", "the time limit")
+            recorder.note("detect_signals", {"signals": {"coated_feel": True}, "intent": {}})
+            yield json.dumps({"type": "content", "content": "Clarify first."}) + "\n"
+
+        events, _, _, _, _ = self._run_stream(fallback_engine, engine_name="loop")
+        alert_events = [e for e in events if e.get("type") == "alert"]
+        self.assertEqual([e["alert_type"] for e in alert_events], ["coated_clarify"])
+
+    def test_alert_failure_never_breaks_the_reply(self):
+        import json
+
+        async def fake_engine(ctx, recorder):
+            recorder.note("detect_signals", {"signals": {"buildup_present": True}, "intent": {}})
+            yield json.dumps({"type": "content", "content": "Your reply is safe."}) + "\n"
+
+        events, db, saved_turns, _, _ = self._run_stream(
+            fake_engine,
+            metadata={"location": "UAE"},
+            alert_side_effect=RuntimeError("alert_log unreachable"),
+        )
+        self.assertEqual([e["type"] for e in events], ["content"])
+        self.assertEqual(db.saved, [("assistant", "Your reply is safe.")])
+        self.assertEqual(saved_turns[0]["status"], "completed")
