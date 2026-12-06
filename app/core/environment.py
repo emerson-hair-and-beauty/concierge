@@ -50,6 +50,67 @@ def get_sweat_level(temp_c: float, humidity: float, in_ac: bool = False) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Location parsing & weather bands
+# ---------------------------------------------------------------------------
+
+# Country names and codes that onboarding or dropdowns may store in `location`
+# without a city. Never pass a bare country to the city geocoder.
+_COUNTRIES_WITHOUT_CITY = {
+    "uae", "united arab emirates", "ae",
+    "saudi arabia", "saudi", "sa", "ksa",
+    "oman", "om",
+    "qatar", "qa",
+    "kuwait", "kw",
+    "bahrain", "bh",
+    "uk", "united kingdom", "great britain", "gb",
+    "usa", "united states", "united states of america", "us",
+    "canada", "ca",
+    "nigeria", "ng",
+    "india", "in",
+    "australia", "au",
+    "france", "fr",
+    "germany", "de",
+    "egypt", "eg",
+    "jordan", "jo",
+    "lebanon", "lb",
+    "kenya", "ke",
+    "south africa", "za",
+    "ghana", "gh",
+}
+
+
+def city_from_location(location: str | None) -> str | None:
+    """Extract a city name from a saved `location` string, or None if only a country was saved.
+
+    `user_metadata.location` holds either a country ("United Arab Emirates") or
+    a city with region/country ("Dubai, UAE", "Dubai, Dubai", "Ibadan, Oyo State").
+    """
+    if not location:
+        return None
+    raw = location.strip()
+    if not raw or raw.lower() in _COUNTRIES_WITHOUT_CITY:
+        return None
+    first = raw.split(",")[0].strip()
+    if not first or len(first) <= 2 or first.lower() in _COUNTRIES_WITHOUT_CITY:
+        return None
+    return first
+
+
+def weather_bands(weather: dict | None) -> tuple[str | None, str | None]:
+    """Map OpenWeather 24-hour peaks (`peak_humidity`, `peak_heat`) to EnvironmentalContext bands."""
+    if not weather:
+        return None, None
+    humidity = weather.get("peak_humidity")
+    heat = weather.get("peak_heat")
+    humidity_level = (
+        ("high" if humidity >= 70 else "low" if humidity < 40 else "medium")
+        if humidity is not None else None
+    )
+    heat_stress = ("high" if heat >= 35 else "low") if heat is not None else None
+    return humidity_level, heat_stress
+
+
+# ---------------------------------------------------------------------------
 # Weather
 # ---------------------------------------------------------------------------
 
@@ -71,10 +132,14 @@ async def get_city_environmental_data(city_name: str, attribute: str = "all", in
         print("[WeatherService] WEATHER_API_KEY not configured.")
         return None
 
+    city_query = city_from_location(city_name)
+    if not city_query:
+        return None
+
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             # 1. Geocoding Call (Always needed to get lat/lon)
-            geo_url = f"http://api.openweathermap.org/geo/1.0/direct?q={city_name}&limit=1&appid={WEATHER_API_KEY}"
+            geo_url = f"http://api.openweathermap.org/geo/1.0/direct?q={city_query}&limit=1&appid={WEATHER_API_KEY}"
             geo_res = await client.get(geo_url)
             geo_res.raise_for_status()
             geo_data = geo_res.json()
@@ -186,10 +251,11 @@ def get_water_hardness(country: str, has_filtration: bool = False) -> str:
     }
 
     key = country.strip().lower()
-    key = gcc_cities.get(key, key)
-
-    if key in gcc_countries:
-        return "hard"
+    parts = [key] + [part.strip() for part in key.split(",") if part.strip()]
+    for part in parts:
+        resolved = gcc_cities.get(part, part)
+        if resolved in gcc_countries:
+            return "hard"
 
     # Country alone is not enough to classify water outside the regions we
     # have explicitly mapped. Treat unknown as unknown instead of inventing

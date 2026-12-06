@@ -8,7 +8,7 @@ from typing import Dict, List, Set, Tuple
 
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
 from app.core.behaviour.switches import DEFAULT_COUNTRY
-from app.core.environment import get_water_hardness
+from app.core.environment import city_from_location, get_water_hardness
 
 # The profile fields that build_profile() fills with a default when the guest
 # never gave them, and the saved answer that each one comes from.
@@ -91,7 +91,9 @@ def build_environment_context(metadata: Dict) -> EnvironmentalContext:
     Water hardness that the code cannot work out stays unknown, so the model
     sees no made-up fact.
     """
-    country = (metadata.get("location") or "").strip() or DEFAULT_COUNTRY
+    raw_location = (metadata.get("location") or "").strip()
+    country = raw_location or DEFAULT_COUNTRY
+    city = city_from_location(raw_location)
     hardness = get_water_hardness(country)
     hard_water = True if hardness == "hard" else (False if hardness == "soft" else None)
-    return EnvironmentalContext(country=country, hard_water=hard_water)
+    return EnvironmentalContext(country=country, city=city, hard_water=hard_water)

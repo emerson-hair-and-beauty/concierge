@@ -51,6 +51,10 @@ READER_READ_SECONDS = 15
 READER_REPORT_SECONDS = 10
 READER_PART_CHARS = 8000
 
+# The weather lookup in get_history (app/chat/tools/get_history/tool.py): how
+# many seconds it may wait for OpenWeather before skipping the weather bands.
+WEATHER_TIMEOUT_SECONDS = 3
+
 # The quiz: the steps of a routine when the decision engine gives no plan, and
 # the products that it shows for each step.
 ROUTINE_DEFAULT_STEPS = 5

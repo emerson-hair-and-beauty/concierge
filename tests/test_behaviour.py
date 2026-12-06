@@ -46,6 +46,7 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.core.llm", "THESIS_MODEL", "THESIS_MODEL"),
     ("app.chat.route", "CONCIERGE_ENGINE", "CONCIERGE_ENGINE"),
     ("app.chat.tools.get_history.profile", "DEFAULT_COUNTRY", "DEFAULT_COUNTRY"),
+    ("app.chat.tools.get_history.tool", "WEATHER_TIMEOUT_SECONDS", "WEATHER_TIMEOUT_SECONDS"),
     ("app.chat.turn.system_prompt", "LOOP_SYSTEM_PROMPT", "LOOP_SYSTEM_PROMPT"),
     ("app.chat.turn.system_prompt", "LOOP_TURN_MESSAGE", "LOOP_TURN_MESSAGE"),
     ("app.chat.turn.loop", "MAX_STEPS", "LOOP_MAX_STEPS"),

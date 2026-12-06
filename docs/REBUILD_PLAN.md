@@ -376,14 +376,13 @@ It stays inside `search_products`.
 seconds. Code calls a tool when the tool must run on every turn, or when the tool
 has no choice to make. The model calls a tool only when there is a real choice.
 
-**The weather.** `get_history` calls the weather service when the profile gives
-a city. There are two gaps:
-
-- The profile field `location` feeds the hard water check, which takes a
-  country. The weather call needs a city. Check what the onboarding stores in
-  `location` first.
-- The map from weather values to the low, medium, and high bands does not exist
-  yet. Phase 4b builds it.
+**The weather.** `user_metadata.location` holds either a country
+(`"United Arab Emirates"`) or a city with region/country (`"Dubai, UAE"`,
+`"Dubai, Dubai"`, `"Ibadan, Oyo State"`). `city_from_location()` in
+`app/core/environment.py` extracts the city when one is present (and skips
+country-only strings), and `get_history` maps the 24-hour forecast peaks to
+`humidity_level` (`< 40` low, `40–69` medium, `>= 70` high) and `heat_stress`
+(`< 35` low, `>= 35` high).
 
 ### 4.5 The harness: what code always does
 
@@ -1436,6 +1435,14 @@ still uses the fixed plan.
   `app/tracking/alerts/chat_alerts.py` for both engines (`fixed` and `loop`),
   streaming any new `alert` events after the reply and recording them on the
   turn record without ever blocking or failing the reply.
+- Step 8, built on 6 December 2026: checked `user_metadata.location` in
+  Supabase. Rows store either a country (`"United Arab Emirates"`) or a city
+  with region/country (`"Dubai, UAE"`, `"Dubai, Dubai"`, `"Ibadan, Oyo State"`).
+  `city_from_location()` extracts the city only when one is present (and
+  `get_water_hardness()` now also resolves `"City, Country"` strings), while
+  `get_history` fetches the 24-hour weather forecast concurrently with the
+  Supabase reads (bounded by `WEATHER_TIMEOUT_SECONDS`) and maps `peak_humidity`
+  and `peak_heat` onto `EnvironmentalContext` for both engines.
 - The new loop tests use a fake model. A test broke the loop on purpose in six
   places, and the tests caught each break. 288 offline tests pass.
 
@@ -1465,9 +1472,8 @@ transcript to `data/loop_runs/` (not in git). It cost about 15 US cents.
 
 Still to come in phase 4b:
 
-1. Step 8: the weather in `get_history`.
-2. The word checks on the final reply (section 4.5).
-3. Mrs Eve's review of the guards and the `check_before` notes (D8).
+1. The word checks on the final reply (section 4.5).
+2. Mrs Eve's review of the guards and the `check_before` notes (D8).
 
 ### Phase 5: measure and switch
 

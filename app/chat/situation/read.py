@@ -144,6 +144,8 @@ def describe_situation(
         this_turn.append(f"- hard water where they live: {'yes' if env.hard_water else 'no'}")
     if env.humidity_level:
         this_turn.append(f"- humidity: {env.humidity_level}")
+    if env.heat_stress == "high":
+        this_turn.append("- heat: high")
     if intent:
         this_turn.append(
             f"- intent: {intent.journey_state}, feels {intent.emotional_state}, friction {intent.friction_score}"

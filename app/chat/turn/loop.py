@@ -109,7 +109,7 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
     # A curl profile value that the guest gave in a chat wins over the quiz answer.
     profile, unknown = apply_reported_facts(ctx.profile, ctx.unknown_profile_fields, history.situation)
     ctx = replace(
-        ctx, profile=profile, unknown_profile_fields=unknown,
+        ctx, profile=profile, env=history.env, unknown_profile_fields=unknown,
         shown_product_ids=set(ctx.shown_product_ids) | _shown_in_this_chat(history.situation, ctx.session_id),
     )
 
