@@ -1,4 +1,5 @@
 """Product cards: find the products that a reply names, and shape them for the website."""
+import re
 import unicodedata
 from typing import Dict, List
 
@@ -20,14 +21,22 @@ def _normalise(text: str) -> str:
     return " ".join(cleaned.split())
 
 
+def _without_size(name: str) -> str:
+    # The catalogue puts the size in brackets at the end, e.g. "(4 oz)". A reply
+    # seldom repeats it.
+    return re.sub(r"\s*\([^()]*\)$", "", name)
+
+
 def _name_variants(product: Product) -> set[str]:
-    """The reply may shorten a catalogue name, e.g. drop " by <Brand>" or a
-    leading brand. Variants under 8 characters are too generic to match on."""
-    name = _normalise(product.metadata.name)
+    """The reply may shorten a catalogue name, e.g. drop the size, " by <Brand>"
+    or a leading brand. Variants under 8 characters are too generic to match on."""
     brand = _normalise(product.metadata.brand)
-    variants = {name, name.split(" by ")[0]}
-    if brand and name.startswith(brand + " "):
-        variants.add(name[len(brand) + 1:])
+    variants = set()
+    full = _normalise(product.metadata.name)
+    for name in {full, _without_size(full)}:
+        variants |= {name, name.split(" by ")[0]}
+        if brand and name.startswith(brand + " "):
+            variants.add(name[len(brand) + 1:])
     return {v.strip() for v in variants if len(v.strip()) >= 8}
 
 

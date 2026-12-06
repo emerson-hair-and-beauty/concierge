@@ -201,16 +201,19 @@ async def stream_turn(
         except Exception as e:
             print(f"[AdvisorChat] Voice check failed for session {session_id}: {e}")
 
-    snapshot = _turn_signals(recorder)
-    if snapshot is not None:
-        try:
-            async for alert_event in stream_chat_alerts(user_id, snapshot, metadata=metadata):
-                recorder.observe(alert_event)
-                yield json.dumps(alert_event) + "\n"
-        except Exception as e:
-            print(f"[AdvisorChat] Alerts failed for session {session_id}: {e}")
-
-    save_turn_in_background(recorder.finish())
+    # The guest already has the whole reply. If they leave while the alerts run,
+    # the stream stops at a yield, and `finally` still saves the turn record.
+    try:
+        snapshot = _turn_signals(recorder)
+        if snapshot is not None:
+            try:
+                async for alert_event in stream_chat_alerts(user_id, snapshot, metadata=metadata):
+                    recorder.observe(alert_event)
+                    yield json.dumps(alert_event) + "\n"
+            except Exception as e:
+                print(f"[AdvisorChat] Alerts failed for session {session_id}: {e}")
+    finally:
+        save_turn_in_background(recorder.finish())
 
 
 # ---------------------------------------------------------------------------

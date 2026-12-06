@@ -480,6 +480,23 @@ class ProductCardTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 self.assertEqual([p.id for p in mentioned_products([treluxe], reply)], ["TRX-CS4HC-237"])
 
+    def test_a_reply_that_leaves_out_the_size_still_gets_the_card(self):
+        # Live run 20261206_172242: the reply named the definer without "(4 oz)" and got no card.
+        from app.chat.models import ProductMetadata
+        from app.chat.turn.product_cards import mentioned_products
+
+        definer = Product(
+            id="ECO-OMCD-118",
+            metadata=ProductMetadata(name="Ecoslay Orange Marmalade Curl Definer (4 oz)", brand="Ecoslay"),
+        )
+        for reply in (
+            "Ecoslay Orange Marmalade Curl Definer gives definition without the heavy seal of a butter.",
+            "Orange Marmalade Curl Definer gives definition.",
+            "Ecoslay Orange Marmalade Curl Definer (4 oz) gives definition.",
+        ):
+            with self.subTest(reply=reply):
+                self.assertEqual([p.id for p in mentioned_products([definer], reply)], ["ECO-OMCD-118"])
+
 
 class BatchTests(unittest.TestCase):
     def test_searches_next_to_each_other_run_together(self):

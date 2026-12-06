@@ -50,7 +50,7 @@ def get_sweat_level(temp_c: float, humidity: float, in_ac: bool = False) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Location parsing & weather bands
+# Location parsing
 # ---------------------------------------------------------------------------
 
 # Country names and codes that onboarding or dropdowns may store in `location`
@@ -94,20 +94,6 @@ def city_from_location(location: str | None) -> str | None:
     if not first or len(first) <= 2 or first.lower() in _COUNTRIES_WITHOUT_CITY:
         return None
     return first
-
-
-def weather_bands(weather: dict | None) -> tuple[str | None, str | None]:
-    """Map OpenWeather 24-hour peaks (`peak_humidity`, `peak_heat`) to EnvironmentalContext bands."""
-    if not weather:
-        return None, None
-    humidity = weather.get("peak_humidity")
-    heat = weather.get("peak_heat")
-    humidity_level = (
-        ("high" if humidity >= 70 else "low" if humidity < 40 else "medium")
-        if humidity is not None else None
-    )
-    heat_stress = ("high" if heat >= 35 else "low") if heat is not None else None
-    return humidity_level, heat_stress
 
 
 # ---------------------------------------------------------------------------

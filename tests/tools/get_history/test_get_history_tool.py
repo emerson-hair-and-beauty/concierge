@@ -9,11 +9,7 @@ from unittest.mock import patch
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord, TurnContext
 from app.chat.situation import read
 from app.chat.tools.get_history import tool
-from app.chat.tools.get_history.profile import (
-    build_environment_context,
-    build_profile,
-    unknown_profile_fields,
-)
+from app.chat.tools.get_history.profile import build_profile, unknown_profile_fields
 
 CTX = TurnContext(
     user_id="guest-1",
@@ -64,60 +60,3 @@ class UnknownProfileFieldsTests(unittest.TestCase):
 
     def test_an_empty_profile_is_all_unknown(self):
         self.assertEqual(unknown_profile_fields({}), {"texture_type", "porosity", "density"})
-
-
-class WeatherHistoryTests(unittest.TestCase):
-    def _run_with_env(self, env, weather_fn):
-        ctx = TurnContext(
-            user_id="guest-1",
-            session_id="s1",
-            messages=CTX.messages,
-            profile=CTX.profile,
-            env=env,
-        )
-        with patch.object(read, "get_logged_signals", return_value=[]), \
-             patch.object(read, "get_session_decision_states", return_value=set()), \
-             patch.object(read, "get_active_records", return_value=[]), \
-             patch.object(tool, "get_city_environmental_data", weather_fn):
-            return asyncio.run(tool.run(tool.Input(), ctx))
-
-    def test_country_only_location_skips_weather_lookup(self):
-        calls = []
-
-        async def fake_weather(city, attribute="all"):
-            calls.append(city)
-            return {"peak_humidity": 80, "peak_heat": 40}
-
-        env = build_environment_context({"location": "United Arab Emirates"})
-        self.assertIsNone(env.city)
-        self.assertTrue(env.hard_water)
-        out = self._run_with_env(env, fake_weather)
-        self.assertEqual(calls, [])
-        self.assertIsNone(out.env.humidity_level)
-
-    def test_city_location_fetches_weather_and_sets_humidity_and_heat_bands(self):
-        calls = []
-
-        async def fake_weather(city, attribute="all"):
-            calls.append(city)
-            return {"peak_humidity": 78, "peak_heat": 38.0}
-
-        env = build_environment_context({"location": "Dubai, UAE"})
-        self.assertEqual(env.city, "Dubai")
-        self.assertTrue(env.hard_water)
-        out = self._run_with_env(env, fake_weather)
-        self.assertEqual(calls, ["Dubai"])
-        self.assertEqual(out.env.humidity_level, "high")
-        self.assertEqual(out.env.heat_stress, "high")
-        self.assertIn("- humidity: high", out.situation_text)
-        self.assertIn("- heat: high", out.situation_text)
-
-    def test_weather_failure_keeps_turn_running_with_existing_env(self):
-        async def broken_weather(city, attribute="all"):
-            raise RuntimeError("OpenWeather down")
-
-        env = build_environment_context({"location": "Dubai, UAE"})
-        out = self._run_with_env(env, broken_weather)
-        self.assertEqual(out.env.city, "Dubai")
-        self.assertTrue(out.env.hard_water)
-        self.assertIsNone(out.env.humidity_level)

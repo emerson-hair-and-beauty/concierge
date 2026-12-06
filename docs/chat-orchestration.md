@@ -51,7 +51,8 @@ See [`decision-state-and-tone.md`](decision-state-and-tone.md),
 The harness (`app/chat/turn/harness.py`, `stream_turn`) runs the deterministic
 voice word checks (`app/core/voice_check.py`) on every final reply and runs
 `app/tracking/alerts/chat_alerts.py` for both engines after each turn's signals
-are known.
+are known. The chat alerts do not look up the weather. The chat does not look up
+the weather at any step.
 
 ## The quiz-based routine generator
 

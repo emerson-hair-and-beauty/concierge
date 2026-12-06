@@ -42,6 +42,7 @@ The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
 - **Alerts** — turn signals plus weather into proactive prompts. The daily
   cron runs the rules through `POST /api/scenarios/run`, and the chat harness
   runs `app/tracking/alerts/chat_alerts.py` after each turn's signals are known.
+  Only the daily run uses the weather. The chat alerts do not look it up.
   Documented in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Tone checks** — the word checks (`app/core/voice_check.py`, re-exported by
   `scripts/review/tone_rules.py`) run on every live reply in `harness.stream_turn`

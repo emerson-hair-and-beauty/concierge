@@ -7,7 +7,7 @@ Run from the project root: python -m pytest tests/test_hard_water.py
 """
 import unittest
 
-from app.core.environment import city_from_location, get_water_hardness, weather_bands
+from app.core.environment import city_from_location, get_water_hardness
 
 # (country, has_filtration, expected, description)
 CASES = [
@@ -33,7 +33,7 @@ class HardWaterTests(unittest.TestCase):
                 self.assertEqual(get_water_hardness(country, has_filtration=filtration), expected)
 
 
-class LocationAndWeatherBandTests(unittest.TestCase):
+class LocationTests(unittest.TestCase):
     def test_city_from_location_separates_cities_from_countries(self):
         self.assertIsNone(city_from_location(None))
         self.assertIsNone(city_from_location(""))
@@ -44,9 +44,3 @@ class LocationAndWeatherBandTests(unittest.TestCase):
         self.assertEqual(city_from_location("Dubai, Dubai"), "Dubai")
         self.assertEqual(city_from_location("Ibadan, Oyo State"), "Ibadan")
         self.assertEqual(city_from_location("Sharjah"), "Sharjah")
-
-    def test_weather_bands_map_humidity_and_heat_peaks(self):
-        self.assertEqual(weather_bands(None), (None, None))
-        self.assertEqual(weather_bands({"peak_humidity": 78, "peak_heat": 38.5}), ("high", "high"))
-        self.assertEqual(weather_bands({"peak_humidity": 55, "peak_heat": 29.0}), ("medium", "low"))
-        self.assertEqual(weather_bands({"peak_humidity": 25, "peak_heat": 35.0}), ("low", "high"))

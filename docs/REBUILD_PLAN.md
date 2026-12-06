@@ -360,7 +360,7 @@ The first column is the step in your list.
 
 | Step | Tool | What it does | Comes from | Who calls it | Model or code inside |
 |---|---|---|---|---|---|
-| 1 | `get_history` | Loads the situation of the guest: the active records, the open guesses, and the past advice. The harness loads the last 10 messages and the curl profile before the turn starts, because it also saves the messages. | `app/chat/situation/read.py`, `get_history/profile.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads, one weather call) |
+| 1 | `get_history` | Loads the situation of the guest: the active records, the open guesses, and the past advice. The harness loads the last 10 messages and the curl profile before the turn starts, because it also saves the messages. | `app/chat/situation/read.py`, `get_history/profile.py`, `app/core/environment.py` | Code, before the loop. The model does not see this tool. | Code (database reads) |
 | 2 | `detect_signals` | Runs the signal detector and the intent detector at the same time. The signal detector also gets the current situation. It returns each label with a quote, and each label that the guest corrected. | `signal_detector.py`, `intent_detector.py` | Code, on every turn (D1) | Model (`gpt-4.1-mini`) |
 | 3 | `generate_thesis` | The thesis step of today. | `thesis_reasoner.py` | `fixed_plan.py` only. In the loop, the model makes the guess itself. | Model (`o3`, low effort) |
 | 3 | `retrieve_evidence` | Takes the question to settle and up to 3 guesses. A reader model opens and reads the Emerson blog posts that bear on them, until no other post can add evidence. Returns findings, each with the post's exact words, its id, its link and its date. | New. Data: `data/simasia/emerson_blog_corpus.txt` (`app/chat/knowledge/blog.py`) | The model, when it wants them | Model (`gpt-4.1-mini`, a small loop of its own; no embedding) |
@@ -376,13 +376,14 @@ It stays inside `search_products`.
 seconds. Code calls a tool when the tool must run on every turn, or when the tool
 has no choice to make. The model calls a tool only when there is a real choice.
 
-**The weather.** `user_metadata.location` holds either a country
-(`"United Arab Emirates"`) or a city with region/country (`"Dubai, UAE"`,
-`"Dubai, Dubai"`, `"Ibadan, Oyo State"`). `city_from_location()` in
-`app/core/environment.py` extracts the city when one is present (and skips
-country-only strings), and `get_history` maps the 24-hour forecast peaks to
-`humidity_level` (`< 40` low, `40–69` medium, `>= 70` high) and `heat_stress`
-(`< 35` low, `>= 35` high).
+**The weather.** The chat does not look up the weather. `user_metadata.location`
+holds either a country (`"United Arab Emirates"`) or a city with region/country
+(`"Dubai, UAE"`, `"Dubai, Dubai"`, `"Ibadan, Oyo State"`). The hard water check
+reads both forms. The weather service (`app/core/environment.py`) looks up a
+city only: `city_from_location()` returns no city for a country alone. Phase 1
+and the daily alerts still use the weather service. A weather lookup in
+`get_history` was built and removed on 6 December 2026 (phase 4b, step 8).
+Mrs Eve decides if it comes back, and with which rule.
 
 ### 4.5 The harness: what code always does
 
@@ -792,7 +793,7 @@ app/
       decision_states.py     one entry per decision state: notes, cause, check_before, search words
     tools/
       registry.py            tool name -> schema, run function, who can call it
-      get_history/           chat, curl profile, environment, weather, situation
+      get_history/           chat, curl profile, environment, situation
       detect_signals/        signal_detector.py + intent_detector.py
       generate_thesis/       thesis_reasoner.py (fixed_plan.py only)
       retrieve_evidence/     question + guesses -> a reader reads the blog -> findings
@@ -1434,15 +1435,24 @@ still uses the fixed plan.
 - Step 5, built on 6 December 2026: `harness.stream_turn` connects
   `app/tracking/alerts/chat_alerts.py` for both engines (`fixed` and `loop`),
   streaming any new `alert` events after the reply and recording them on the
-  turn record without ever blocking or failing the reply.
-- Step 8, built on 6 December 2026: checked `user_metadata.location` in
-  Supabase. Rows store either a country (`"United Arab Emirates"`) or a city
-  with region/country (`"Dubai, UAE"`, `"Dubai, Dubai"`, `"Ibadan, Oyo State"`).
-  `city_from_location()` extracts the city only when one is present (and
-  `get_water_hardness()` now also resolves `"City, Country"` strings), while
-  `get_history` fetches the 24-hour weather forecast concurrently with the
-  Supabase reads (bounded by `WEATHER_TIMEOUT_SECONDS`) and maps `peak_humidity`
-  and `peak_heat` onto `EnvironmentalContext` for both engines.
+  turn record without ever blocking or failing the reply. The chat alerts do
+  not look up the weather, so no weather alert comes from a chat turn. The turn
+  record saves even when the guest leaves while the alerts run.
+- Step 8, built and removed on 6 December 2026: `user_metadata.location` in
+  Supabase holds either a country (`"United Arab Emirates"`) or a city with
+  region/country (`"Dubai, UAE"`, `"Dubai, Dubai"`, `"Ibadan, Oyo State"`).
+  Two parts stay: `get_water_hardness()` reads `"City, Country"` strings (so
+  `"Dubai, UAE"` is hard water, not unknown), and the weather service looks up
+  a city only (`city_from_location()`). The weather lookup in `get_history`
+  was removed the same day, for three reasons:
+  - The rule called humidity "high" at a 24-hour peak of 70% or more. That is
+    true on most days in Dubai, so most guests got climate advice first.
+  - It changed the advice of the fixed plan (the live site) before phase 5.
+  - The quiz answer about humidity (`humidity_response`) already gives the
+    engine the guest's own experience.
+  Mrs Eve decides if the weather comes back, and with which rule.
+- Product cards, 6 December 2026: a reply that leaves out the size of a
+  product, for example "(4 oz)", still gets the card of that product.
 - Word checks on the final reply (section 4.5), built on 6 December 2026:
   moved the deterministic word-list check logic into `app/core/voice_check.py`
   (re-exported by `scripts/review/tone_rules.py` so `app/` never imports from

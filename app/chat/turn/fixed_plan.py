@@ -11,7 +11,6 @@ the events are the same as before the rebuild.
 """
 import asyncio
 import json
-from dataclasses import replace
 from typing import Any, AsyncGenerator
 
 from app.chat.models import SIGNAL_NAMES, SessionSignal, TurnContext
@@ -43,7 +42,6 @@ async def run_fixed_plan(ctx: TurnContext, recorder=None) -> AsyncGenerator[str,
     history_task = asyncio.create_task(get_history.run(get_history.Input(), ctx))
     detection = await detect_signals.run(detect_signals.Input(), ctx)
     history = await history_task
-    ctx = replace(ctx, env=history.env)
     signal_snapshot = await harness.remember_signals(
         ctx.user_id, ctx.session_id, detection.signals, history.prior_signals,
     )
