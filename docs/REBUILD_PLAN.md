@@ -1499,6 +1499,28 @@ Still to come in phase 4b:
 
 **Done when:** the switch criteria pass, and you approve the switch.
 
+Progress:
+
+- `scripts/replay/compare_engines.py`, built on 6 December 2026 (offline, with
+  fake engines in `tests/replay/test_compare_engines.py`; no live run yet).
+  It runs each scenario through both engines, 3 times by default, with the
+  engines taking turns. Each run is a new chat with its own memory. A
+  focus-group case is a chat of two turns (its `follow_up` message is the
+  second turn). It writes `data/comparisons/<time>/report.md`: the five switch
+  criteria, the measures of the table above, the guard blocks, the model calls,
+  and the focus-group replies to read. `--judge` adds the tone judge (paid).
+  `--dry-run` lists the chats and calls no model.
+- To support it, the loop's turn record now gives the decision state (as the
+  fixed plan's does), a guard block gives the guard's reason, and
+  `turn_runner.run_turn` takes the engine.
+- Not in it yet: the real focus-group chats from Supabase
+  (`replay_sessions.py` replays them through the fixed plan only), and the blind
+  review page. `build_blind_review.py` shows one "What we decided" line for each
+  question, but the two engines can decide differently, so the page needs a
+  change first.
+- The case `fg_clarified_last_week` counts `reset_first` as wrong. If Mrs Eve
+  says that a chelating wash is right for Dubai tap water, that case must change.
+
 ### Phase 6: remove the old surfaces and update the docs
 
 1. The `/api/chat` and `/api/web` routes are already deleted (commit

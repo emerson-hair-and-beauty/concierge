@@ -1,12 +1,14 @@
-"""Send one guest turn through the fixed plan and record it, with no Supabase writes.
+"""Send one guest turn through an engine and record it, with no Supabase writes.
 
-replay_sessions.py (real chats) and run_scenarios.py (the scenario set) both
-use it. The fixed plan normally saves the signals, the decision states and the
-thesis answers to Supabase, so that the next turn can read them. MemoryStore
-keeps them in memory instead.
+replay_sessions.py (real chats), run_scenarios.py (the scenario set) and
+compare_engines.py (both engines on the scenario set) use it. The engines
+normally save the signals, the decision states, the thesis answers and the
+situation records to Supabase, so that the next turn can read them.
+MemoryStore keeps them in memory instead.
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import io
 import json
@@ -16,8 +18,8 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 from app.chat.models import SIGNAL_NAMES, EnvironmentalContext, ProfileState, SituationRecord, TurnContext
+from app.chat.route import ENGINES
 from app.chat.situation import read, write
-from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.turn_record import TurnRecorder
 from app.core.behaviour.limits import CHAT_HISTORY
 
@@ -110,15 +112,19 @@ async def run_turn(
     profile: ProfileState,
     env: EnvironmentalContext,
     shown: set[str],
+    engine: str = "fixed",
+    store: MemoryStore | None = None,
 ) -> tuple[dict, str]:
-    """Send one turn through the fixed plan. Return the turn record and the reply text.
+    """Send one turn through an engine ("fixed" or "loop"). Return the turn record and the reply text.
 
     Call it inside MemoryStore().in_place_of_supabase(). `shown` collects the
     product ids that the turn shows, so a later turn of the same chat prefers
-    new products, as live. Run the turns one at a time: the fixed plan prints a
-    lot, and the stdout swap that hides it is not safe for parallel tasks.
+    new products, as live. Give `store` when the chat has more turns: it keeps
+    the status of each turn, for the question count of the loop. Run the turns
+    one at a time: the engines print a lot, and the stdout swap that hides it is
+    not safe for parallel tasks.
     """
-    recorder = TurnRecorder(user_id, session_id)
+    recorder = TurnRecorder(user_id, session_id, engine=engine)
     reply = ""
     # A separate id keeps the in-memory pending question of a replay apart from
     # the session it copies.
@@ -127,7 +133,7 @@ async def run_turn(
         with contextlib.redirect_stdout(io.StringIO()):
             ctx = TurnContext(user_id, replay_id, messages, profile, env, shown_product_ids=shown,
                               execution_id=recorder.execution_id)
-            async for line in run_fixed_plan(ctx, recorder):
+            async for line in ENGINES[engine](ctx, recorder):
                 event = json.loads(line)
                 recorder.observe(event)
                 if event.get("type") == "content":
@@ -136,9 +142,15 @@ async def run_turn(
                     reply = event["content"].get("question", "")
                 elif event.get("type") == "products":
                     shown.update(p["id"] for p in event.get("content", []) if p.get("id"))
+            # The harness saves in the background. The next turn must read those saves.
+            await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()],
+                                 return_exceptions=True)
     except Exception as exc:  # noqa: BLE001 - one failed turn must not stop the replay
         recorder.observe({"type": "error", "content": f"{type(exc).__name__}: {exc}"})
-    return recorder.finish(), reply
+    record = recorder.finish()
+    if store is not None:
+        store.record_turn(replay_id, record["status"])
+    return record, reply
 
 
 def decision_state(record: dict) -> str | None:

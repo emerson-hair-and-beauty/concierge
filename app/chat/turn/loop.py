@@ -324,5 +324,9 @@ async def run_loop(ctx: TurnContext, recorder=None) -> AsyncGenerator[str, None]
             yield line
         return
 
+    if recorder and turn.strategy:
+        # The fixed plan notes its strategy too, so a record of either engine
+        # gives the decision state of the turn.
+        recorder.note("build_strategy", turn.strategy.model_dump())
     async for line in _finish(turn.reply, turn):
         yield line

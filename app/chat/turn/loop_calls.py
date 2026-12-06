@@ -330,9 +330,15 @@ async def run_call(name: str, arguments: str, turn: LoopTurn) -> CallResult:
 
 
 async def run_call_with_trace(name: str, arguments: str, turn: LoopTurn) -> CallResult:
-    """run_call(), with one trace event for the call: the name, the time and the status."""
+    """run_call(), with one trace event for the call: the name, the time and the status.
+
+    A blocked call also gives the guard's reason, so the turn record shows which
+    guard blocked the model's pick.
+    """
     started = time.monotonic()
     result = await run_call(name, arguments, turn)
     trace = {"tool": name, "ms": int((time.monotonic() - started) * 1000), "status": result.status}
+    if result.status == "blocked":
+        trace["blocked_by"] = result.observation.get("blocked_by")
     result.events.append(event("trace", trace))
     return result

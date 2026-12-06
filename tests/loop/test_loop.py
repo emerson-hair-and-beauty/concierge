@@ -245,6 +245,10 @@ class AdviceTurnTests(unittest.TestCase):
         self.assertEqual([n["tool"] for n in notes(self.result, "tool_call")],
                          ["build_strategy", "search_products", "compose_response"])
 
+    def test_the_turn_record_has_the_decision_state(self):
+        # As in the fixed plan, so scripts/replay/compare_engines.py reads both engines the same way.
+        self.assertEqual([n["decision_state"] for n in notes(self.result, "build_strategy")], ["reset_first"])
+
     def test_each_search_looks_only_in_its_step(self):
         # reset_first has first choices, so each step makes two searches: all products, and first choices.
         filters = [s["filter"] for s in self.result["searches"]]
@@ -281,6 +285,8 @@ class AskTurnTests(unittest.TestCase):
         self.assertEqual(len(records(result, "hypothesis")), 1)
         self.assertEqual(records(result, "advice"), [])
         self.assertNotIn("decision_state_events", [w[0] for w in result["db"].writes])
+        # The model chose no strategy, so the record has no decision state.
+        self.assertEqual(notes(result, "build_strategy"), [])
 
     def test_a_third_question_in_a_row_is_refused(self):
         asked = {"executions": [{"status": "clarification"}, {"status": "clarification"}]}
@@ -314,6 +320,11 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(second["decision_state"], engine_pick)
         strategy = next(e["content"] for e in result["events"] if e["type"] == "strategy")
         self.assertEqual(strategy["decision_state"], engine_pick)
+        # The turn record keeps which guard blocked each pick.
+        blocked = [n for n in notes(result, "tool_call") if n["status"] == "blocked"]
+        self.assertEqual(len(blocked), 2)
+        self.assertTrue(all(n["blocked_by"].startswith("A reset needs residue") for n in blocked))
+        self.assertEqual([n["decision_state"] for n in notes(result, "build_strategy")], [engine_pick])
 
 
 class BadCallTests(unittest.TestCase):

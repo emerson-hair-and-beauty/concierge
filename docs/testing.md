@@ -125,6 +125,10 @@ Supabase. They save their output in `data/baselines/`, which git ignores.
 - `scripts/replay/run_scenarios.py` runs the scenario set
   (`scripts/replay/scenarios.py`) three times. It records the decision state,
   the reply, the products, and the time of each turn.
+- `scripts/replay/compare_engines.py` (phase 5) runs the scenario set through
+  both engines, the fixed plan and the loop, and writes a report against the
+  switch criteria to `data/comparisons/`, which git ignores. It calls the real
+  models and costs money. Run it with `--dry-run` first.
 - `scripts/replay/check_situation.py` (phase 4a) runs the scenario set through
   `get_history` and `detect_signals`. It compares the labels with the baseline,
   and it fills the situation records in memory. It calls the signal detector and

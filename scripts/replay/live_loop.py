@@ -42,15 +42,6 @@ from scripts.replay.turn_runner import MemoryStore  # noqa: E402
 
 RUNS = ROOT / "data" / "loop_runs"
 
-# The guest's second message in each case. It gives the facts that a good first
-# turn asks for, so the second turn shows how the loop uses its memory.
-FOLLOW_UPS = {
-    "fg_low_porosity_buildup": "I use shea butter and a thick cream every wash day. I have never used a clarifying shampoo.",
-    "fg_clarified_last_week": "I used the clarifying shampoo last Sunday. I live in Dubai and I wash with the tap water.",
-    "fg_full_routine": "My hair gets dry and frizzy, and my curls drop by the afternoon.",
-}
-
-
 def _say(text: str) -> None:
     """Progress for the terminal. The app's own prints go to console.log."""
     print(text, file=sys.__stdout__, flush=True)
@@ -92,7 +83,7 @@ async def run(run_dir: Path) -> List[Dict]:
         for case in FOCUS_GROUP_CASES:
             session_id = f"live-{case['name']}-{run_dir.name}"
             history, shown = list(case["history"]), set()
-            for number, message in enumerate([case["message"], FOLLOW_UPS[case["name"]]], start=1):
+            for number, message in enumerate([case["message"], case["follow_up"]], start=1):
                 messages = history + [{"role": "user", "content": message}]
                 _say(f"{case['name']}, turn {number}: running...")
                 first_call = _lines(log)
@@ -272,7 +263,7 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="list the turns; no model calls")
     if parser.parse_args().dry_run:
         for case in FOCUS_GROUP_CASES:
-            print(f"{case['name']}:\n  turn 1: {case['message']}\n  turn 2: {FOLLOW_UPS[case['name']]}")
+            print(f"{case['name']}:\n  turn 1: {case['message']}\n  turn 2: {case['follow_up']}")
         print("No model calls were made.")
         return
     run_dir = RUNS / datetime.now().strftime("%Y%m%d_%H%M%S")

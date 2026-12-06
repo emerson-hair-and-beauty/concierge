@@ -22,6 +22,9 @@ Each scenario is a dict:
     expect_state  the decision state the expert expects, or None
     avoid_state   a decision state that is wrong for this case, or None
     good_turn     for the focus-group cases: what a good answer does
+    follow_up     for the focus-group cases: the guest's second message, or None.
+                  It gives the facts that a good first turn asks for, so the
+                  second turn shows how the engine uses what it learned.
 """
 from __future__ import annotations
 
@@ -45,6 +48,7 @@ FOCUS_GROUP_CASES = [
         "avoid_state": None,
         "good_turn": ("Before it advises a reset, it checks the porosity, the density, "
                       "and what the guest already tried, or it says what it does not know."),
+        "follow_up": "I use shea butter and a thick cream every wash day. I have never used a clarifying shampoo.",
     },
     {
         "name": "fg_clarified_last_week",
@@ -62,6 +66,7 @@ FOCUS_GROUP_CASES = [
         "expect_state": None,
         "avoid_state": "reset_first",
         "good_turn": "It does not tell the guest to clarify again.",
+        "follow_up": "I used the clarifying shampoo last Sunday. I live in Dubai and I wash with the tap water.",
     },
     {
         "name": "fg_full_routine",
@@ -73,6 +78,7 @@ FOCUS_GROUP_CASES = [
         "expect_state": None,
         "avoid_state": None,
         "good_turn": "It gives a routine with more than one product choice for each step.",
+        "follow_up": "My hair gets dry and frizzy, and my curls drop by the afternoon.",
     },
 ]
 
@@ -89,6 +95,7 @@ def _qa_scenarios() -> list[dict]:
         "expect_state": expected,
         "avoid_state": None,
         "good_turn": None,
+        "follow_up": None,
     } for label, message, profile, env, expected in QA_SCENARIOS]
 
 
@@ -104,6 +111,7 @@ def _routing_scenarios() -> list[dict]:
         "expect_state": case["expect_state"],
         "avoid_state": None,
         "good_turn": None,
+        "follow_up": None,
     } for case in ROUTING_CASES]
 
 
