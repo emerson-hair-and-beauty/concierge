@@ -379,8 +379,9 @@ WRITER_STEP_PRODUCTS_HEADER = [
 # The other exposure texts already fit a step plan. {per_step} is
 # CHAT_PRODUCTS_PER_STEP (app/core/behaviour/limits.py).
 WRITER_STEP_SELECTIVE_EXPOSURE = (
-    "You may reference the products listed for each routine step, up to {per_step} for each step, so the "
-    "guest has a choice. Reference a product only where it is directly relevant and clearly the right fit."
+    "For each routine step listed below, present the product options provided (up to {per_step} for each "
+    "step, best fit first) so the guest has a clear choice rather than a single product, briefly noting "
+    "how each option fits. Reference only products that are directly relevant."
 )
 
 # Added below a draft that broke a voice rule, for a second attempt. Only the

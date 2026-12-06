@@ -1,11 +1,23 @@
 """Product cards: find the products that a reply names, and shape them for the website."""
+import unicodedata
 from typing import Dict, List
 
 from app.chat.models import Product
 
 
 def _normalise(text: str) -> str:
-    return " ".join(text.lower().replace("’", "'").split())
+    # Strip combining marks (so NFC "Crème", NFD "Crème", and plain "Creme"
+    # all match) as well as trademark marks and curly apostrophes.
+    decomposed = unicodedata.normalize("NFD", text)
+    stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    cleaned = (
+        stripped.lower()
+        .replace("’", "'")
+        .replace("‘", "'")
+        .replace("™", "")
+        .replace("®", "")
+    )
+    return " ".join(cleaned.split())
 
 
 def _name_variants(product: Product) -> set[str]:

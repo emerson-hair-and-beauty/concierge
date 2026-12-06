@@ -168,18 +168,20 @@ class AdviceTurnTests(unittest.TestCase):
         )
         cls.result = run([
             [call("build_strategy", decision_state="reset_first")],
-            [call("search_products", step="clarify", need="lift the residue"),
-             call("search_products", step="light_styler", need="light hold")],
+            [call("search_products", steps=[
+                {"step": "clarify", "need": "lift the residue"},
+                {"step": "light_styler", "need": "light hold"},
+            ])],
             [call("compose_response", **reply)],
         ])
 
     def test_the_events_come_in_order(self):
         kinds = types(self.result)
-        self.assertEqual(kinds[:8], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace", "trace"])
-        self.assertEqual(kinds[8:11], ["trace", "thesis", "status"])
+        self.assertEqual(kinds[:7], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace"])
+        self.assertEqual(kinds[7:10], ["trace", "thesis", "status"])
         self.assertEqual(kinds[-3:], ["content", "token_usage", "products"])
         self.assertEqual(traces(self.result), [
-            ("build_strategy", "ok"), ("search_products", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
+            ("build_strategy", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
         ])
         strategy = next(e["content"] for e in self.result["events"] if e["type"] == "strategy")
         self.assertEqual(strategy["decision_state"], "reset_first")
@@ -241,7 +243,7 @@ class AdviceTurnTests(unittest.TestCase):
         self.assertEqual(notes(self.result, "engine_pick"), ["reset_first"])
         self.assertEqual(len(notes(self.result, "loop_model")), 3)
         self.assertEqual([n["tool"] for n in notes(self.result, "tool_call")],
-                         ["build_strategy", "search_products", "search_products", "compose_response"])
+                         ["build_strategy", "search_products", "compose_response"])
 
     def test_each_search_looks_only_in_its_step(self):
         # reset_first has first choices, so each step makes two searches: all products, and first choices.
@@ -255,7 +257,8 @@ class AdviceTurnTests(unittest.TestCase):
 
     def test_the_model_reads_each_step_with_its_first_choices(self):
         observations = [json.loads(m["content"]) for m in self.result["seen"][2] if m["role"] == "tool"]
-        searches = {o["step"]: o["products"] for o in observations if "step" in o}
+        search_obs = next(o for o in observations if "steps" in o)
+        searches = {s["step"]: s["products"] for s in search_obs["steps"]}
         self.assertEqual([(p["id"], p["first_choice"]) for p in searches["clarify"]], [("p-detox", True)])
         self.assertEqual([(p["id"], p["first_choice"]) for p in searches["light_styler"]], [("p-gel", False)])
 
@@ -436,14 +439,46 @@ class ProductGroupTests(unittest.TestCase):
             tone_profile="expert_calm", ask_strategy="no_question", readiness_band="medium", readiness_score=3)
         turn.strategy = turn.strategy.model_copy(update={"routine_constraints": turn.strategy.routine_constraints.model_copy(
             update={"forbidden_steps": ["style"]})})
-        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"step": "style"}), turn))
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"steps": [{"step": "style"}]}), turn))
         self.assertEqual(result.status, "refused")
         self.assertIn("leave out 'style'", result.observation["error"])
 
     def test_a_step_without_products_is_not_a_search(self):
         turn = self._turn({})
-        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"step": "stretch_or_elongate"}), turn))
+        result = asyncio.run(loop_calls.run_call(
+            "search_products", json.dumps({"steps": [{"step": "stretch_or_elongate"}]}), turn,
+        ))
         self.assertEqual(result.status, "error")
+
+    def test_more_than_three_steps_in_one_search_is_rejected(self):
+        turn = self._turn({})
+        four = [{"step": s} for s in ("cleanse", "condition", "moisturise", "style")]
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"steps": four}), turn))
+        self.assertEqual(result.status, "error")
+        self.assertIn("at most 3", result.observation["error"])
+
+
+class ProductCardTests(unittest.TestCase):
+    def test_unicode_accents_and_trademark_marks_still_match_product_cards(self):
+        from app.chat.models import ProductMetadata
+        from app.chat.turn.product_cards import mentioned_products
+
+        # Catalogue stores "Cre\u0300me" (decomposed NFD accent) with a trademark symbol.
+        treluxe = Product(
+            id="TRX-CS4HC-237",
+            metadata=ProductMetadata(
+                name="TréLuxe Curl Supreme™ 4-in-1 Hydrating Cre\u0300me",
+                brand="TréLuxe",
+            ),
+        )
+        # Reply uses composed NFC "Crème", or omits accents / trademark symbol.
+        for reply in (
+            "Reach for TréLuxe Curl Supreme™ 4-in-1 Hydrating Crème for soft definition.",
+            "Reach for Treluxe Curl Supreme 4-in-1 Hydrating Creme for soft definition.",
+            "Try Curl Supreme 4-in-1 Hydrating Crème on wet hair.",
+        ):
+            with self.subTest(reply=reply):
+                self.assertEqual([p.id for p in mentioned_products([treluxe], reply)], ["TRX-CS4HC-237"])
 
 
 class BatchTests(unittest.TestCase):

@@ -45,12 +45,15 @@ not about their hair (the store, delivery, a price).
 5. To advise:
    a. Call build_strategy with the decision state of the guess that you act on. Mrs \
 Eve's guards check it. If a guard blocks it, read the reason and pick again.
-   b. Unless the delivery plan hides products, call search_products once for each \
-routine step that needs a product, all at the same time. The routine rules of \
-build_strategy name the steps. Tell each search what the guest needs from that step.
-   c. Call compose_response with mode "advise", the handover, and the ids of the \
-products that you chose: for each step, the choices that fit, up to {products_per_step}, \
-best first. Put the blog findings that you use in the handover references.
+   b. Unless the delivery plan hides products, call search_products once with all the \
+routine steps that need a product (up to {max_product_steps} steps in one call). The \
+routine rules of build_strategy name the steps. For each step, state what the guest \
+needs from it in a few words.
+   c. Call compose_response with mode "advise", the handover, and product_ids. For each \
+searched step, include 2 to {products_per_step} fitting product ids (best first) \
+whenever more than one fits, so the guest gets a choice at each step rather than a \
+single product. If only one product fits a step, include that one. Put the blog \
+findings that you use in the handover references.
 6. In compose_response, always give your guesses. Also give each new fact that the guest \
 told us, with their exact words: for example the products they use, their routine, or a \
 curl profile value that they correct.
@@ -102,9 +105,10 @@ LOOP_TOOL_DESCRIPTIONS = {
         "returns her routine rules and the delivery plan. If a guard blocks it, returns the reason."
     ),
     "search_products": (
-        "Find Emerson products in stock for one step of the routine that build_strategy returned. Give the "
-        "step, and what the guest needs from it in a few words. Returns the best products for that step, "
-        "each with its id, name and a short description, and if it is one of Mrs Eve's first choices."
+        "Find Emerson products in stock for the routine steps that build_strategy returned. Pass all steps "
+        "that need products together in one call (up to 3 steps), each with its step name and what the guest "
+        "needs from it in a few words. Returns the best products for each step, each with its id, name, "
+        "short description, and whether it is one of Mrs Eve's first choices."
     ),
     "compose_response": (
         "End the turn. mode 'ask': send the guest one question with tap options. mode 'advise': the "
