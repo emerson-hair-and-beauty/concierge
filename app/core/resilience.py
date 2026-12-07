@@ -1,6 +1,6 @@
 """
-Shared ledger for subsystems that are allowed to fail without taking a reply down
-with them.
+The shared failure report for subsystems that are allowed to fail without taking
+a reply down with them.
 
 Originally this covered only Supabase-backed session state (signal history,
 decision-state history): best-effort persistence for cross-turn memory, not the
@@ -9,17 +9,14 @@ stateless behaviour rather than crash the conversation. Other optional
 subsystems can report here too, which is why `subsystem` and `consequence` are
 parameters rather than baked into the message.
 
-Every degradation is logged loudly and recorded so it's visible during testing
-and demos instead of silently eating the outage — session memory loss is a real,
-user-facing capability regression (decision states repeat instead of progressing,
-signals mentioned in earlier turns are forgotten), not a cosmetic error.
+Every degradation is logged loudly, so an outage is visible in the logs instead
+of silent. Session memory loss is a real, user-facing capability regression
+(decision states repeat instead of progressing, signals mentioned in earlier
+turns are forgotten), not a cosmetic error.
 """
-from datetime import datetime, timezone
-from typing import Callable, Dict, List, TypeVar
+from typing import Callable, TypeVar
 
 T = TypeVar("T")
-
-_degraded_events: List[Dict] = []
 
 
 _SUPABASE_CONSEQUENCE = (
@@ -36,14 +33,6 @@ def record_degraded_call(
     subsystem: str = "Supabase",
     consequence: str = _SUPABASE_CONSEQUENCE,
 ) -> None:
-    event = {
-        "source": source,
-        "detail": detail,
-        "error": str(error),
-        "subsystem": subsystem,
-        "at": datetime.now(timezone.utc).isoformat(),
-    }
-    _degraded_events.append(event)
     print(
         f"\n{'=' * 70}\n"
         f"[RESILIENCE GAP] {subsystem} unreachable in {source}\n"
@@ -52,10 +41,6 @@ def record_degraded_call(
         f"  {consequence}\n"
         f"{'=' * 70}\n"
     )
-
-
-def get_degraded_events() -> List[Dict]:
-    return list(_degraded_events)
 
 
 def safe_call(fn: Callable[[], T], fallback: T, source: str, detail: str) -> T:

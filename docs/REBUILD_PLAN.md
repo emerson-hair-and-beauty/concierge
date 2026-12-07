@@ -1018,7 +1018,7 @@ Labels:
 
 | Element | Label | What happens |
 |---|---|---|
-| `scripts/dashboard.py:1-1162` | FIX | Becomes a tool bench: run one tool, or a full turn with either engine. It stops its imports of private names (`:25, :33`). |
+| `scripts/dashboard.py:1-1162` | DELETE | Deleted on 7 December 2026. It ran only the parts of the fixed plan, by hand, and it could not run the loop. `compare_engines.py` and `live_loop.py` test both engines. |
 | `scripts/enrichment/*.py` | KEEP | The Klaviyo pipeline. `detect.py` and `signal_judge.py` depend on `SIGNAL_NAMES` and the detection prompt. Keep those names stable. |
 | `debug_500_error.py`, `debug_chat_error.py`, `debug_chat_quick.py`, `list_models.py` | DELETE | One-time debug files at the repo root. |
 | `scripts/compare_chained.py`, `replay_whatsapp.py`, `pipeline_replies.py` | KEEP | Move to `scripts/eval/`. They are the models for `compare_engines.py`. |
@@ -1261,7 +1261,9 @@ has its own tests. The boundary test passes.
   baseline does not show this. `tests/turn/test_harness.py` checks it.
 - Left for later: the dashboard still reads the composer's private
   instruction tables. Their names stay private, because the prompt version
-  reads the private names, and a new name would change the version id.
+  reads the private names, and a new name would change the version id. (The
+  dashboard was deleted on 7 December 2026. Only the prompt version reads the
+  names now.)
 
 ### Phase 4a: the Situation Model (no change to replies)
 
@@ -1341,7 +1343,7 @@ step waits for you.
    city, add the weather to `get_history`, with the map to the humidity and heat
    bands.
 9. Add `CONCIERGE_ENGINE` (`fixed` by default). Add an `engine` field on the
-   request for internal testers and the dashboard.
+   request for internal testers.
 10. Write loop tests with a fake model that returns a fixed list of tool calls.
     They test the step limit, the time limit, the fallback, a bad tool call,
     the question limit, a product id that did not come from a search, an id in

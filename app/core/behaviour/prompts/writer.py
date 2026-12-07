@@ -127,10 +127,8 @@ WRITER_SHORT_STRUCTURES = {
 # about each state. Read the warning there before you edit them.
 
 # Fixed scaffold — brand voice, philosophy, reasoning, task footer.
-# Broken out as named, independently overridable blocks (see `overrides` on
-# compose_response) instead of being buried inline in WRITER_PROMPT, so
-# every part that shapes tone — not just the four per-decision knobs above —
-# can be swapped out for testing.
+# Each block has its own name, not a place inline in WRITER_PROMPT, so the
+# version stamp (scripts/review/prompt_version.py) shows which block changed.
 
 # Notes, not prose, for the same reason as the decision states below: anything
 # written as a finished sentence is liable to be quoted back at the customer.
@@ -266,17 +264,6 @@ WRITER_TASK_FOOTER = (
     "Never use internal system language: \"decision state\", \"porosity match\", the labels above.\n"
     "Sound like a person who knows this subject, not a software output."
 )
-
-# Every key here is independently overridable via `overrides` on compose_response.
-# Registered in one place so callers (e.g. the testing dashboard) can build an
-# editor for each section without the two having to be kept in sync by hand.
-WRITER_FIXED_SECTIONS = {
-    "brand_framing":             WRITER_BRAND_FRAMING,
-    "voice_block":                WRITER_VOICE_BLOCK,
-    "philosophy_block":           WRITER_PHILOSOPHY_BLOCK,
-    "diagnostic_reasoning_block": WRITER_DIAGNOSTIC_REASONING_BLOCK,
-    "task_footer":                WRITER_TASK_FOOTER,
-}
 
 # Main prompt
 WRITER_PROMPT = """\

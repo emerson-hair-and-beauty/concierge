@@ -8,7 +8,7 @@ streams the turn:
   (app/chat/turn/fixed_plan.py), or the loop (app/chat/turn/loop.py).
 
 CONCIERGE_ENGINE sets the engine, "fixed" by default. A request can ask for
-another engine, for internal testers and the dashboard.
+another engine, for internal testers.
 
 The stream sends one JSON object on each line, the same framing as
 /orchestrator/run-orchestrator.
@@ -33,7 +33,7 @@ class AdvisorChatRequest(BaseModel):
     user_id: str
     session_id: str
     message: str
-    # For internal testers and the dashboard. Empty: CONCIERGE_ENGINE decides.
+    # For internal testers. Empty: CONCIERGE_ENGINE decides.
     engine: Optional[Literal["fixed", "loop"]] = None
 
 

@@ -249,7 +249,7 @@ async def remember_signals(user_id: str, session_id: str, detected: SessionSigna
 async def process_session_signals(user_id: str, session_id: str, messages: List[Dict[str, str]]) -> Dict:
     """Detect the signals of the last messages, save the new ones, and return the snapshot.
 
-    The dashboard and the demo scripts use it. The fixed plan does the same steps
+    The demo scripts use it. The fixed plan does the same steps
     through the get_history and detect_signals tools.
     """
     # Read the signals of earlier turns while detection runs.

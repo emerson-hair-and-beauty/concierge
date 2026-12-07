@@ -31,9 +31,6 @@ The backend is a FastAPI app (`app/main.py`). It has two live surfaces:
 2. `POST /orchestrator/run-orchestrator` — not a chat turn. A one-shot
    pipeline that turns quiz answers into a routine. See
    [`docs/chat-orchestration.md`](docs/chat-orchestration.md).
-3. **The dashboard chat** (`scripts/dashboard.py`, run with `streamlit run
-   scripts/dashboard.py`) — internal tooling. It drives the same pipeline by hand,
-   with a blind A/B mode to compare tone variants.
 
 The old chats (`/api/chat` and `/api/web/chat`) were deleted on 3 December
 2026. Git history keeps them. The plan to rebuild the chat as tools is in
@@ -157,7 +154,6 @@ scripts/            tools that you run by hand
   phase1/           Phase 1 checks
   enrichment/       WhatsApp enrichment for Klaviyo
   sql/              table definitions for Supabase
-  dashboard.py      the internal test bench (streamlit)
 tests/              tests and demo scripts; tools/, turn/ and loop/ follow app/chat/ (see docs/testing.md)
 docs/               documentation, and the rebuild plan
 data/               recorded outputs and source data

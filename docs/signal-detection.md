@@ -50,7 +50,7 @@ On each turn of the fixed plan (`app/chat/turn/fixed_plan.py`):
    in a long conversation is still "on" many turns later.
 
 `process_session_signals()`, in the harness, does the same three steps in one
-call, for the dashboard and the demo scripts.
+call, for the demo scripts.
 
 If Supabase is unreachable, `get_logged_signals` and `log_new_signals`
 degrade to a no-op / all-false result via `app/core/resilience.py`'s

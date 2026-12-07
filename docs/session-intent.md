@@ -19,11 +19,10 @@ owned by decision_state, not by session_intent itself).
 On any detector exception, it returns a fixed neutral default
 (`discovering` / `low` / `unsure` / `low` / `neutral`) rather than raising.
 
-**Important:** this is not called from either customer-facing web-chat
-orchestrator. Its only caller is the `detect_signals` tool (`app/chat/tools/detect_signals/tool.py`).
-See [`decision-state-and-tone.md`](decision-state-and-tone.md) — that
-pipeline is the engine behind the dashboard's chat (mode 4 in `README.md`),
-so session intent detection does run live, just not during a real customer
-chat. It also runs in several offline scripts
+Its only caller in the app is the `detect_signals` tool
+(`app/chat/tools/detect_signals/tool.py`), so session intent detection runs on
+every turn of the customer chat, in both engines. See
+[`decision-state-and-tone.md`](decision-state-and-tone.md). It also runs in
+several offline scripts
 (`scripts/replay/replay_whatsapp.py`, `tests/chat_demo.py`,
 `tests/demo_pipeline.py`, `tests/qa_scenarios.py`).

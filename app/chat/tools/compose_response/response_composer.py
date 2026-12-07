@@ -10,16 +10,14 @@ from app.chat.models import ResponseComposerInput
 from app.core.llm import stream_text
 
 # The texts keep their old private names here. scripts/review/prompt_version.py
-# builds the version stamp of each reviewed reply from these names, and the
-# dashboard's editor reads them: a new name would change the stamp of a prompt
-# that did not change.
+# builds the version stamp of each reviewed reply from these names: a new name
+# would change the stamp of a prompt that did not change.
 from app.core.behaviour.prompts.writer import (
     WRITER_BRAND_FRAMING as _BRAND_FRAMING,
     WRITER_CTA_INSTRUCTIONS as _CTA_INSTRUCTIONS,
     WRITER_DEPTH_INSTRUCTIONS as _DEPTH_INSTRUCTIONS,
     WRITER_DIAGNOSTIC_REASONING_BLOCK as _DIAGNOSTIC_REASONING_BLOCK,
     WRITER_EXPOSURE_INSTRUCTIONS as _EXPOSURE_INSTRUCTIONS,
-    WRITER_FIXED_SECTIONS as FIXED_SECTION_DEFAULTS,
     WRITER_HANDOVER_NOTES as _HANDOVER_NOTES,
     WRITER_PHILOSOPHY_BLOCK as _PHILOSOPHY_BLOCK,
     WRITER_PROMPT as _COMPOSER_PROMPT,
@@ -97,8 +95,7 @@ def _resolve_structure(plan) -> str:
     """Pick the structure that fits the length the writer was given.
 
     At `short` the four-beat structures cannot be satisfied in 1-3 sentences, so
-    a two-beat version is used instead. The dashboard can still override this
-    entirely via `overrides["response_structure"]`.
+    a two-beat version is used instead.
     """
     if plan.response_depth == "short":
         return _SHORT_STRUCTURES.get(plan.response_mode, _SHORT_STRUCTURES["educate"])
@@ -144,28 +141,9 @@ def _exposure_instruction(composer_input: ResponseComposerInput) -> str:
 # Entry point
 # ---------------------------------------------------------------------------
 
-async def compose_response(
-    composer_input: ResponseComposerInput,
-    overrides: dict[str, str] | None = None,
-    temperature: float = WRITER_TEMPERATURE,
-    prompt_override: str | None = None,
-) -> AsyncGenerator:
-    """`overrides` may set any of: brand_framing, voice_block, philosophy_block,
-    diagnostic_reasoning_block, task_footer, tone_instruction, depth_instruction,
-    cta_instruction, exposure_instruction, response_structure. Anything omitted
-    falls back to the fixed default (scaffold sections) or the JTE-computed
-    value (the four per-decision knobs and response structure).
-
-    One generation, streamed."""
-    overrides = overrides or {}
-
-    prompt = render_response_prompt(composer_input, overrides)
-    # Test-only escape hatch: use the exact edited prompt, rather than the
-    # canonical template. Production callers do not pass this argument.
-    if prompt_override is not None:
-        prompt = prompt_override
-
-    async for chunk in stream_text(prompt, temperature=temperature):
+async def compose_response(composer_input: ResponseComposerInput) -> AsyncGenerator:
+    """Write the reply in one generation, and stream it."""
+    async for chunk in stream_text(render_response_prompt(composer_input), temperature=WRITER_TEMPERATURE):
         yield chunk
 
 
@@ -190,12 +168,8 @@ def retry_prompt(prompt: str, guidance: str) -> str:
     return WRITER_REVISION_NOTE.format(prompt=prompt, guidance=guidance)
 
 
-def render_response_prompt(
-    composer_input: ResponseComposerInput,
-    overrides: dict[str, str] | None = None,
-) -> str:
+def render_response_prompt(composer_input: ResponseComposerInput) -> str:
     """Render the exact LLM prompt without making an LLM call."""
-    overrides = overrides or {}
     profile = composer_input.profile_state
     payload = composer_input.strategy_payload
     plan = composer_input.jte_delivery_plan
@@ -205,10 +179,10 @@ def render_response_prompt(
         decision_explanation += "\n\n" + _HANDOVER_NOTES.format(handover=composer_input.handover)
 
     return _COMPOSER_PROMPT.format(
-        brand_framing=overrides.get("brand_framing", _BRAND_FRAMING),
-        voice_block=overrides.get("voice_block", _VOICE_BLOCK),
-        philosophy_block=overrides.get("philosophy_block", _PHILOSOPHY_BLOCK),
-        diagnostic_reasoning_block=overrides.get("diagnostic_reasoning_block", _DIAGNOSTIC_REASONING_BLOCK),
+        brand_framing=_BRAND_FRAMING,
+        voice_block=_VOICE_BLOCK,
+        philosophy_block=_PHILOSOPHY_BLOCK,
+        diagnostic_reasoning_block=_DIAGNOSTIC_REASONING_BLOCK,
         climate_context=_build_climate_context(composer_input),
         texture_label=profile.texture_label,
         texture_type=profile.texture_type,
@@ -221,11 +195,11 @@ def render_response_prompt(
         decision_explanation=decision_explanation,
         conversation=_build_conversation_block(composer_input.recent_messages),
         response_mode=plan.response_mode,
-        tone_instruction=overrides.get("tone_instruction", _TONE_INSTRUCTIONS.get(plan.tone_profile, "")),
-        depth_instruction=overrides.get("depth_instruction", _DEPTH_INSTRUCTIONS.get(plan.response_depth, "")),
-        cta_instruction=overrides.get("cta_instruction", _CTA_INSTRUCTIONS.get(plan.cta_pressure, "")),
-        exposure_instruction=overrides.get("exposure_instruction", _exposure_instruction(composer_input)),
-        response_structure=overrides.get("response_structure", _resolve_structure(plan)),
-        task_footer=overrides.get("task_footer", _TASK_FOOTER),
+        tone_instruction=_TONE_INSTRUCTIONS.get(plan.tone_profile, ""),
+        depth_instruction=_DEPTH_INSTRUCTIONS.get(plan.response_depth, ""),
+        cta_instruction=_CTA_INSTRUCTIONS.get(plan.cta_pressure, ""),
+        exposure_instruction=_exposure_instruction(composer_input),
+        response_structure=_resolve_structure(plan),
+        task_footer=_TASK_FOOTER,
         products_section=_build_products_section(composer_input),
     )

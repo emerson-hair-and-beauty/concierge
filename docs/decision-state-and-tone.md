@@ -3,8 +3,7 @@
 Lives in `app/chat/`, one folder for each tool in `tools/` (see
 [`chat-orchestration.md`](chat-orchestration.md)). This is the most
 sophisticated subsystem in the codebase. It serves customers through
-`POST /api/advisor/chat/stream`, and the dashboard (`streamlit run
-scripts/dashboard.py`) drives it by hand. Phase 1 plan generation
+`POST /api/advisor/chat/stream`. Phase 1 plan generation
 (`app/routine/plans/generator.py`) reuses only `build_strategy_payload`, not the full
 chain below.
 

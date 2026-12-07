@@ -12,9 +12,8 @@ back to them.
 On any failure, it falls back to a fixed, hand-written version of the same
 question covering four of the six signals, rather than raising.
 
-Its only caller is `app/chat/turn/fixed_plan.py`'s
-`ClarificationRequest` flow — the engine behind the dashboard's chat (mode
-4 in `README.md`; see
-[`decision-state-and-tone.md`](decision-state-and-tone.md)). It is working
-code with a real UI: the dashboard renders the question as a radio-button
-list. It just isn't reachable from a customer-facing route today.
+Its only caller is the old question gate in `app/chat/turn/fixed_plan.py`.
+The gate runs only when the thesis step is off (`THESIS_CLARIFY=0`), so the
+live chat does not reach it today. Phase 6 of
+[`REBUILD_PLAN.md`](REBUILD_PLAN.md) deletes it. See also
+[`decision-state-and-tone.md`](decision-state-and-tone.md).

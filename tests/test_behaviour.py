@@ -73,7 +73,6 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.chat.tools.compose_response.response_composer", "_COMPOSER_PROMPT", "WRITER_PROMPT"),
     ("app.chat.tools.compose_response.response_composer", "_VOICE_BLOCK", "WRITER_VOICE_BLOCK"),
     ("app.chat.tools.compose_response.response_composer", "_TONE_INSTRUCTIONS", "WRITER_TONE_INSTRUCTIONS"),
-    ("app.chat.tools.compose_response.response_composer", "FIXED_SECTION_DEFAULTS", "WRITER_FIXED_SECTIONS"),
     ("app.chat.tools.compose_response.response_composer", "_HANDOVER_NOTES", "WRITER_HANDOVER_NOTES"),
     ("app.routine.quiz.routine_prompt", "ROUTINE_PROMPT", "ROUTINE_PROMPT"),
     ("app.routine.quiz.create_recommendations", "QUIZ_PRODUCT_QUERY", "QUIZ_PRODUCT_QUERY"),
