@@ -1523,6 +1523,116 @@ Progress:
 - The case `fg_clarified_last_week` counts `reset_first` as wrong. If Mrs Eve
   says that a chelating wash is right for Dubai tap water, that case must change.
 
+### Phase 5b: the model picks the delivery (proposed 7 December 2026)
+
+You proposed this phase on 7 December 2026. It is not approved yet (D12).
+
+**The goal.** Today the JTE (`delivery_plan`) decides how the reply is said:
+the kind of reply, the length, the tone, the purchase push, and the product
+exposure. The JTE is a table of rules. It reads only the decision state and five
+labels from the intent detector. The loop model reads the whole chat and the
+situation, so it can judge the delivery better. In this phase, the model picks
+the delivery, and code checks the pick.
+
+**When.** This phase starts after the first full run of `compare_engines.py` in
+phase 5. That run is the baseline of the loop as it is now. If this phase comes
+first, the comparison measures a loop that changes during the test.
+
+**The steps:**
+
+1. **The model gives its delivery with `build_strategy`.** `PickArgs`
+   (`app/chat/turn/loop_calls.py`) gets five fields. Each field is a choice from
+   the values that the writer prompt already has texts for, so the writer texts
+   that Mrs Eve reviewed do not change.
+
+   | Field | Values |
+   |---|---|
+   | `response_mode` | educate, reassure, compare, convert, troubleshoot |
+   | `response_depth` | short, medium, long |
+   | `tone_profile` | expert_calm, warm_reassuring, direct_confident, simplified_supportive |
+   | `cta_pressure` | none, soft, moderate, strong |
+   | `product_exposure` | hidden, selective, routine_led, direct |
+
+   The first idea was one tool for each part of the JTE. Fields on one call
+   give the model the same choice with no extra model step. A turn that reads
+   the blog already uses 25 to 35 of its 45 seconds (section 4.6). The fields go
+   with `build_strategy`, not with `compose_response`, because the product
+   exposure decides if `search_products` runs.
+
+2. **Delivery guards (code).** A new file,
+   `app/chat/tools/delivery_plan/guards.py`, follows the pattern of
+   `app/chat/tools/build_strategy/guards.py`. A delivery guard does not block
+   the pick. Each rule names the one value that is allowed, so code sets that
+   value and tells the model why in the observation. This costs no model step.
+   The draft rules come from the JTE rules that look like expert rules. Mrs Eve
+   approves the list, as in D8:
+   - No purchase push on `reset_first` or `repair_first`: `cta_pressure` is
+     `none`.
+   - No products on `simplify_and_reduce_friction`: `product_exposure` is
+     `hidden`.
+   - A `strong` push only when the guest wants to buy (the journey is
+     `conversion_ready`).
+
+3. **The JTE stays as the reference.** Code still runs `resolve_delivery_plan`
+   on every turn:
+   - The turn record keeps the JTE's pick next to the model's pick, so the
+     comparison shows where they differ.
+   - When the model gives no delivery, the turn uses the JTE's pick.
+   - The fixed plan does not change.
+
+4. **The tone signals in the situation map.**
+   - Mood changes from turn to turn: the journey, the feeling, the friction,
+     the clarity, and the confidence. Mood stays in the "THIS TURN" section of
+     the situation text (`app/chat/situation/read.py`), and code does not save
+     it across chats. A guest who was frustrated last week can be calm today.
+     The intent detector reads the last 10 messages, so the mood of the turn
+     already covers the chat.
+   - The "THIS TURN" section shows three of the five labels today. Add
+     `intent_clarity` and `confidence_level`.
+   - The intent detector also returns the guest's words for each mood label, as
+     the signal detector does. The situation text shows the words next to the
+     label when they are in the guest's messages.
+   - Preferences last across chats, for example "keep it short", "I want a
+     simple routine", or "no more products". The model saves each one as a fact
+     with the guest's words (D10), so no new table is necessary. The loop prompt
+     names the preference fields. The situation text already shows facts under
+     "WHAT THE GUEST TOLD US".
+
+5. **Remove `ask_strategy`.** No code in either engine reads it. Remove it from
+   `JTEDeliveryPlan` (`app/chat/models.py`) and `jte.py`, and from the code that
+   prints or builds it: `scripts/replay/replay_whatsapp.py:121`,
+   `tests/demo_pipeline.py:154`,
+   `tests/loop/test_loop.py:450`, and
+   `tests/tools/compose_response/test_product_exposure.py:34`. The fixed plan's
+   `delivery_plan` event loses the field, so record
+   `tests/turn/fixed_plan_golden.json` again. Update
+   `docs/decision-state-and-tone.md:65`.
+
+6. **Measure.** Run `compare_engines.py --judge` again on the same scenario
+   set, and compare the result with the baseline. Add two measures to the
+   report: the model's delivery next to the JTE's for each turn, and how often a
+   delivery guard changed a pick.
+
+**Questions for Mrs Eve:**
+
+1. Which delivery rules are hard rules? See the draft list in step 2.
+2. When a guest says "keep it short", does that win over a path that needs a
+   long reply, for example a reset?
+3. Can a guest who is frustrated or tired ever get a purchase push?
+
+**The client side.** The stream keeps the same event types and the same order
+(section 4.7). The `delivery_plan` event keeps its fields, except
+`ask_strategy`, and it holds the final delivery after the guards. The website
+code is not in this repo. Before you remove `ask_strategy`, make sure that the
+website does not read it. The guests see the change only in the replies: the
+tone, the length, and the number of products can be different.
+
+**Done when:**
+
+- Mrs Eve approves the delivery guards.
+- The judge average of the loop is equal to or higher than the baseline run.
+- The switch criteria of section 10 still pass.
+
 ### Phase 6: remove the old surfaces and update the docs
 
 1. The `/api/chat` and `/api/web` routes are already deleted (commit
@@ -1543,6 +1653,7 @@ the code as it is.
 | The same message takes a different path on each run. The model now picks the decision state, so this can happen more often than today. | The guards stay in code. The A/B test runs each scenario three times and measures the consistency (section 10). |
 | The model guesses a wrong cause and sounds sure. | The guards block the known mistakes. The handover lists the limits, and the reply says them. Mrs Eve reviews the A/B replies blind. |
 | The reply tone gets worse. | The loop fills the same single-call prompt that won the tone tests. The judge and Mrs Eve check it. |
+| The model picks a tone or a purchase push that does not fit the guest (phase 5b). | The delivery guards set the value on the paths where it matters. The JTE's pick stays in the turn record. The tone judge and Mrs Eve compare the replies with the baseline run. |
 | The model invents a product, a source, or a fact. | The harness accepts only product ids from `search_products`, only ids in a guess that are records of the guest or posts that gave a finding on this turn, and only facts whose quote is in the chat. |
 | Text in the catalogue or the blog posts tells the model what to do. | Tool results go to the model as data, with a label. The writer already labels catalogue copy (`response_composer.py:572-578`). |
 | The blog posts name products, and some posts are old. | The harness accepts product ids only from `search_products`. Each finding keeps the post's words, its link and its date, so a reviewer can check it. |
@@ -1571,6 +1682,7 @@ the code as it is.
 | D9 | How long does "recently" last, for a clarifying wash, a chelating wash, and advice to reset? | Mrs Eve decides. Until she answers, use 14 days. Today it lasts for one chat. |
 | D10 | Can the loop model save facts that the labels miss, for example a corrected porosity or the products that the guest uses? | Yes. This gives memory between chats at no extra model call. Code keeps a fact only if its quote is in the chat, word for word, and code sets the category. So a guess cannot become a fact. |
 | D11 | Which key may read and write `situation_records`? | Decided on 4 December 2026: the secret key, as `SUPABASE_SECRET_KEY` on Render. Only the situation records use it, and the reads of the turn records (`executions`), which give the question count of the loop (phase 4b). The publishable key is visible to anyone who opens the website, so it must not read the guests' words. The session tables have the same gap today (the access fix that waits for you). |
+| D12 | Does the loop model pick the delivery (the kind of reply, the length, the tone, the purchase push, and the product exposure) in place of the JTE? | Proposed on 7 December 2026 (phase 5b). Yes, after the baseline run of phase 5. Code checks the pick with delivery guards that Mrs Eve approves, and the JTE's pick stays in the turn record. This changes the decision of 1 December that the JTE stays as code. |
 
 ---
 
