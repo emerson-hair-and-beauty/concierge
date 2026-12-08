@@ -9,12 +9,11 @@ the model with the tools.
 # reply ignored it and asked about a symptom from the curl profile, as if the
 # guest just said it (owner). The prompt allowed only problems. The section
 # WHAT A GUEST CAN COME WITH came in, with the categories of the first messages
-# of about 55 saved chats. The first sentence of a question now names the last
-# message. A worry about growth, hair loss or the scalp has no category yet:
-# it waits for Mrs Eve's rule on when to send a guest to a doctor.
-# The same day, a live test of "Recommend products for my curly hair" opened
-# with the profile goals as "You mentioned...". A question now says where an
-# older answer comes from (owner).
+# of about 55 saved chats. A worry about growth, hair loss or the scalp has no
+# category yet: it waits for Mrs Eve's rule on when to send a guest to a doctor.
+# The rule for the first sentence of a question moved to LOOP_QUESTION_FIELD the
+# same day, so it is in one place (owner). Until then, LIMITS said: "One short
+# sentence first that names what the guest said, then the question."
 LOOP_SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
 to women with curly and textured hair.
@@ -95,11 +94,8 @@ LIMITS
 - At most {max_questions} questions in a row. The turn message says how many the \
 concierge already asked. After that, advise, and say in the handover what is still not \
 known.
-- One question in a turn, about one fact. One short sentence first that names what the \
-guest said in the last message, then the question. Never open with an older answer as \
-if the guest just said it. When you use an answer from the curl profile or an earlier \
-chat, say where it comes from, for example "In your profile, you chose...". When the answer is one of a few choices, give 2 to 4 tap \
-options in everyday words. For an open question, give none.
+- One question in a turn, about one fact. When the answer is one of a few choices, give \
+2 to 4 tap options in everyday words. For an open question, give none.
 - In a question, use only the symptoms that the guest said. Never add a feeling or a \
 symptom. Never tell the guest what their hair or scalp "is". No hedge words: "maybe", \
 "might", "could", "possibly", "perhaps", "I think", "it sounds like", "it seems". No \
@@ -139,6 +135,18 @@ LOOP_MUST_ASK = (
     "Ask one question on this turn: the one fact that the answers cannot give and that "
     "changes the routine. Open with one short line that uses their answers, and say why "
     "the question matters."
+)
+
+# The description of the question in compose_response (app/chat/turn/loop_calls.py).
+# The model reads it when it writes the question, so the rule for the first
+# sentence lives only here. Until 8 December 2026 it was in loop_calls.py and
+# read: "ask: one short sentence that names what the guest said, then one
+# question." Live tests that day opened with an old answer or the profile
+# goals as "You mentioned...", as if the guest just said them (owner).
+LOOP_QUESTION_FIELD = (
+    "ask: one short sentence that names what the guest said in the last message, then one question. "
+    "An answer from the curl profile or an earlier chat says where it comes from, for example "
+    "\"In your profile, you chose...\". Never write \"You mentioned\" or \"You said\" for such an answer."
 )
 
 # What each tool does, as the loop model reads it (app/chat/turn/loop_calls.py).

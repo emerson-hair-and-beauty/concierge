@@ -48,7 +48,7 @@ from app.chat.tools.search_products import tool as search_products
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP
 from app.core.behaviour.limits import LOOP_MAX_GUARD_BLOCKS as MAX_GUARD_BLOCKS
 from app.core.behaviour.limits import MAX_QUESTIONS
-from app.core.behaviour.prompts.loop import LOOP_TOOL_DESCRIPTIONS
+from app.core.behaviour.prompts.loop import LOOP_QUESTION_FIELD, LOOP_TOOL_DESCRIPTIONS
 
 # One of Mrs Eve's decision states, as the model can name it.
 DecisionStateName = Literal[tuple(DECISION_STATES)]
@@ -85,9 +85,7 @@ class ReplyArgs(BaseModel):
     facts: List[ReportedFact] = Field(
         default=[], description="Each new fact that the guest told us, with their exact words.",
     )
-    question: Optional[str] = Field(
-        default=None, description="ask: one short sentence that names what the guest said, then one question.",
-    )
+    question: Optional[str] = Field(default=None, description=LOOP_QUESTION_FIELD)
     options: List[str] = Field(
         default=[],
         description="ask: 2 to 4 tap options when the answer is one of a few choices. Empty for an open question.",
