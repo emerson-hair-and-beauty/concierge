@@ -1529,18 +1529,24 @@ Progress:
   says that a chelating wash is right for Dubai tap water, that case must change.
 - 8 December 2026: you took the loop live before steps 1 to 3, for the January
   pop-up (D13). `CONCIERGE_ENGINE` is `loop` by default, and `fixed` on Render
-  goes back. With it came the website's intake (`app/chat/turn/intake.py`):
-  - The request takes an optional `intake` with the four chip answers. The
-    harness saves each answer as a fact (source `harness`) before the engine
-    runs, and the profile uses the curl type and the porosity.
-  - The curl chips give 2B, 3A, 3C and 4B. "Mixed" porosity uses the medium
-    rules, and the fact keeps the word "mixed". You chose these without Mrs Eve.
-  - The first reply after the chips must ask one question (code refuses an
+  goes back. With it came the website's profile builder, which replaced four
+  intake chips the same day:
+  - The builder saves the curl profile in `user_metadata`. Eight columns came
+    for it (`scripts/sql/add_profile_builder_to_user_metadata.sql`).
+  - `build_profile` reads the builder's labels. The curl patterns give 2B,
+    3A, 3C and 4B (`CURL_PATTERN_CODES`). "Mixed Porosity" stays "mixed",
+    and the rules treat it as medium. You chose these without Mrs Eve. A
+    water filter (`has_filtration`) means no hard water.
+  - The request takes an optional `intake` (`app/chat/turn/intake.py`): the
+    main concern and the products in use. The harness saves them as facts
+    (source `harness`) before the engine runs. They never change the curl
+    profile, so an "Edit profile" in `user_metadata` always wins.
+  - The first reply after the builder must ask one question (code refuses an
     advice). The chat then asks at most `INTAKE_MAX_QUESTIONS` (1) in a row.
   - The app connects to Pinecone at startup (`catalogue.warm_up`), so the first
     guest does not wait 17 seconds.
   - Not done yet: the short, routine-first reply, and no blog reading on the
-    first advice after the chips. Steps 1 to 3 still apply.
+    first advice after the builder. Steps 1 to 3 still apply.
 
 ### Phase 5b: the model picks the delivery (proposed 7 December 2026)
 

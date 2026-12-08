@@ -86,7 +86,7 @@ THE LABELS THAT THE CODE DETECTS
 # The message for one turn: the situation, the question count, and the chat.
 # A rule for this turn goes in at {turn_rule}: LOOP_MUST_ADVISE when the
 # concierge already asked the most questions in a row, or LOOP_MUST_ASK on the
-# first reply after the intake chips. The slot was {must_advise} until
+# first reply after the profile builder. The slot was {must_advise} until
 # 8 December 2026; the text of the other turns did not change.
 LOOP_TURN_MESSAGE = (
     "THE SITUATION OF THIS GUEST\n{situation}\n\n"
@@ -94,13 +94,16 @@ LOOP_TURN_MESSAGE = (
     "THE CHAT (oldest first; the last message is new)\n{chat}"
 )
 LOOP_MUST_ADVISE = " Advise on this turn."
-# The first reply after the intake chips (app/chat/turn/intake.py). A live reply
-# that advised at once felt like a form, not an expert (owner, 8 December 2026).
+# The first reply after the profile builder (app/chat/turn/intake.py). A live
+# reply that advised at once felt like a form, not an expert (owner, 8 December
+# 2026). The same day, the builder replaced the four intake chips, and the text
+# changed from "the intake chips" to "the profile builder".
 LOOP_MUST_ASK = (
-    " The guest just answered the intake chips. Their answers are in WHAT THE GUEST TOLD US, "
-    "so never ask for them again. Ask one question on this turn: the one fact that the "
-    "answers cannot give and that changes the routine. Open with one short line that uses "
-    "their answers, and say why the question matters."
+    " The guest just finished the profile builder. Their answers are in the curl profile, "
+    "in WHAT THE GUEST TOLD US, and in their first message, so never ask for them again. "
+    "Ask one question on this turn: the one fact that the answers cannot give and that "
+    "changes the routine. Open with one short line that uses their answers, and say why "
+    "the question matters."
 )
 
 # What each tool does, as the loop model reads it (app/chat/turn/loop_calls.py).

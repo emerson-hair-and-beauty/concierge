@@ -20,7 +20,6 @@ import asyncio
 import json
 import traceback
 from collections import defaultdict
-from dataclasses import replace
 from typing import AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import (
@@ -37,12 +36,7 @@ from app.chat.situation import read, write
 from app.chat.tools.detect_signals import signal_detector
 from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
-from app.chat.tools.get_history.profile import (
-    apply_reported_facts,
-    build_environment_context,
-    build_profile,
-    unknown_profile_fields,
-)
+from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
 from app.chat.turn.intake import Intake, intake_facts
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core import voice_check
@@ -167,7 +161,7 @@ async def stream_turn(
         execution_id=recorder.execution_id,
     )
     if intake:
-        ctx = await apply_intake(ctx, intake)
+        await save_intake(ctx, intake)
 
     full_reply = ""
     try:
@@ -454,17 +448,16 @@ def remember_advice(ctx: TurnContext, decision_state: str | None, products: List
 # The intake (app/chat/turn/intake.py)
 # ---------------------------------------------------------------------------
 
-async def apply_intake(ctx: TurnContext, intake: Intake) -> TurnContext:
-    """Save the intake answers as facts, and return the turn with them in the profile.
+async def save_intake(ctx: TurnContext, intake: Intake) -> None:
+    """Save the intake answers as facts of this turn.
 
     The saves finish before the engine runs, so the loop reads the facts in the
-    situation. The profile changes here too, so the fixed plan also uses them
-    when it takes the turn. A new answer replaces an earlier fact of the same
-    field, also a fact from an earlier chat.
+    situation. A new answer replaces an earlier fact of the same field, also a
+    fact from an earlier chat.
     """
     facts = intake_facts(intake)
     if not facts:
-        return ctx
+        return
     active = await asyncio.to_thread(read.get_active_records, ctx.user_id)
     changes = []
     for fact in facts:
@@ -472,10 +465,6 @@ async def apply_intake(ctx: TurnContext, intake: Intake) -> TurnContext:
         replaced = [r.id for r in active if r.category == "user_reported_fact" and r.field == fact.field and r.id]
         changes.append((record, replaced))
     await asyncio.gather(*(asyncio.to_thread(_save_change, *change) for change in changes))
-    profile, unknown = apply_reported_facts(
-        ctx.profile, ctx.unknown_profile_fields, [record for record, _ in changes],
-    )
-    return replace(ctx, profile=profile, unknown_profile_fields=unknown)
 
 
 # ---------------------------------------------------------------------------

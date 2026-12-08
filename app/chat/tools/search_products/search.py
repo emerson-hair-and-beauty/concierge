@@ -44,6 +44,8 @@ _POROSITY_TERMS = {
     "medium": "medium porosity balanced moisture protein",
     "high":   "high porosity occlusive sealant protein rich",
 }
+# Mixed porosity gets the medium rules (app/chat/tools/get_history/profile.py).
+_POROSITY_TERMS["mixed"] = _POROSITY_TERMS["medium"]
 
 # Layer 3b — Texture modifier terms: only added when a trait is "high" (low/medium
 # textures don't need extra emphasis in an already-crowded query)

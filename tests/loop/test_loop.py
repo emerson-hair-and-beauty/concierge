@@ -302,12 +302,12 @@ class AskTurnTests(unittest.TestCase):
         self.assertIn("content", types(result))
 
     def test_a_chat_that_started_with_the_intake_asks_one_question(self):
-        # The intake chips already asked the guest four questions (app/chat/turn/intake.py).
+        # The profile builder already asked the guest many questions (app/chat/turn/intake.py).
         rows = {
             "executions": [{"status": "clarification"}],
             "situation_records": [{
-                "id": "f1", "customer_id": "guest-1", "category": "user_reported_fact", "field": "porosity",
-                "value": "high", "content": "porosity: High", "source": "harness", "status": "active",
+                "id": "f1", "customer_id": "guest-1", "category": "user_reported_fact", "field": "main_concern",
+                "value": "frizz", "content": "main concern: Frizz & humidity", "source": "harness", "status": "active",
             }],
         }
         result = run([
@@ -324,7 +324,7 @@ class AskTurnTests(unittest.TestCase):
         # advised at once felt like a form (owner, 8 December 2026).
         rows = {"situation_records": [{
             "id": "f1", "customer_id": "guest-1", "execution_id": "turn-1", "category": "user_reported_fact",
-            "field": "porosity", "value": "medium", "content": "porosity: Balanced", "source": "harness",
+            "field": "main_concern", "value": "dryness", "content": "main concern: Dryness", "source": "harness",
             "status": "active",
         }]}
         result = run([
@@ -334,7 +334,7 @@ class AskTurnTests(unittest.TestCase):
         ], rows=rows)
         self.assertIn("Ask one question on this turn", result["seen"][0][1]["content"])
         self.assertEqual(traces(result)[1], ("compose_response", "refused"))
-        self.assertIn("first reply after the intake chips", json.loads(result["seen"][2][-1]["content"])["error"])
+        self.assertIn("first reply after the profile builder", json.loads(result["seen"][2][-1]["content"])["error"])
         self.assertEqual(types(result)[-1], "clarification")
 
 

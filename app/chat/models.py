@@ -12,7 +12,7 @@ class ProfileState(BaseModel):
     """Biological baseline. Set at onboarding, updated through hair evolution."""
     texture_type: str                        # 2A / 2B / 2C / 3A / 3B / 3C / 4A / 4B / 4C
     texture_label: str                       # e.g. "Dense Coils" — user-facing
-    porosity: str                            # low / medium / high
+    porosity: str                            # low / medium / high / mixed (the rules treat mixed as medium)
     density: str                             # low / medium / high
     strand_thickness: Optional[str] = None  # fine / medium / coarse
     elasticity: Optional[str] = None        # low / normal / high
@@ -114,7 +114,7 @@ class ProductFilters(BaseModel):
     required_flags: List[str] = []          # e.g. ["chelating", "low_buildup_risk"]
     forbidden_flags: List[str] = []         # e.g. ["silicone", "heavy_butter"]
     ideal_hold_level: Optional[str] = None  # light / moderate / strong
-    porosity_match: Optional[str] = None    # low / medium / high
+    porosity_match: Optional[str] = None    # low / medium / high / mixed
     texture_match: Optional[str] = None     # e.g. "4B" — for texture-specific products
     texture_modifiers: Optional[TextureModifiers] = None
 

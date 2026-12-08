@@ -10,8 +10,9 @@ streams the turn:
 CONCIERGE_ENGINE sets the engine, "loop" by default. A request can ask for
 another engine, for internal testers.
 
-The first message of a chat can carry `intake`: the guest's answers to the
-website's chips (app/chat/turn/intake.py). The harness saves them as facts.
+The first message of a chat can carry `intake`: the profile builder's answers
+that change from chat to chat (app/chat/turn/intake.py). The harness saves
+them as facts.
 
 The stream sends one JSON object on each line, the same framing as
 /orchestrator/run-orchestrator.
@@ -39,7 +40,7 @@ class AdvisorChatRequest(BaseModel):
     message: str
     # For internal testers. Empty: CONCIERGE_ENGINE decides.
     engine: Optional[Literal["fixed", "loop"]] = None
-    # The intake answers, on the first message of a chat that starts with the chips.
+    # The intake answers, on the first message after the profile builder.
     intake: Optional[Intake] = None
 
 

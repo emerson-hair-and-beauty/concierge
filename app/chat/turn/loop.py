@@ -4,8 +4,8 @@ docs/REBUILD_PLAN.md, sections 4.3 to 4.7. One turn:
 
 1. Before the loop (code): get_history, detect_signals with the current
    situation, the saves of the new labels, and the question count. The
-   first reply after the intake chips asks one question, and the next reply
-   advises.
+   first reply after the profile builder asks one question, and the next
+   reply advises.
 2. The loop (the model picks): a maximum of MAX_STEPS model steps. The model
    asks, or it advises through build_strategy, search_products and
    compose_response (app/chat/turn/loop_calls.py).

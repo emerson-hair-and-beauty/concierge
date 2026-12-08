@@ -33,10 +33,10 @@ class EngineChoiceTests(unittest.TestCase):
 
     def test_a_request_can_carry_the_intake(self):
         request = route.AdvisorChatRequest(
-            user_id="guest_1", session_id="chat-1", message="Curl pattern: Waves.",
-            intake={"hair_type": "wavy", "hair_type_label": "Waves (2A–2C)", "porosity": None},
+            user_id="guest_1", session_id="chat-1", message="Here is my curl profile.",
+            intake={"hair_type": "Spring curls", "concern": "frizz", "current_products": None},
         )
-        self.assertEqual(request.intake.hair_type, "wavy")
+        self.assertEqual(request.intake.concern, "frizz")
         self.assertIsNone(route.AdvisorChatRequest(user_id="g", session_id="c", message="Hi").intake)
 
     def test_an_unknown_setting_gives_the_fixed_plan(self):

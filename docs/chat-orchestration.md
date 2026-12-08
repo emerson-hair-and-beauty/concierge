@@ -26,10 +26,12 @@ and streams the turn:
     in. On a time-out, a model error, or too many
     steps, the fixed plan takes the turn. The owner took it live on
     8 December 2026, before the phase 5 test (`docs/REBUILD_PLAN.md`, D13).
-- The first message of a chat can carry `intake`: the guest's answers to the
-  website's four chips (`app/chat/turn/intake.py`). The harness saves each
-  answer as a fact before the engine runs. In the loop, the first reply after
-  the chips asks one question, and the next reply advises.
+- The website's profile builder saves the curl profile in `user_metadata`,
+  and the harness reads it from there. The first message after the builder
+  can carry `intake`: the main concern and the products in use
+  (`app/chat/turn/intake.py`). The harness saves them as facts before the
+  engine runs. In the loop, the first reply after the builder asks one
+  question, and the next reply advises.
 
 Each tool has its own folder in `app/chat/tools/`, with a `tool.py`: an input,
 an output, and one `run` function. `app/chat/tools/registry.py` lists them.

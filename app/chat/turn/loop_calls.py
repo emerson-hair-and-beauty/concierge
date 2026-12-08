@@ -134,7 +134,7 @@ class LoopTurn:
     engine_pick: StrategyPayload       # the engine's own pick: for the trace, and after two blocks
     questions_in_a_row: int
     max_questions: int = MAX_QUESTIONS   # INTAKE_MAX_QUESTIONS in a chat that started with the intake
-    must_ask: bool = False               # the first reply after the intake chips asks one question
+    must_ask: bool = False               # the first reply after the profile builder asks one question
     strategy: Optional[StrategyPayload] = None
     plan: Optional[JTEDeliveryPlan] = None
     found: Dict[str, Product] = field(default_factory=dict)   # the products that search_products returned
@@ -273,7 +273,7 @@ async def _reply(args: ReplyArgs, turn: LoopTurn) -> CallResult:
         )}, status="refused")
     if args.mode == "advise" and turn.must_ask:
         return CallResult({"error": (
-            "This is the first reply after the intake chips. Ask one question first: the one fact "
+            "This is the first reply after the profile builder. Ask one question first: the one fact "
             "that the answers cannot give and that changes the routine."
         )}, status="refused")
     if args.mode == "advise" and not turn.strategy:
