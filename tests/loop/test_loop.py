@@ -69,8 +69,11 @@ def call(name: str, **arguments) -> dict:
     return {"name": name, "arguments": json.dumps(arguments)}
 
 
-async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES) -> dict:
-    """Run one loop turn. `script` gives the tool calls of each model step."""
+async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES, detector=None) -> dict:
+    """Run one loop turn. `script` gives the tool calls of each model step.
+
+    `detector` replaces the fake signal detector's model call.
+    """
     db = FakeDatabase("chat-1", rows or {})
     catalogue = FakeCatalogue(CATALOGUE)
     seen, prompts = [], []
@@ -114,7 +117,7 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
             stack.enter_context(patch.object(module, "get_secret_supabase", lambda: db))
         stack.enter_context(patch.object(loop, "call_with_tools", model or fake_model))
         stack.enter_context(patch.object(loop, "run_fixed_plan", fake_fixed_plan))
-        stack.enter_context(patch.object(signal_detector, "generate_json", fake_generate_json))
+        stack.enter_context(patch.object(signal_detector, "generate_json", detector or fake_generate_json))
         stack.enter_context(patch.object(intent_detector, "generate_json", fake_generate_json))
         stack.enter_context(patch.object(response_composer, "stream_text", fake_stream))
         stack.enter_context(patch.object(search, "query_products", catalogue.query))
@@ -186,14 +189,17 @@ class AdviceTurnTests(unittest.TestCase):
         strategy = next(e["content"] for e in self.result["events"] if e["type"] == "strategy")
         self.assertEqual(strategy["decision_state"], "reset_first")
 
-    def test_the_model_reads_the_situation_with_labels(self):
+    def test_the_model_reads_the_situation_from_before_this_turns_labels(self):
         first = self.result["seen"][0]
         self.assertIn("MRS EVE'S DECISION STATES", first[0]["content"])
         self.assertIn("FACTS THE SITUATION GIVES ARE KNOWN", first[0]["content"])
         self.assertNotIn("Every guest lives in the UAE", first[0]["content"])
         self.assertNotIn("hard water where they live: unknown", first[1]["content"])
-        self.assertIn("[R1]", first[1]["content"])
-        self.assertIn('the guest: "my hair feels waxy"', first[1]["content"])
+        # The model does not wait for the detector (8 December 2026). It reads
+        # the guest's words in the chat, not as this turn's label.
+        self.assertNotIn("[R1]", first[1]["content"])
+        self.assertNotIn('the guest: "my hair feels waxy"', first[1]["content"])
+        self.assertIn("GUEST: My hair feels waxy", first[1]["content"])
         self.assertIn("- porosity: unknown", first[1]["content"])
         self.assertIn("QUESTIONS IN A ROW: the concierge asked 0.", first[1]["content"])
         # The second step reads the routine rules and the delivery plan of the first.
@@ -211,13 +217,15 @@ class AdviceTurnTests(unittest.TestCase):
         self.assertIn("lifts product residue", self.result["prompts"][0])
         self.assertNotIn("a firm cast", self.result["prompts"][0])
 
-    def test_the_guess_rests_on_records_of_the_guest_only(self):
+    def test_a_guess_rests_only_on_records_that_the_model_saw(self):
+        # The detector still saves this turn's label.
         observation = records(self.result, "observation")
         self.assertEqual([r["field"] for r in observation], ["coated_feel"])
         guesses = records(self.result, "hypothesis")
         self.assertEqual(len(guesses), 1)
-        # R1 is this turn's label. R9 is not a record of the guest, so it is dropped.
-        self.assertEqual(guesses[0]["based_on"], [observation[0]["id"]])
+        # The model saw no record: this turn's label came after it read the
+        # situation. So R1 and R9 name no record, and only they are dropped.
+        self.assertEqual(guesses[0]["based_on"], [])
         self.assertEqual(guesses[0]["source"], "loop_model")
         self.assertEqual(guesses[0]["value"], {"decision_state": "reset_first"})
 
@@ -338,6 +346,42 @@ class AskTurnTests(unittest.TestCase):
         self.assertEqual(types(result)[-1], "clarification")
 
 
+class ParallelStartTests(unittest.TestCase):
+    """The detector runs while the model reads. It took half of the guest's wait (8 December 2026)."""
+
+    def test_the_model_starts_before_the_detector_finishes(self):
+        order = []
+        model_started = asyncio.Event()
+
+        async def slow_detector(prompt):
+            try:
+                await asyncio.wait_for(model_started.wait(), 1)
+            except asyncio.TimeoutError:
+                order.append("the detector waited for the model in vain")
+            order.append("detector")
+            return {"confidence_score": 0.3}
+
+        async def model(messages, tools):
+            order.append("model")
+            model_started.set()
+            return {"content": None, "usage": {}, "tool_calls": [dict(call("compose_response", **QUESTION), id="c1")]}
+
+        result = run([], model=model, detector=slow_detector)
+        self.assertEqual(order[0], "model")
+        self.assertNotIn("the detector waited for the model in vain", order)
+        self.assertEqual(types(result)[-1], "clarification")
+
+    def test_a_guess_rests_on_a_record_from_an_earlier_turn(self):
+        rows = {"situation_records": [{
+            "id": "o1", "customer_id": "guest-1", "session_id": "chat-0", "category": "observation",
+            "field": "coated_feel", "value": True, "content": "The signal detector set coated_feel to true.",
+            "quote": "my hair feels waxy", "source": "detect_signals", "status": "active",
+        }]}
+        result = run([[call("compose_response", **QUESTION)]], signals=NOTHING, rows=rows)
+        self.assertIn("[R1]", result["seen"][0][1]["content"])
+        self.assertEqual(records(result, "hypothesis")[0]["based_on"], ["o1"])
+
+
 class GuardTests(unittest.TestCase):
     def test_after_two_blocks_the_turn_uses_the_engine_pick(self):
         # Nothing shows residue, so the guard "a reset needs residue" blocks reset_first.
@@ -432,9 +476,13 @@ class BlogTests(unittest.TestCase):
         self.assertEqual(observation["not_covered"], ["how often to detox"])
 
     def test_a_guess_rests_only_on_posts_that_gave_a_finding(self):
-        observation_id = records(self.result, "observation")[0]["id"]
         guess = records(self.result, "hypothesis")[0]
-        self.assertEqual(guess["based_on"], [observation_id, "blog:curl-detox-guide"])
+        # R1 is this turn's label, which the model never saw (8 December 2026).
+        self.assertEqual(guess["based_on"], ["blog:curl-detox-guide"])
+
+    def test_a_question_turn_still_saves_the_labels(self):
+        self.assertEqual([r["field"] for r in records(self.result, "observation")], ["coated_feel"])
+        self.assertIn("detect_signals", [a["action_type"] for a in self.result["record"]["actions"]])
 
     def test_an_open_question_has_no_tap_options(self):
         clarification = self.result["events"][-1]

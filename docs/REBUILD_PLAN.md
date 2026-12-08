@@ -340,6 +340,11 @@ flowchart TD
    returns each label with a quote, and the intent of this turn.
 3. The harness saves each new observation as a record.
 
+Since 8 December 2026, steps 2 and 3 run while the model reads. The model
+reads the situation from before this turn's labels, and no intent. The loop
+waits for the detector only before `build_strategy`, so Mrs Eve's guards still
+read the labels, and after the reply, so the labels are saved.
+
 **The loop (the model picks).** The model reads the situation and makes its
 guesses. Then it asks or advises:
 
@@ -1370,6 +1375,8 @@ still uses the fixed plan.
   the saves of the new labels, so the model sees them as records, and a guess
   can rest on them. It writes the old tables too (section 5.5), and records the
   engine's own pick in the turn record. The model never sees that pick.
+  (Changed on 8 December 2026: the detector now runs while the model reads.
+  See the progress note of that day in phase 5.)
 - `app/chat/turn/loop_calls.py` holds the four tools that the model can call:
   `retrieve_evidence`, `build_strategy`, `search_products` and
   `compose_response`. The model gives
@@ -1545,6 +1552,17 @@ Progress:
     advice). The chat then asks at most `INTAKE_MAX_QUESTIONS` (1) in a row.
   - The app connects to Pinecone at startup (`catalogue.warm_up`), so the first
     guest does not wait 17 seconds.
+  - A guest wrote that they want hair like a footballer's, and the reply asked
+    about an old symptom. The loop prompt now lists what a guest can come
+    with: a problem, a goal, a product request, a first routine, a habit that
+    cannot change, feedback on past advice, a question about one product, and
+    a greeting. A medical worry waits for Mrs Eve's rule.
+  - Guests waited 8 to 15 seconds for a question. The new time marks
+    (`prepare_step` in `executions`) showed the detector at about 6 seconds,
+    before the model could start. The detector now runs while the model
+    reads. The cost: the model does not see this turn's labels or intent, so
+    a guess of this turn cannot rest on this turn's labels. The next turn
+    sees them.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

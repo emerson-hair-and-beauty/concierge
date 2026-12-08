@@ -2,10 +2,11 @@
 
 docs/REBUILD_PLAN.md, sections 4.3 to 4.7. One turn:
 
-1. Before the loop (code): get_history, detect_signals with the current
-   situation, the saves of the new labels, and the question count. The
-   first reply after the profile builder asks one question, and the next
-   reply advises.
+1. Before the loop (code): get_history and the question count. The
+   detector starts at the same time as the model, and saves its labels. The
+   loop waits for it only before build_strategy and after the reply, so the
+   guest does not wait for it on a question. The first reply after the
+   profile builder asks one question, and the next reply advises.
 2. The loop (the model picks): a maximum of MAX_STEPS model steps. The model
    asks, or it advises through build_strategy, search_products and
    compose_response (app/chat/turn/loop_calls.py).
@@ -109,12 +110,22 @@ def _shown_in_this_chat(records: List[SituationRecord], session_id: str) -> Set[
 
 
 async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
+    """The turn before the loop. It starts the detector, and does not wait for it.
+
+    The detector took 4 to 9 seconds before the model could start, half of the
+    guest's wait (live turns, 8 December 2026). The model reads the guest's
+    message itself, so it reads the records from before this turn's labels.
+    The labels reach the guards, the saves and the next turn.
+    """
     def mark(step: str) -> None:
-        # The time of each step, because the guest waits for all of them (8 December 2026).
+        # The time of each step, because the guest waits for them (8 December 2026).
         if recorder:
             recorder.note("prepare_step", step)
 
-    history = await get_history.run(get_history.Input(), ctx)
+    history, asked = await asyncio.gather(
+        get_history.run(get_history.Input(), ctx),
+        asyncio.to_thread(read.count_questions_in_a_row, ctx.session_id),
+    )
     mark("get_history")
     # A curl profile value that the guest gave in a chat wins over the quiz answer.
     profile, unknown = apply_reported_facts(ctx.profile, ctx.unknown_profile_fields, history.situation)
@@ -123,37 +134,58 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
         shown_product_ids=set(ctx.shown_product_ids) | _shown_in_this_chat(history.situation, ctx.session_id),
     )
 
-    known = read.describe_situation(history.situation, profile, unknown, ctx.env)
+    records = history.situation
+    turn = LoopTurn(
+        ctx=ctx, records=records,
+        delivered=sorted(set(history.prior_decision_states) | recent_advice(records, datetime.now(timezone.utc))),
+        session_states=history.prior_decision_states, questions_in_a_row=asked,
+        max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
+        must_ask=is_intake_turn(records, ctx.execution_id),
+    )
+    known = read.describe_situation(records, profile, unknown, ctx.env)
+    turn.evidence = asyncio.create_task(_gather_evidence(turn, known, history.prior_signals, recorder, mark))
+    return turn
+
+
+async def _gather_evidence(turn: LoopTurn, known: str, prior_signals, recorder, mark) -> None:
+    """Run the detector, save its labels, and fill turn.signals, turn.intent and turn.engine_pick.
+
+    It runs while the model reads. The old tables get the labels too, so the
+    fixed plan can take a later turn (section 5.5).
+    """
+    ctx = turn.ctx
     detection = await detect_signals.run(detect_signals.Input(known=known), ctx)
     mark("detect_signals")
-    # The old tables too, so the fixed plan can take a later turn (section 5.5).
-    snapshot, records, asked = await asyncio.gather(
-        harness.remember_signals(ctx.user_id, ctx.session_id, detection.signals, history.prior_signals),
-        harness.save_observations_now(
-            ctx, detection.signals, detection.quotes, detection.corrections, history.situation,
-        ),
-        asyncio.to_thread(read.count_questions_in_a_row, ctx.session_id),
+    snapshot, records = await asyncio.gather(
+        harness.remember_signals(ctx.user_id, ctx.session_id, detection.signals, prior_signals),
+        harness.save_observations_now(ctx, detection.signals, detection.quotes, detection.corrections, turn.records),
     )
     mark("save_signals")
 
-    now = datetime.now(timezone.utc)
     session = SessionSignal(**{k: snapshot[k] for k in SessionSignal.model_fields if k in snapshot})
-    signals = guard_signals(session, detection.signals, records, now)
-    delivered = sorted(set(history.prior_decision_states) | recent_advice(records, now))
-    engine_pick = (await build_strategy.run(build_strategy.Input(
-        signals=signals, intent=detection.intent, prior_decision_states=delivered,
+    turn.signals = guard_signals(session, detection.signals, records, datetime.now(timezone.utc))
+    turn.intent = detection.intent
+    turn.engine_pick = (await build_strategy.run(build_strategy.Input(
+        signals=turn.signals, intent=detection.intent, prior_decision_states=turn.delivered,
     ), ctx)).strategy
 
     if recorder:
         recorder.note("detect_signals", {"signals": snapshot, "intent": detection.intent.model_dump()})
         # The model never sees the engine's pick. The A/B test compares the two (section 6.3).
-        recorder.note("engine_pick", engine_pick.decision_state)
-    return LoopTurn(
-        ctx=ctx, records=records, signals=signals, intent=detection.intent, delivered=delivered,
-        session_states=history.prior_decision_states, engine_pick=engine_pick, questions_in_a_row=asked,
-        max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
-        must_ask=is_intake_turn(records, ctx.execution_id),
-    )
+        recorder.note("engine_pick", turn.engine_pick.decision_state)
+
+
+async def _wait_for_evidence(turn: LoopTurn) -> None:
+    if turn.evidence:
+        await turn.evidence
+
+
+async def _settle_evidence(turn: LoopTurn) -> None:
+    """Wait for the detector when it can no longer change the reply. A failure now is only logged."""
+    try:
+        await _wait_for_evidence(turn)
+    except Exception:
+        print(f"[Loop] The detector or the saves of its labels failed:\n{traceback.format_exc(limit=3)}")
 
 
 # ---------------------------------------------------------------------------
@@ -189,9 +221,10 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
 
     Yields the stream events of the calls.
     """
+    # No intent: the detector gives it, and the model does not wait for the
+    # detector. The model reads the guest's message itself.
     situation = read.describe_situation(
-        turn.records, turn.ctx.profile, turn.ctx.unknown_profile_fields, turn.ctx.env,
-        intent=turn.intent, labelled=True,
+        turn.records, turn.ctx.profile, turn.ctx.unknown_profile_fields, turn.ctx.env, labelled=True,
     )
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -211,6 +244,9 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
         for batch in _batches(step["tool_calls"]):
             if batch[0]["name"] in _STATUS:
                 yield event("status", _STATUS[batch[0]["name"]])
+            if batch[0]["name"] == "build_strategy":
+                # Mrs Eve's guards read the detector's labels.
+                await _wait_for_evidence(turn)
             results = await asyncio.gather(*(run_call_with_trace(c["name"], c["arguments"], turn) for c in batch))
             for call, result in zip(batch, results):
                 for line in result.events:
@@ -294,6 +330,8 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
             compose_response.Input(mode="ask", question=reply.question, options=reply.options), ctx,
         ):
             yield json.dumps(piece.as_event()) + "\n"
+        # The guest has the question. The labels must be saved before the turn ends.
+        await _settle_evidence(turn)
         return
 
     log_task = harness.start_saving_decision_state(
@@ -326,6 +364,7 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
 async def run_loop(ctx: TurnContext, recorder=None) -> AsyncGenerator[str, None]:
     deadline = time.monotonic() + FIRST_WORD_SECONDS
     yield event("status", "Analysing your situation...")
+    turn = None
     try:
         turn = await _prepare(ctx, recorder)
         async for line in _decide(turn, deadline, recorder):
@@ -336,6 +375,9 @@ async def run_loop(ctx: TurnContext, recorder=None) -> AsyncGenerator[str, None]
         print(f"[Loop] The fixed plan takes the turn: {reason}")
         if recorder:
             recorder.note("fallback", reason)
+        if turn:
+            # The fixed plan runs its own detector, so the loop's saves finish first.
+            await _settle_evidence(turn)
         async for line in run_fixed_plan(ctx, recorder):
             yield line
         return

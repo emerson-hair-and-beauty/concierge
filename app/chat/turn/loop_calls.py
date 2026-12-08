@@ -124,15 +124,21 @@ class ReplyArgs(BaseModel):
 
 @dataclass
 class LoopTurn:
-    """What the loop knows during one turn. Code fills it before the loop, and the calls add to it."""
+    """What the loop knows during one turn. Code fills it before the loop, and the calls add to it.
+
+    The detector runs while the model reads (`evidence`, app/chat/turn/loop.py).
+    It fills `signals`, `intent` and `engine_pick` when it finishes. The loop
+    waits for it before build_strategy, so Mrs Eve's guards always read them.
+    """
     ctx: TurnContext
-    records: List[SituationRecord]     # the guest's active records, with this turn's labels
-    signals: SessionSignal             # the evidence that the guards read
-    intent: SessionIntent
+    records: List[SituationRecord]     # the guest's active records as the model reads them, before this turn's labels
     delivered: List[str]               # the states advised recently: this chat, and the last RECENT_DAYS days
     session_states: List[str]          # the states advised in this chat, for the table of the fixed plan
-    engine_pick: StrategyPayload       # the engine's own pick: for the trace, and after two blocks
     questions_in_a_row: int
+    signals: Optional[SessionSignal] = None        # the evidence that the guards read
+    intent: Optional[SessionIntent] = None
+    engine_pick: Optional[StrategyPayload] = None  # the engine's own pick: for the trace, and after two blocks
+    evidence: Optional["asyncio.Task[None]"] = None   # the detector and the saves of its labels
     max_questions: int = MAX_QUESTIONS   # INTAKE_MAX_QUESTIONS in a chat that started with the intake
     must_ask: bool = False               # the first reply after the profile builder asks one question
     strategy: Optional[StrategyPayload] = None
