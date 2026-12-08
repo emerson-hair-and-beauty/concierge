@@ -35,7 +35,9 @@ changes, so check a citation before you edit it.
   section 9.11 and phase 2, step 7, except the SQL files). `README.dev.md` is
   deleted. `_chat.txt` is no longer in git, but older commits still hold it
   (D4).
-- `CLAUDE.md` is deleted, so its rules no longer limit this work. The
+- `CLAUDE.md` is deleted, so its rules no longer limit this work. (It came back
+  on 3 December 2026, in commit `86e18fb`, with new engineering rules that
+  apply to this work.) The
   `Dockerfile`, `.dockerignore`, and `.devcontainer/` are deleted too: Render
   builds with pip (`render.yaml:4-6`), and nothing used the other two.
 - The two-call writer and `scripts/compare_chained.py` are deleted (D6). So is

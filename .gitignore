@@ -77,14 +77,6 @@ web_modules/
 # Ignore compiled Python files
 *.pyc
 
-# Simasia scratch output. The *trained* model (app/simasia_emerson_head.joblib)
-# is deliberately NOT ignored: Render builds from git with no shared object
-# store, so a gitignored model would simply be absent in production and tone
-# ranking would silently degrade to off there. It is ~4.5MB and changes rarely.
-# If it starts churning, move it to an object store behind a custom
-# ArtifactStore rather than letting the repo carry every revision.
-.simasia/
-
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache
@@ -153,7 +145,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# A real customer chat export. Keep it out of git.
+# A real customer chat export (data/_chat.txt). Keep it out of git, in any folder.
 _chat.txt
 
 # Replays of real guest chats (scripts/replay/replay_sessions.py). They hold guest messages.

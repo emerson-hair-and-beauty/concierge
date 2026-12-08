@@ -21,8 +21,8 @@ onboarding, so the replay supplies them:
             before anything else is considered, which would tell you nothing.
 
 Usage:
-    python scripts/replay/replay_whatsapp.py _chat.txt
-    python scripts/replay/replay_whatsapp.py _chat.txt --dry-run
+    python scripts/replay/replay_whatsapp.py data/_chat.txt
+    python scripts/replay/replay_whatsapp.py data/_chat.txt --dry-run
 """
 
 from __future__ import annotations
