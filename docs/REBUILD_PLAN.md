@@ -40,6 +40,9 @@ changes, so check a citation before you edit it.
   apply to this work.) The
   `Dockerfile`, `.dockerignore`, and `.devcontainer/` are deleted too: Render
   builds with pip (`render.yaml:4-6`), and nothing used the other two.
+  (Wrong: Render builds `concierge-api` from the `Dockerfile`. The deploy of
+  8 December 2026 failed without it. The `Dockerfile` and `.dockerignore` came
+  back that day, on Python 3.13, and the image also holds the blog corpus.)
 - The two-call writer and `scripts/compare_chained.py` are deleted (D6). So is
   the Simasia tone model: `tone_guard.py`, `tone_registers.py`, the model file,
   `simasia.toml`, 5 scripts, and the ranked and retried reply modes in the
