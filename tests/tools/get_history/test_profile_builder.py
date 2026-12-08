@@ -18,7 +18,7 @@ from tests.routing_cases import ENV_HW, ENV_MED, P3C, P4A, P4B, intent
 # A profile as the builder saved it in the test of 8 December 2026.
 SAVED = {
     "location": "United Arab Emirates", "emirate": "Dubai", "texture": "Spring curls",
-    "density": "Medium", "moisture_behaviour": "Mixed Porosity", "has_filtration": "no",
+    "density": "Medium", "moisture_behaviour": "Mixed Porosity", "has_filtration": "No filtration",
 }
 
 
@@ -70,5 +70,9 @@ class MixedPorosityTests(unittest.TestCase):
 
 class WaterFilterTests(unittest.TestCase):
     def test_a_water_filter_means_no_hard_water(self):
+        # The exact answers that the builder saves (a live guest, 8 December 2026).
         self.assertTrue(build_environment_context(SAVED).hard_water)
-        self.assertFalse(build_environment_context(dict(SAVED, has_filtration="yes")).hard_water)
+        self.assertFalse(build_environment_context(dict(SAVED, has_filtration="Yes, I have filtration")).hard_water)
+
+    def test_no_answer_about_a_filter_keeps_the_hard_water(self):
+        self.assertTrue(build_environment_context(dict(SAVED, has_filtration=None)).hard_water)

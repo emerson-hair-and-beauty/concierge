@@ -40,7 +40,8 @@ async def root():
 
 @app.get("/health")
 async def health_check():
-    return {"status": "healthy", "service": "concierge-api"}
+    # The commit shows which deploy is live, so a test waits for the right one.
+    return {"status": "healthy", "service": "concierge-api", "commit": os.getenv("RENDER_GIT_COMMIT", "")[:7]}
 
 # Add this startup event to list all active routes in your terminal
 @app.on_event("startup")

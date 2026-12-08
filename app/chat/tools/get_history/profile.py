@@ -128,7 +128,15 @@ def build_environment_context(metadata: Dict) -> EnvironmentalContext:
     sees no made-up fact.
     """
     country = (metadata.get("location") or "").strip() or DEFAULT_COUNTRY
-    # A guest with a water filter does not wash in hard water (profile builder, 8 December 2026).
-    hardness = get_water_hardness(country, has_filtration=metadata.get("has_filtration") == "yes")
+    hardness = get_water_hardness(country, has_filtration=has_water_filter(metadata.get("has_filtration")))
     hard_water = True if hardness == "hard" else (False if hardness == "soft" else None)
     return EnvironmentalContext(country=country, hard_water=hard_water)
+
+
+def has_water_filter(answer: Optional[str]) -> bool:
+    """True when the guest has a water filter, so they do not wash in hard water.
+
+    The profile builder saves "Yes, I have filtration" or "No filtration"
+    (8 December 2026).
+    """
+    return (answer or "").strip().lower().startswith("yes")
