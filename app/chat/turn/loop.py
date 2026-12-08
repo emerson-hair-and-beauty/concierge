@@ -3,7 +3,9 @@
 docs/REBUILD_PLAN.md, sections 4.3 to 4.7. One turn:
 
 1. Before the loop (code): get_history, detect_signals with the current
-   situation, the saves of the new labels, and the question count.
+   situation, the saves of the new labels, and the question count. The
+   first reply after the intake chips asks one question, and the next reply
+   advises.
 2. The loop (the model picks): a maximum of MAX_STEPS model steps. The model
    asks, or it advises through build_strategy, search_products and
    compose_response (app/chat/turn/loop_calls.py).
@@ -34,12 +36,14 @@ from app.chat.tools.get_history import tool as get_history
 from app.chat.tools.get_history.profile import apply_reported_facts
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
+from app.chat.turn.intake import is_intake_turn, started_with_intake
 from app.chat.turn.loop_calls import TOOL_SCHEMAS, LoopTurn, ReplyArgs, event, run_call_with_trace
 from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
 from app.core.behaviour.limits import LOOP_FIRST_WORD_SECONDS as FIRST_WORD_SECONDS
 from app.core.behaviour.limits import LOOP_MAX_STEPS as MAX_STEPS
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, RECENT_DAYS
+from app.core.behaviour.limits import INTAKE_MAX_QUESTIONS, MAX_QUESTIONS
 from app.core.llm import call_with_tools
 
 
@@ -139,6 +143,8 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
     return LoopTurn(
         ctx=ctx, records=records, signals=signals, intent=detection.intent, delivered=delivered,
         session_states=history.prior_decision_states, engine_pick=engine_pick, questions_in_a_row=asked,
+        max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
+        must_ask=is_intake_turn(records, ctx.execution_id),
     )
 
 
@@ -181,7 +187,9 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
     )
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": turn_message(situation, turn.ctx.messages, turn.questions_in_a_row)},
+        {"role": "user", "content": turn_message(
+            situation, turn.ctx.messages, turn.questions_in_a_row, turn.max_questions, turn.must_ask,
+        )},
     ]
     for number in range(1, MAX_STEPS + 1):
         started = time.monotonic()

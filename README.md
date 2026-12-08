@@ -196,7 +196,7 @@ data/               recorded outputs and source data
    SUPABASE_KEY=              # the publishable key
    SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records and the turn records
    # Optional: each value below overrides its default in app/core/behaviour/.
-   CONCIERGE_ENGINE=fixed     # "fixed" (default) or "loop"
+   CONCIERGE_ENGINE=loop      # "loop" (default) or "fixed"
    DEFAULT_COUNTRY=UAE        # the country of a guest who saved no location
    LOOP_MODEL=o3              # the loop model, and LOOP_EFFORT its reasoning effort
    EVIDENCE_MODEL=gpt-4.1-mini  # the model that reads the blog

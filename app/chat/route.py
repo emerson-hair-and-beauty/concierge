@@ -7,8 +7,11 @@ streams the turn:
 - the engine runs the steps of the chat: the fixed plan
   (app/chat/turn/fixed_plan.py), or the loop (app/chat/turn/loop.py).
 
-CONCIERGE_ENGINE sets the engine, "fixed" by default. A request can ask for
+CONCIERGE_ENGINE sets the engine, "loop" by default. A request can ask for
 another engine, for internal testers.
+
+The first message of a chat can carry `intake`: the guest's answers to the
+website's chips (app/chat/turn/intake.py). The harness saves them as facts.
 
 The stream sends one JSON object on each line, the same framing as
 /orchestrator/run-orchestrator.
@@ -21,6 +24,7 @@ from pydantic import BaseModel
 
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
+from app.chat.turn.intake import Intake
 from app.chat.turn.loop import run_loop
 from app.core.behaviour.switches import CONCIERGE_ENGINE
 
@@ -35,6 +39,8 @@ class AdvisorChatRequest(BaseModel):
     message: str
     # For internal testers. Empty: CONCIERGE_ENGINE decides.
     engine: Optional[Literal["fixed", "loop"]] = None
+    # The intake answers, on the first message of a chat that starts with the chips.
+    intake: Optional[Intake] = None
 
 
 def pick_engine(requested: Optional[str]) -> str:
@@ -48,6 +54,9 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
     messages = await harness.open_turn(request.user_id, request.session_id, request.message)
     engine = pick_engine(request.engine)
     return StreamingResponse(
-        harness.stream_turn(request.user_id, request.session_id, messages, engine=ENGINES[engine], engine_name=engine),
+        harness.stream_turn(
+            request.user_id, request.session_id, messages,
+            engine=ENGINES[engine], engine_name=engine, intake=request.intake,
+        ),
         media_type="text/plain",
     )

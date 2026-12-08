@@ -7,8 +7,10 @@ import os
 
 # The engine of a chat turn: "fixed" (the fixed plan) or "loop" (the model
 # calls the tools). A request can also ask for an engine. docs/REBUILD_PLAN.md,
-# phases 4b and 5.
-CONCIERGE_ENGINE = os.getenv("CONCIERGE_ENGINE", "fixed")
+# phases 4b and 5. The loop is the default since 8 December 2026: the owner
+# took it live for the January pop-up before the phase 5 test. Set "fixed" on
+# Render to go back.
+CONCIERGE_ENGINE = os.getenv("CONCIERGE_ENGINE", "loop")
 
 # The country of a guest who saved no location. Emerson serves the UAE today.
 # When it serves more countries, the guest's own location decides, and no

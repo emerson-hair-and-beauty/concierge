@@ -17,7 +17,7 @@ from app.chat.knowledge.decision_states import DECISION_STATES
 from app.chat.tools.detect_signals.signal_detector import SIGNAL_DEFINITIONS
 from app.chat.tools.get_history.profile import PROFILE_FACT_VALUES
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, MAX_QUESTIONS
-from app.core.behaviour.prompts.loop import LOOP_MUST_ADVISE, LOOP_SYSTEM_PROMPT, LOOP_TURN_MESSAGE
+from app.core.behaviour.prompts.loop import LOOP_MUST_ADVISE, LOOP_MUST_ASK, LOOP_SYSTEM_PROMPT, LOOP_TURN_MESSAGE
 
 
 def _decision_state_notes() -> str:
@@ -40,14 +40,30 @@ SYSTEM_PROMPT = LOOP_SYSTEM_PROMPT.format(
 )
 
 
-def turn_message(situation: str, messages: List[Dict[str, str]], questions_in_a_row: int) -> str:
-    """The message for one turn: the situation, the question count, and the chat."""
+def _turn_rule(questions_in_a_row: int, max_questions: int, must_ask: bool) -> str:
+    if must_ask:
+        return LOOP_MUST_ASK
+    return LOOP_MUST_ADVISE if questions_in_a_row >= max_questions else ""
+
+
+def turn_message(
+    situation: str,
+    messages: List[Dict[str, str]],
+    questions_in_a_row: int,
+    max_questions: int = MAX_QUESTIONS,
+    must_ask: bool = False,
+) -> str:
+    """The message for one turn: the situation, the question count, and the chat.
+
+    With `must_ask`, the message tells the model to ask. At `max_questions`
+    questions in a row, it tells the model to advise.
+    """
     chat = "\n".join(
         f"{'GUEST' if m.get('role') == 'user' else 'CONCIERGE'}: {m.get('content') or ''}" for m in messages
     )
     return LOOP_TURN_MESSAGE.format(
         situation=situation,
         questions_in_a_row=questions_in_a_row,
-        must_advise=LOOP_MUST_ADVISE if questions_in_a_row >= MAX_QUESTIONS else "",
+        turn_rule=_turn_rule(questions_in_a_row, max_questions, must_ask),
         chat=chat,
     )

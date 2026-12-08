@@ -54,6 +54,20 @@ def get_pinecone_index():
     return _index
 
 
+def warm_up() -> None:
+    """Connect to the product index before the first guest searches.
+
+    The first connection took 17 seconds on Render (5 December 2026). The app
+    starts it at startup, so the first guest does not wait for it. If it fails,
+    the first search tries again.
+    """
+    try:
+        get_pinecone_index()
+        print("[Startup] Connected to the product index.")
+    except Exception as error:
+        print(f"[Startup] Cannot connect to the product index. The first search tries again: {error}")
+
+
 async def query_products(query_text, top_k=5, filter=None):
     """Return the `top_k` products that match `query_text` best.
 

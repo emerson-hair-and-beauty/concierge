@@ -1524,6 +1524,20 @@ Progress:
   change first.
 - The case `fg_clarified_last_week` counts `reset_first` as wrong. If Mrs Eve
   says that a chelating wash is right for Dubai tap water, that case must change.
+- 8 December 2026: you took the loop live before steps 1 to 3, for the January
+  pop-up (D13). `CONCIERGE_ENGINE` is `loop` by default, and `fixed` on Render
+  goes back. With it came the website's intake (`app/chat/turn/intake.py`):
+  - The request takes an optional `intake` with the four chip answers. The
+    harness saves each answer as a fact (source `harness`) before the engine
+    runs, and the profile uses the curl type and the porosity.
+  - The curl chips give 2B, 3A, 3C and 4B. "Mixed" porosity uses the medium
+    rules, and the fact keeps the word "mixed". You chose these without Mrs Eve.
+  - The first reply after the chips must ask one question (code refuses an
+    advice). The chat then asks at most `INTAKE_MAX_QUESTIONS` (1) in a row.
+  - The app connects to Pinecone at startup (`catalogue.warm_up`), so the first
+    guest does not wait 17 seconds.
+  - Not done yet: the short, routine-first reply, and no blog reading on the
+    first advice after the chips. Steps 1 to 3 still apply.
 
 ### Phase 5b: the model picks the delivery (proposed 7 December 2026)
 
@@ -1685,6 +1699,7 @@ the code as it is.
 | D10 | Can the loop model save facts that the labels miss, for example a corrected porosity or the products that the guest uses? | Yes. This gives memory between chats at no extra model call. Code keeps a fact only if its quote is in the chat, word for word, and code sets the category. So a guess cannot become a fact. |
 | D11 | Which key may read and write `situation_records`? | Decided on 4 December 2026: the secret key, as `SUPABASE_SECRET_KEY` on Render. Only the situation records use it, and the reads of the turn records (`executions`), which give the question count of the loop (phase 4b). The publishable key is visible to anyone who opens the website, so it must not read the guests' words. The session tables have the same gap today (the access fix that waits for you). |
 | D12 | Does the loop model pick the delivery (the kind of reply, the length, the tone, the purchase push, and the product exposure) in place of the JTE? | Proposed on 7 December 2026 (phase 5b). Yes, after the baseline run of phase 5. Code checks the pick with delivery guards that Mrs Eve approves, and the JTE's pick stays in the turn record. This changes the decision of 1 December that the JTE stays as code. |
+| D13 | Does the loop go live before the phase 5 test? | Decided on 8 December 2026: yes, for the January pop-up. There is no time to wait. The fixed plan stays as the fallback, and `CONCIERGE_ENGINE=fixed` on Render goes back. Phase 5 still runs, to check the switch after the fact. |
 
 ---
 

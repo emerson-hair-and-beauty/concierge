@@ -54,6 +54,10 @@ async def startup_event():
     asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=workers))
     print(f"[Startup] cpu_count={os.cpu_count()} thread_pool_size={workers}")
 
+    # The connection runs in a thread, so the app answers /health before it ends.
+    from app.core.catalogue import warm_up
+    asyncio.get_running_loop().run_in_executor(None, warm_up)
+
     print("\n--> REGISTERED ROUTES:")
     for route in app.routes:
         path = getattr(route, "path", None)

@@ -16,6 +16,11 @@ LOOP_MAX_GUARD_BLOCKS = 2
 # (section 6.4). The owner kept it at 2 (5 December 2026).
 MAX_QUESTIONS = 2
 
+# A chat that starts with the intake chips (app/chat/turn/intake.py) already
+# asked the guest four questions, so the loop asks at most this many in a row
+# (8 December 2026).
+INTAKE_MAX_QUESTIONS = 1
+
 # The chat keeps this many earlier messages for each turn
 # (app/chat/turn/harness.py).
 CHAT_HISTORY = 10

@@ -4,6 +4,7 @@ docs/REBUILD_PLAN.md, section 4.5. The model cannot skip these steps, and the
 tools never do them:
 
 - load and save the chat messages,
+- save the intake answers as facts, before the engine runs,
 - run the engine and stream its events, record the turn, and catch a failure,
 - save the signals and merge them with the signals of earlier turns,
 - save each label as a situation record, with the guest's words, and the advice,
@@ -19,6 +20,7 @@ import asyncio
 import json
 import traceback
 from collections import defaultdict
+from dataclasses import replace
 from typing import AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import (
@@ -35,7 +37,13 @@ from app.chat.situation import read, write
 from app.chat.tools.detect_signals import signal_detector
 from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
-from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
+from app.chat.tools.get_history.profile import (
+    apply_reported_facts,
+    build_environment_context,
+    build_profile,
+    unknown_profile_fields,
+)
+from app.chat.turn.intake import Intake, intake_facts
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core import voice_check
 from app.core.behaviour.limits import CHAT_HISTORY
@@ -135,11 +143,13 @@ async def stream_turn(
     messages: List[Dict[str, str]],
     engine: Callable[[TurnContext, TurnRecorder], AsyncGenerator[str, None]],
     engine_name: str = "fixed",
+    intake: Optional[Intake] = None,
 ) -> AsyncGenerator[str, None]:
     """Run one turn through the engine, and stream its events to the website.
 
-    It loads the curl profile, records the turn for the `executions` table, and
-    saves the reply. The engine yields one JSON event on each line.
+    It loads the curl profile, saves the intake answers, records the turn for
+    the `executions` table, and saves the reply. The engine yields one JSON
+    event on each line.
     """
     db = get_db()
     # The Supabase client blocks. Run it in a thread so other users are not held up.
@@ -156,6 +166,8 @@ async def stream_turn(
         unknown_profile_fields=unknown_profile_fields(metadata),
         execution_id=recorder.execution_id,
     )
+    if intake:
+        ctx = await apply_intake(ctx, intake)
 
     full_reply = ""
     try:
@@ -436,6 +448,34 @@ def remember_advice(ctx: TurnContext, decision_state: str | None, products: List
         content=f"The concierge advised {decision_state}{named}.",
         source="harness",
     )])
+
+
+# ---------------------------------------------------------------------------
+# The intake (app/chat/turn/intake.py)
+# ---------------------------------------------------------------------------
+
+async def apply_intake(ctx: TurnContext, intake: Intake) -> TurnContext:
+    """Save the intake answers as facts, and return the turn with them in the profile.
+
+    The saves finish before the engine runs, so the loop reads the facts in the
+    situation. The profile changes here too, so the fixed plan also uses them
+    when it takes the turn. A new answer replaces an earlier fact of the same
+    field, also a fact from an earlier chat.
+    """
+    facts = intake_facts(intake)
+    if not facts:
+        return ctx
+    active = await asyncio.to_thread(read.get_active_records, ctx.user_id)
+    changes = []
+    for fact in facts:
+        record = _record(ctx, category="user_reported_fact", source="harness", **fact.model_dump())
+        replaced = [r.id for r in active if r.category == "user_reported_fact" and r.field == fact.field and r.id]
+        changes.append((record, replaced))
+    await asyncio.gather(*(asyncio.to_thread(_save_change, *change) for change in changes))
+    profile, unknown = apply_reported_facts(
+        ctx.profile, ctx.unknown_profile_fields, [record for record, _ in changes],
+    )
+    return replace(ctx, profile=profile, unknown_profile_fields=unknown)
 
 
 # ---------------------------------------------------------------------------
