@@ -109,7 +109,13 @@ def _shown_in_this_chat(records: List[SituationRecord], session_id: str) -> Set[
 
 
 async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
+    def mark(step: str) -> None:
+        # The time of each step, because the guest waits for all of them (8 December 2026).
+        if recorder:
+            recorder.note("prepare_step", step)
+
     history = await get_history.run(get_history.Input(), ctx)
+    mark("get_history")
     # A curl profile value that the guest gave in a chat wins over the quiz answer.
     profile, unknown = apply_reported_facts(ctx.profile, ctx.unknown_profile_fields, history.situation)
     ctx = replace(
@@ -119,6 +125,7 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
 
     known = read.describe_situation(history.situation, profile, unknown, ctx.env)
     detection = await detect_signals.run(detect_signals.Input(known=known), ctx)
+    mark("detect_signals")
     # The old tables too, so the fixed plan can take a later turn (section 5.5).
     snapshot, records, asked = await asyncio.gather(
         harness.remember_signals(ctx.user_id, ctx.session_id, detection.signals, history.prior_signals),
@@ -127,6 +134,7 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
         ),
         asyncio.to_thread(read.count_questions_in_a_row, ctx.session_id),
     )
+    mark("save_signals")
 
     now = datetime.now(timezone.utc)
     session = SessionSignal(**{k: snapshot[k] for k in SessionSignal.model_fields if k in snapshot})

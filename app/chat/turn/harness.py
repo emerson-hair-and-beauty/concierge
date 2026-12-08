@@ -146,10 +146,12 @@ async def stream_turn(
     event on each line.
     """
     db = get_db()
+    # The recorder starts first, so the turn's times include the profile read.
+    recorder = TurnRecorder(user_id, session_id, engine=engine_name)
     # The Supabase client blocks. Run it in a thread so other users are not held up.
     metadata = await asyncio.to_thread(db.get_user_metadata, user_id) or {}
+    recorder.note("prepare_step", "load_profile")
     shown = _shown_products[session_id]
-    recorder = TurnRecorder(user_id, session_id, engine=engine_name)
     ctx = TurnContext(
         user_id=user_id,
         session_id=session_id,
