@@ -1568,6 +1568,10 @@ Progress:
     same name as in the fixed plan. On the first reply, the lead-in says back
     two or three profile answers ("Your profile says..."). On later turns, it
     names what the guest said. Code refuses a question without a lead-in.
+  - 9 December 2026: no intake fact was ever saved. The database refuses a
+    guest fact without a quote, and the intake facts had none. So the rule
+    "ask first after the builder" never ran live. Each intake fact now keeps
+    the guest's answer as its quote.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

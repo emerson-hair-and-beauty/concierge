@@ -37,10 +37,17 @@ class Intake(BaseModel):
 
 
 class IntakeFact(BaseModel):
-    """One answer, as the situation records keep it."""
+    """One answer, as the situation records keep it.
+
+    The quote is the answer as the guest gave it. The database refuses a fact
+    without the guest's words (situation_records_quote in
+    scripts/sql/create_situation_records.sql). Until 9 December 2026 the intake
+    facts had no quote, so no intake fact was ever saved.
+    """
     field: str
     value: str
     content: str
+    quote: str
 
 
 def _answer(value: Optional[str]) -> str:
@@ -54,12 +61,15 @@ def intake_facts(intake: Intake) -> List[IntakeFact]:
     facts = []
     concern = _answer(intake.concern)
     if concern:
+        concern_words = _answer(intake.concern_label) or concern
         facts.append(IntakeFact(
-            field="main_concern", value=concern, content=f"main concern: {_answer(intake.concern_label) or concern}",
+            field="main_concern", value=concern, content=f"main concern: {concern_words}", quote=concern_words,
         ))
     products = _answer(intake.current_products)
     if products:
-        facts.append(IntakeFact(field="products_used", value=products, content=f"products used now: {products}"))
+        facts.append(IntakeFact(
+            field="products_used", value=products, content=f"products used now: {products}", quote=products,
+        ))
     return facts
 
 

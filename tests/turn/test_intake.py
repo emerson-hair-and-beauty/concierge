@@ -70,6 +70,14 @@ class SaveIntakeTests(unittest.TestCase):
             ("main_concern", "harness", "chat-1", "turn-1"), ("products_used", "harness", "chat-1", "turn-1"),
         })
 
+    def test_each_fact_keeps_the_guest_answer_as_its_quote(self):
+        # The database refuses a fact without a quote (situation_records_quote). Without
+        # one, no intake fact was saved live, so the first reply could advise at once.
+        added, _ = _save(BUILDER, [])
+        self.assertEqual({r.field: r.quote for r in added}, {
+            "main_concern": "Frizz & humidity", "products_used": "sulfate-free shampoo + curl cream",
+        })
+
     def test_a_new_answer_replaces_the_fact_of_an_earlier_chat(self):
         old = SituationRecord(customer_id="guest-1", session_id="chat-0", category="user_reported_fact",
                               field="main_concern", value="dryness", content="main concern: dryness",
