@@ -9,9 +9,12 @@ docs/REBUILD_PLAN.md, sections 4.3 to 4.7. One turn:
    profile builder asks one question, and the next reply advises.
 2. The loop (the model picks): a maximum of MAX_STEPS model steps. The model
    asks, or it advises through build_strategy, search_products and
-   compose_response (app/chat/turn/loop_calls.py).
+   compose_response (app/chat/turn/loop_calls.py). Before the first routine
+   of a chat, it offers the routine choice: with products, or the steps only.
+   It searches for products only when the guest asked for them.
 3. After the decision (code): the reply streams. The harness saves the
-   guesses, the quoted facts and the advice, and sends the product cards.
+   guesses, the quoted facts and the advice, and sends the product cards. A
+   reply without products tells the writer to name none.
 
 The limits: MAX_STEPS model steps, and FIRST_WORD_SECONDS before the reply
 starts. On a time-out, a model error, or too many steps, the fixed plan takes
@@ -29,6 +32,7 @@ from typing import AsyncGenerator, Dict, List, Set
 from app.chat.knowledge.routine_steps import ROUTINE_STEPS
 from app.chat.models import ProductStep, SessionSignal, SituationRecord, TurnContext
 from app.chat.situation import read
+from app.chat.situation.read import ROUTINE_CHOICE_STATUS
 from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.build_strategy.guards import RECENT_LABELS
 from app.chat.tools.compose_response import tool as compose_response
@@ -38,13 +42,18 @@ from app.chat.tools.get_history.profile import apply_reported_facts
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.intake import needs_first_intake_question, started_with_intake
-from app.chat.turn.loop_calls import TOOL_SCHEMAS, LoopTurn, ReplyArgs, event, run_call_with_trace
+from app.chat.turn.loop_calls import LoopTurn, ReplyArgs, event, run_call_with_trace, tools_for
 from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
 from app.core.behaviour.limits import LOOP_FIRST_WORD_SECONDS as FIRST_WORD_SECONDS
 from app.core.behaviour.limits import LOOP_MAX_STEPS as MAX_STEPS
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, RECENT_DAYS
 from app.core.behaviour.limits import INTAKE_MAX_QUESTIONS, MAX_QUESTIONS
+from app.core.behaviour.prompts.loop import (
+    ROUTINE_CHOICE_QUESTION,
+    ROUTINE_STEPS_ONLY_OPTION,
+    ROUTINE_WITH_PRODUCTS_OPTION,
+)
 from app.core.llm import call_with_tools
 
 
@@ -195,12 +204,12 @@ def _assistant_message(step: Dict) -> Dict:
     }
 
 
-async def _model_step(messages: List[Dict], deadline: float) -> Dict:
+async def _model_step(messages: List[Dict], tools: List[Dict], deadline: float) -> Dict:
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise LoopFailed("the time limit")
     try:
-        step = await asyncio.wait_for(call_with_tools(messages, TOOL_SCHEMAS), remaining)
+        step = await asyncio.wait_for(call_with_tools(messages, tools), remaining)
     except asyncio.TimeoutError:
         raise LoopFailed("the time limit") from None
     if not step.get("tool_calls"):
@@ -226,7 +235,7 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
     ]
     for number in range(1, MAX_STEPS + 1):
         started = time.monotonic()
-        step = await _model_step(messages, deadline)
+        step = await _model_step(messages, tools_for(turn), deadline)
         if recorder:
             recorder.note("loop_model", {
                 "step": number, "ms": int((time.monotonic() - started) * 1000), "usage": step.get("usage"),
@@ -332,10 +341,13 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
         "guesses": [{"cause": g.cause, "decision_state": g.decision_state} for g in reply.guesses],
     })
 
-    if reply.mode == "ask":
+    if reply.mode in ("ask", "offer_choice"):
+        question, options = reply.question, reply.options
+        if reply.mode == "offer_choice":
+            # Mrs Eve's words, from the behaviour manifest. The model wrote only the lead-in.
+            question, options = ROUTINE_CHOICE_QUESTION, [ROUTINE_WITH_PRODUCTS_OPTION, ROUTINE_STEPS_ONLY_OPTION]
         async for piece in compose_response.run(
-            compose_response.Input(mode="ask", lead_in=reply.lead_in, question=reply.question,
-                                   options=reply.options), ctx,
+            compose_response.Input(mode="ask", lead_in=reply.lead_in, question=question, options=options), ctx,
         ):
             yield json.dumps(piece.as_event()) + "\n"
         # The guest has the question. The labels must be saved before the turn ends.
@@ -347,10 +359,16 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
     )
     groups = [] if turn.plan.product_exposure == "hidden" else _products_by_step(turn, reply.product_ids)
     handover = reply.handover.model_copy(update={"limits": reply.handover.limits + _defaults_used(ctx)})
+    plan = turn.plan
+    if not groups and not turn.is_follow_up:
+        # No products on this turn: the routine steps only. Without this, the
+        # writer can still name products, from the handover or from memory
+        # (Mrs Eve, 9 December 2026: products only when the guest asks).
+        plan = plan.model_copy(update={"product_exposure": "hidden", "cta_pressure": "none"})
 
     text = ""
     async for piece in compose_response.run(compose_response.Input(
-        strategy=turn.strategy, delivery_plan=turn.plan, products_by_step=groups, handover=handover,
+        strategy=turn.strategy, delivery_plan=plan, products_by_step=groups, handover=handover,
     ), ctx):
         if piece.type == "content":
             text += piece.content or ""
@@ -396,3 +414,7 @@ async def run_loop(ctx: TurnContext, recorder=None) -> AsyncGenerator[str, None]
         recorder.note("build_strategy", turn.strategy.model_dump())
     async for line in _finish(turn.reply, turn):
         yield line
+    if recorder and turn.reply.mode == "offer_choice":
+        # Set after the stream, because the clarification event sets "clarification".
+        # The routine choice is not a question of the diagnosis (read.count_questions_in_a_row).
+        recorder.status = ROUTINE_CHOICE_STATUS

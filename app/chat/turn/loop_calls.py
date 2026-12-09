@@ -5,13 +5,16 @@ docs/REBUILD_PLAN.md, sections 4.3 to 4.5. The model sees four tools:
 - retrieve_evidence: a reader reads the Emerson blog posts that bear on the
   question, and returns findings with the post's words. A guess can rest on a
   post that gave a finding on this turn.
-- build_strategy: the decision state of the guess that it acts on. Mrs Eve's
-  guards check it. If they pass, code runs delivery_plan at once, and the model
-  gets the routine rules and the delivery plan in one observation. After two
-  blocks, the turn uses the engine's own pick.
+- build_strategy: the decision states of the model's guesses, best first. Mrs
+  Eve's guards check them in that order, and the turn uses the first one that
+  passes. When the guards block all of them, the turn uses the engine's own
+  pick. Code runs delivery_plan at once, and the model gets the routine rules
+  and the delivery plan in one observation, so a block costs no model step.
 - search_products: the products for the strategy, in stock.
 - compose_response: ends the turn. "ask" sends one question after its lead-in;
-  "advise" lets the writer write the reply.
+  "offer_choice" asks if the guest wants products, before the first routine of
+  the chat (Mrs Eve, 9 December 2026); "advise" lets the writer write the reply.
+  A product search needs the guest's own words that ask for products.
 
 The model gives only what is its choice. Code fills the rest from the turn (the
 signals, the intent, the strategy), so the model cannot change them. A call
@@ -49,9 +52,17 @@ from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.search_products import tool as search_products
 from app.chat.tools.update_curl_profile import tool as update_curl_profile
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP
-from app.core.behaviour.limits import LOOP_MAX_GUARD_BLOCKS as MAX_GUARD_BLOCKS
 from app.core.behaviour.limits import MAX_QUESTIONS
-from app.core.behaviour.prompts.loop import LOOP_LEAD_IN_FIELD, LOOP_QUESTION_FIELD, LOOP_TOOL_DESCRIPTIONS
+from app.core.behaviour.prompts.loop import (
+    LOOP_ASKED_FOR_PRODUCTS_FIELD,
+    LOOP_DECISION_STATES_FIELD,
+    LOOP_LEAD_IN_FIELD,
+    LOOP_QUESTION_FIELD,
+    LOOP_TOOL_DESCRIPTIONS,
+    ROUTINE_CHOICE_QUESTION,
+    ROUTINE_STEPS_ONLY_OPTION,
+)
+from app.core.text import plain, quote_in, words
 
 # One of Mrs Eve's decision states, as the model can name it.
 DecisionStateName = Literal[tuple(DECISION_STATES)]
@@ -62,7 +73,7 @@ DecisionStateName = Literal[tuple(DECISION_STATES)]
 # ---------------------------------------------------------------------------
 
 class PickArgs(BaseModel):
-    decision_state: DecisionStateName = Field(description="The decision state of the guess that the advice acts on.")
+    decision_states: List[DecisionStateName] = Field(min_length=1, description=LOOP_DECISION_STATES_FIELD)
 
 
 class FollowUpArgs(BaseModel):
@@ -80,6 +91,7 @@ class StepSearch(BaseModel):
 
 class SearchArgs(BaseModel):
     """Routine steps to search in one call. Code runs all steps in parallel."""
+    asked_for_products: str = Field(description=LOOP_ASKED_FOR_PRODUCTS_FIELD)
     steps: List[StepSearch] = Field(
         min_length=1,
         max_length=CHAT_MAX_PRODUCT_STEPS,
@@ -88,7 +100,7 @@ class SearchArgs(BaseModel):
 
 
 class ReplyArgs(BaseModel):
-    mode: Literal["ask", "advise"]
+    mode: Literal["ask", "offer_choice", "advise"]
     guesses: List[Guess] = Field(
         default=[], description="Every guess that is open now, also the guesses from earlier turns that stay open.",
     )
@@ -124,8 +136,8 @@ class ReplyArgs(BaseModel):
         if self.mode == "ask" and not (self.question and len(self.options) in (0, 2, 3, 4)):
             raise ValueError("ask needs a question, and no tap options or 2 to 4 of them")
         # A question without a lead-in felt abrupt (owner, 9 December 2026).
-        if self.mode == "ask" and not (self.lead_in and self.lead_in.strip()):
-            raise ValueError("ask needs a lead_in: what the concierge says before the question")
+        if self.mode in ("ask", "offer_choice") and not (self.lead_in and self.lead_in.strip()):
+            raise ValueError(f"{self.mode} needs a lead_in: what the concierge says before the question")
         if self.mode == "advise" and not self.handover:
             raise ValueError("advise needs the handover")
         return self
@@ -150,7 +162,7 @@ class LoopTurn:
     questions_in_a_row: int
     signals: Optional[SessionSignal] = None        # the evidence that the guards read
     intent: Optional[SessionIntent] = None
-    engine_pick: Optional[StrategyPayload] = None  # the engine's own pick: for the trace, and after two blocks
+    engine_pick: Optional[StrategyPayload] = None  # the engine's own pick: for the trace, and when the guards block every pick
     evidence: Optional["asyncio.Task[None]"] = None   # the detector and the saves of its labels
     max_questions: int = MAX_QUESTIONS   # INTAKE_MAX_QUESTIONS in a chat that started with the intake
     must_ask: bool = False               # the first reply after the profile builder asks one question
@@ -162,7 +174,6 @@ class LoopTurn:
     is_follow_up: bool = False                                # True when follow_up_routine loaded past advice
     metadata_patch: Dict[str, Any] = field(default_factory=dict)      # validated user_metadata updates of this turn
     profile_updates: List[Dict[str, Any]] = field(default_factory=list)
-    blocks: int = 0
     reply: Optional[ReplyArgs] = None  # the call that ended the turn
 
 
@@ -201,6 +212,31 @@ def _strategy_observation(turn: LoopTurn) -> Dict:
     }
 
 
+def routine_choice_offered(messages: List[Dict[str, str]]) -> bool:
+    """True when the concierge already asked the routine choice in this chat."""
+    return any(
+        m.get("role") == "assistant" and plain(ROUTINE_CHOICE_QUESTION) in plain(m.get("content") or "")
+        for m in messages
+    )
+
+
+def _no_request_for_products(quote: str, messages: List[Dict[str, str]]) -> Optional[str]:
+    """Why the quote is not the guest's request for products, or None when it is.
+
+    The quote must be in the guest's own messages of this chat, so the model
+    cannot search for products that nobody asked for (Mrs Eve, 9 December 2026).
+    """
+    if words(quote) == words(ROUTINE_STEPS_ONLY_OPTION):
+        return "The guest chose the routine steps only. Advise without products."
+    guest_words = " ".join(m.get("content") or "" for m in messages if m.get("role") == "user")
+    if not quote_in(quote, guest_words):
+        return (
+            "These words are not in the guest's messages of this chat. If the guest did not ask for products, "
+            "advise without them, or offer the routine choice before the first routine of the chat."
+        )
+    return None
+
+
 async def _evidence(args: retrieve_evidence.Input, turn: LoopTurn) -> CallResult:
     found = await retrieve_evidence.run(args, turn.ctx)
     if found.error:
@@ -215,27 +251,34 @@ async def _evidence(args: retrieve_evidence.Input, turn: LoopTurn) -> CallResult
 
 
 async def _pick(args: PickArgs, turn: LoopTurn) -> CallResult:
-    out = await build_strategy.run(build_strategy.Input(
-        signals=turn.signals, intent=turn.intent, prior_decision_states=turn.delivered,
-        decision_state=args.decision_state,
-    ), turn.ctx)
-    if not out.blocked_by:
-        events = await _use_strategy(turn, out.strategy)
-        return CallResult(_strategy_observation(turn), events=events)
+    """Use the first of the model's decision states that Mrs Eve's guards let through.
 
-    turn.blocks += 1
-    if turn.blocks < MAX_GUARD_BLOCKS:
-        return CallResult(
-            {"blocked_by": out.blocked_by, "next": "Pick another decision state, or ask the guest."},
-            status="blocked",
-        )
-    # Two blocks: the turn uses the engine's own pick (section 6.3).
-    events = await _use_strategy(turn, turn.engine_pick)
+    Until 9 December 2026 the model gave one state, and each block cost a model
+    step: in 12 of 25 live advice turns a guard blocked a pick, 17 steps of
+    about 2.5 seconds each. When the guards block every state, the turn uses
+    the engine's own pick (section 6.3).
+    """
+    blocked = []
+    strategy = None
+    for state in dict.fromkeys(args.decision_states):
+        out = await build_strategy.run(build_strategy.Input(
+            signals=turn.signals, intent=turn.intent, prior_decision_states=turn.delivered, decision_state=state,
+        ), turn.ctx)
+        if not out.blocked_by:
+            strategy = out.strategy
+            break
+        blocked.append({"decision_state": state, "blocked_by": out.blocked_by})
+    from_her_rules = strategy is None
+    events = await _use_strategy(turn, strategy or turn.engine_pick)
     observation = _strategy_observation(turn)
-    observation["blocked_by"] = out.blocked_by
+    if not blocked:
+        return CallResult(observation, events=events)
+
+    observation["blocked"] = blocked
+    names = ", ".join(b["decision_state"] for b in blocked)
     observation["note"] = (
-        f"Mrs Eve's guards blocked two picks. This turn uses {turn.engine_pick.decision_state}, "
-        "the pick of her rules. Advise on it."
+        f"Mrs Eve's guards blocked {names}. This turn uses {turn.strategy.decision_state}"
+        f"{', the pick of her rules' if from_her_rules else ''}. Advise on it."
     )
     return CallResult(observation, status="blocked", events=events)
 
@@ -254,6 +297,9 @@ async def _follow_up(args: FollowUpArgs, turn: LoopTurn) -> CallResult:
     turn.is_follow_up = True
     events = await _use_strategy(turn, out.strategy)
     turn.plan = turn.plan.model_copy(update={"cta_pressure": "none"})
+    if not out.recommended_product_ids:
+        # The advice gave the routine steps only, so its follow-up names no product.
+        turn.plan = turn.plan.model_copy(update={"product_exposure": "hidden"})
     observation = _strategy_observation(turn)
     observation["routine_step_titles"] = out.routine_step_titles
     observation["past_advice"] = out.advice_summary
@@ -286,6 +332,9 @@ async def _search(args: SearchArgs, turn: LoopTurn) -> CallResult:
         return CallResult({"error": "Call build_strategy first. The search uses its product rules."}, status="refused")
     if turn.plan.product_exposure == "hidden":
         return CallResult({"steps": [], "note": "The delivery plan hides products on this turn. Advise without them."})
+    reason = _no_request_for_products(args.asked_for_products, turn.ctx.messages)
+    if reason:
+        return CallResult({"error": reason}, status="refused")
     forbidden = list(dict.fromkeys(
         item.step for item in args.steps if item.step in turn.strategy.routine_constraints.forbidden_steps
     ))
@@ -332,7 +381,18 @@ async def _reply(args: ReplyArgs, turn: LoopTurn) -> CallResult:
     if args.mode == "ask" and turn.questions_in_a_row >= turn.max_questions:
         return CallResult({"error": (
             f"The concierge already asked {turn.questions_in_a_row} questions in a row. Advise now, "
-            "and say in the handover what is still not known."
+            "and say in the handover what is still not known. If the guest has not had the routine choice, "
+            "offer it first."
+        )}, status="refused")
+    if args.mode == "offer_choice" and turn.must_ask:
+        return CallResult({"error": (
+            "This is the first reply after the profile builder. Ask one question about the concern first. "
+            "Offer the routine choice when you are ready to give the routine."
+        )}, status="refused")
+    if args.mode == "offer_choice" and routine_choice_offered(turn.ctx.messages):
+        return CallResult({"error": (
+            "The guest already had the routine choice in this chat. Advise as they chose: with products only "
+            "when they asked for them."
         )}, status="refused")
     if args.mode == "advise" and turn.must_ask:
         return CallResult({"error": (
@@ -386,6 +446,18 @@ TOOL_SCHEMAS = [
                                       "parameters": call.args.model_json_schema()}}
     for name, call in CALLS.items()
 ]
+_AFTER_THE_ROUTINE = [schema for schema in TOOL_SCHEMAS if schema["function"]["name"] != "retrieve_evidence"]
+
+
+def tools_for(turn: LoopTurn) -> List[Dict]:
+    """The tools that the model sees on its next step.
+
+    The blog search checks the guesses and finds extra knowledge, so it closes
+    when the turn has a routine (owner, 9 December 2026). After the routine,
+    it only delayed the reply: 8 to 15 seconds in live turns, and 6 of its 9
+    calls failed.
+    """
+    return TOOL_SCHEMAS if turn.strategy is None else _AFTER_THE_ROUTINE
 
 
 def _short(error: ValidationError) -> str:
@@ -411,13 +483,17 @@ async def run_call(name: str, arguments: str, turn: LoopTurn) -> CallResult:
 async def run_call_with_trace(name: str, arguments: str, turn: LoopTurn) -> CallResult:
     """run_call(), with one trace event for the call: the name, the time and the status.
 
-    A blocked call also gives the guard's reason, so the turn record shows which
-    guard blocked the model's pick.
+    A blocked call also gives the guards' reasons, one for each blocked pick, so
+    the turn record shows which guard blocked the model's picks. A refused or
+    failed call gives its error.
     """
     started = time.monotonic()
     result = await run_call(name, arguments, turn)
     trace = {"tool": name, "ms": int((time.monotonic() - started) * 1000), "status": result.status}
     if result.status == "blocked":
-        trace["blocked_by"] = result.observation.get("blocked_by")
+        trace["blocked_by"] = [b["blocked_by"] for b in result.observation.get("blocked", [])]
+    elif result.status in ("refused", "error"):
+        # A refused step cost 3.6 seconds in a live turn, and the record did not say why (9 December 2026).
+        trace["error"] = result.observation.get("error")
     result.events.append(event("trace", trace))
     return result

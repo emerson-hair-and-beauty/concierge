@@ -17,7 +17,7 @@ and streams the turn:
   `engine` field.
   - The fixed plan (`app/chat/turn/fixed_plan.py`) runs the tools in one fixed
     order. It takes a turn that the loop cannot finish.
-  - The loop (`app/chat/turn/loop.py`) lets a model (`o3`, low effort) read the
+  - The loop (`app/chat/turn/loop.py`) lets a model (`gpt-6-luna`, no reasoning) read the
     guest's situation, make its guesses, and call the tools that it chooses:
     `retrieve_evidence` (the Emerson blog), `build_strategy`, `search_products`
     and `compose_response`

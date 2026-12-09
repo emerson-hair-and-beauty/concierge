@@ -405,7 +405,7 @@ The model cannot skip these steps.
 | Run `detect_signals` after `get_history`, and save each new observation as a record. A label with the same field and the same quote is saved only once. A correction supersedes the old record. | New (section 5.6) |
 | Save the chat messages | `app/chat/route.py` |
 | Run the guards, then `delivery_plan`, right after `build_strategy` | `pipeline.py` (`delivery_plan` only) |
-| After two blocks by a guard, use the engine's own pick for the turn | New (section 6.3) |
+| Check the model's decision states in its order, and use the first that the guards pass. When they block all of them, use the engine's own pick for the turn (two model steps with a block each until 9 December 2026) | New (section 6.3) |
 | Save the guesses and the facts from `compose_response`. A fact needs a quote that is in the chat, word for word. Each id in the list of a guess must be a record of this guest or a blog post that gave a finding on this turn. | New (section 5) |
 | Save an advice record on advice turns: the decision state and the products shown | `app/chat/situation/write.py`, `log_decision_state` (per chat today) |
 | Count the questions in a row from `executions`, and refuse a third question | `thesis_reasoner.py` (in memory today) |
@@ -425,7 +425,8 @@ The limits are:
 - a maximum of 6 model steps,
 - a maximum of 45 seconds before the first word of the reply (20 until 5
   December 2026; you raised it so that a turn can read the blog),
-- after two blocks by a guard: the engine's own pick,
+- when the guards block every decision state that the model gave: the engine's
+  own pick (after two blocks until 9 December 2026),
 - on a time-out, a model error, or too many steps: `fixed_plan.py` takes the turn,
 - a bad tool call: the model reads the error and tries again, inside the step limit.
 
@@ -1592,6 +1593,35 @@ Progress:
   - 9 December 2026: the website showed each inner step ("Finding relevant
     products..."). Mrs Eve wants only "Thinking about your curls". The loop
     and the fixed plan now send one status at the start of the turn.
+  - 9 December 2026: Mrs Eve asked that products come only when the guest
+    wants them. Products that nobody asked for make the concierge look like a
+    sales tool. Before the first routine of a chat, the loop model now offers
+    the routine choice (compose_response, mode `offer_choice`): "Routine with
+    products" or "Routine steps only". The code adds her question and the two
+    taps. A product search needs the guest's own words that ask for products,
+    and the code checks that they are in the guest's messages of this chat. A
+    reply without products tells the writer to name none. The count of
+    questions in a row skips the routine choice and the profile check. The
+    choice is asked again in each new chat, because a new problem can need
+    products. The fixed plan, which takes a turn only when the loop fails,
+    still shows products.
+  - 9 December 2026: OpenAI shuts down `o3` in the API on 11 December 2026.
+    The loop and the thesis step moved to `gpt-6-luna` with no reasoning
+    (`none`). In a test of 4 real loop steps and 2 thesis prompts, it picked
+    the same decision state as `o3` every time, at 1.1 to 2.6 seconds a step
+    (`o3`: 1.5 to 5.9). The numbers are in `app/core/behaviour/ai_models.py`.
+  - 9 December 2026: in 25 live advice turns, 29 of the 105 model steps were
+    blocked or refused. In 12 turns a guard blocked the model's pick (17 steps,
+    about 2.5 seconds each). build_strategy now takes the decision
+    states of the guesses, best first, and uses the first one that the guards
+    pass, so a block costs no model step. In 12 turns the first step tried to
+    advise before build_strategy and was refused (about 4 seconds each). The
+    turn rule now says to call build_strategy first. The blog search ran only
+    after the routine was chosen, to fill the handover references: 8 to 15
+    seconds, and 6 of its 9 calls failed. You said that the blog search is
+    only to check the guesses or to find extra knowledge, so the model no
+    longer sees it once the turn has a routine (`tools_for` in
+    `app/chat/turn/loop_calls.py`).
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

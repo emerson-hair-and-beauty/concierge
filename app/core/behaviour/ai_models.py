@@ -39,14 +39,26 @@ WRITER_TEMPERATURE = 0.1
 #   o3 low            8/10 agree  4.5s  ~560 output tokens, the clearest questions
 #   gpt-5.4 / 5.5     8/10 agree  8-11s, no gain for the wait
 #   gpt-5.4-mini medium 8/10 agree 6.9s, ~1,550 output tokens: more thinking did not help
-THESIS_MODEL = os.getenv("THESIS_MODEL", "o3")
-THESIS_EFFORT = os.getenv("THESIS_EFFORT", "low")
+#
+# 9 December 2026: o3 shuts down in the API on 11 December 2026, so both steps
+# moved to gpt-6-luna with no reasoning ("none"). Measured on 4 real loop steps
+# of a test chat (the first question, the routine choice, a routine after
+# "Routine steps only", a follow-up), and on 2 thesis prompts of the same chat:
+#   o3 low            loop: the expected step 12/12 runs, 1.5-5.9s a step; thesis 4.4-6.4s
+#   gpt-6-luna none   loop: the expected step 10/12 runs, 1.1-2.6s a step; thesis 2.3-2.7s
+#                     (once the blog first, once a question in the lead-in that did not fit)
+#   gpt-6-luna low    thesis 3.8-4.4s; in the loop it called the blog first 3/4 times
+#   gpt-6.2-sol low   4.7s a step, and the expected step 2/4 times
+#   gpt-5.4-mini none 1.2s a step, but it skipped the routine choice every time
+# gpt-6-luna picked the same decision state as o3 every time. These models refuse
+# tools with a reasoning effort other than "none" in chat completions.
+THESIS_MODEL = os.getenv("THESIS_MODEL", "gpt-6-luna")
+THESIS_EFFORT = os.getenv("THESIS_EFFORT", "none")
 
 # The loop model (LOOP_MODEL, LOOP_EFFORT): the same model and effort as the
-# thesis step, because they gave the clearest questions. The A/B test can try
-# another model here.
-LOOP_MODEL = os.getenv("LOOP_MODEL", "o3")
-LOOP_EFFORT = os.getenv("LOOP_EFFORT", "low")
+# thesis step (see above). The A/B test can try another model here.
+LOOP_MODEL = os.getenv("LOOP_MODEL", "gpt-6-luna")
+LOOP_EFFORT = os.getenv("LOOP_EFFORT", "none")
 
 # The blog reader (EVIDENCE_MODEL). It reads a lot of text, so it uses a fast,
 # low-cost model. It is not a reasoning model, so it has no effort.

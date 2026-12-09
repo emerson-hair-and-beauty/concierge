@@ -8,10 +8,6 @@
 LOOP_MAX_STEPS = 6
 LOOP_FIRST_WORD_SECONDS = 45
 
-# After this many blocks by a guard, the loop uses the engine's own pick
-# (docs/REBUILD_PLAN.md, section 6.3).
-LOOP_MAX_GUARD_BLOCKS = 2
-
 # The concierge asks at most this many questions in a row, in both engines
 # (section 6.4). The owner kept it at 2 (5 December 2026).
 MAX_QUESTIONS = 2

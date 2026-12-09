@@ -106,6 +106,12 @@ def _notes(record: Dict, action_type: str) -> List:
     return [a["output"] for a in record["actions"] if a["action_type"] == action_type]
 
 
+def _guard_reasons(note: Dict) -> List[str]:
+    """The guards' reasons in one blocked call: one text in older records, a list since 9 December 2026."""
+    reasons = note.get("blocked_by") or []
+    return [reasons] if isinstance(reasons, str) else reasons
+
+
 def model_use(entries: List[Dict], record: Dict) -> Dict[str, Dict[str, int]]:
     """Calls and tokens of each model in one turn.
 
@@ -141,7 +147,10 @@ def turn_summary(turn: Dict, entries: List[Dict]) -> Dict:
         "decision_state": decision_state(record),
         "engine_pick": next(iter(_notes(record, "engine_pick")), None),
         "fallback": bool(_notes(record, "fallback")),
-        "blocked_by": [n.get("blocked_by") for n in _notes(record, "tool_call") if n.get("status") == "blocked"],
+        "blocked_by": [
+            reason for n in _notes(record, "tool_call") if n.get("status") == "blocked"
+            for reason in _guard_reasons(n)
+        ],
         "products": len(shown[-1]) if shown else 0,
         # A question arrives whole at the end of the turn, so its first word comes at the end.
         "first_word_ms": record["first_content_ms"] if record["first_content_ms"] is not None else record["total_ms"],

@@ -17,6 +17,7 @@ import json
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from app.chat.models import ClarificationOption, ClarificationRequest, TurnContext
+from app.chat.situation.read import PROFILE_SUMMARY_STATUS
 from app.chat.tools.summarize_profile import tool as summarize_profile
 from app.chat.turn.intake import NO_ANSWER, Intake
 from app.chat.turn.turn_record import TurnRecorder
@@ -28,7 +29,6 @@ from app.core.behaviour.prompts.profile_summary import (
 )
 from app.core.text import words
 
-PROFILE_SUMMARY_STATUS = "profile_summary"
 
 
 def _event(kind: str, content: Any) -> str:

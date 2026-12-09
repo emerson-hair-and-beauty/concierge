@@ -25,6 +25,13 @@ from app.chat.models import JTEDeliveryPlan, Product, SessionIntent, SessionSign
 from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
 from app.chat.turn import loop, loop_calls
 from app.chat.turn.turn_record import TurnRecorder
+from app.core.behaviour.prompts.loop import (
+    LOOP_MUST_ADVISE,
+    ROUTINE_CHOICE_QUESTION,
+    ROUTINE_STEPS_ONLY_OPTION,
+    ROUTINE_WITH_PRODUCTS_OPTION,
+)
+from app.core.behaviour.prompts.writer import WRITER_CTA_INSTRUCTIONS, WRITER_EXPOSURE_INSTRUCTIONS
 from tests.fakes import FakeCatalogue, FakeDatabase
 
 # The guest never gave the texture or the porosity, so the profile holds defaults.
@@ -46,6 +53,9 @@ COATED = {"coated_feel": True, "confidence_score": 0.8, "evidence_quote": "waxy"
           "quotes": {"coated_feel": "my hair feels waxy"}}
 NOTHING = {"confidence_score": 0.3}
 MESSAGES = [{"role": "user", "content": "My hair feels waxy and I use shea butter every wash."}]
+# A search needs the guest's own words that ask for products (Mrs Eve, 9 December 2026).
+ASKED = "Which products should I use?"
+PRODUCT_REQUEST = [{"role": "user", "content": f"{MESSAGES[0]['content']} {ASKED}"}]
 
 HANDOVER = {"situation": "Waxy hair and shea butter every wash.", "acting_on": "buildup from heavy butters"}
 GUESS = {"cause": "buildup from heavy butters", "decision_state": "reset_first", "based_on": ["R1"]}
@@ -76,11 +86,12 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
     """
     db = FakeDatabase("chat-1", rows or {})
     catalogue = FakeCatalogue(CATALOGUE)
-    seen, prompts = [], []
+    seen, prompts, tools_seen = [], [], []
     steps = iter(script)
 
     async def fake_model(model_messages, tools):
         seen.append(copy.deepcopy(model_messages))
+        tools_seen.append([t["function"]["name"] for t in tools])
         calls = next(steps)
         return {"content": None, "usage": {},
                 "tool_calls": [dict(c, id=f"call-{len(seen)}-{n}") for n, c in enumerate(calls)]}
@@ -132,7 +143,7 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
         await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
 
     return {"events": events, "db": db, "seen": seen, "prompts": prompts, "record": recorder.finish(),
-            "searches": catalogue.searches}
+            "searches": catalogue.searches, "tools": tools_seen}
 
 
 def run(script, **kwargs) -> dict:
@@ -170,13 +181,13 @@ class AdviceTurnTests(unittest.TestCase):
             ],
         )
         cls.result = run([
-            [call("build_strategy", decision_state="reset_first")],
-            [call("search_products", steps=[
+            [call("build_strategy", decision_states=["reset_first"])],
+            [call("search_products", asked_for_products=ASKED, steps=[
                 {"step": "clarify", "need": "lift the residue"},
                 {"step": "light_styler", "need": "light hold"},
             ])],
             [call("compose_response", **reply)],
-        ])
+        ], messages=PRODUCT_REQUEST)
 
     def test_the_events_come_in_order(self):
         kinds = types(self.result)
@@ -261,6 +272,15 @@ class AdviceTurnTests(unittest.TestCase):
         # As in the fixed plan, so scripts/replay/compare_engines.py reads both engines the same way.
         self.assertEqual([n["decision_state"] for n in notes(self.result, "build_strategy")], ["reset_first"])
 
+    def test_the_blog_search_closes_when_the_turn_has_a_routine(self):
+        # The blog checks the guesses and finds extra knowledge (owner, 9 December 2026).
+        first, *after_the_routine = self.result["tools"]
+        self.assertIn("retrieve_evidence", first)
+        self.assertEqual(len(after_the_routine), 2)
+        for tools in after_the_routine:
+            self.assertNotIn("retrieve_evidence", tools)
+            self.assertIn("compose_response", tools)
+
     def test_each_search_looks_only_in_its_step(self):
         # reset_first has first choices, so each step makes two searches: all products, and first choices.
         filters = [s["filter"] for s in self.result["searches"]]
@@ -305,10 +325,10 @@ class AskTurnTests(unittest.TestCase):
         asked = {"executions": [{"status": "clarification"}, {"status": "clarification"}]}
         result = run([
             [call("compose_response", **QUESTION)],
-            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
         ], rows=asked)
-        self.assertIn("asked 2. Advise on this turn.", result["seen"][0][1]["content"])
+        self.assertIn(f"asked 2.{LOOP_MUST_ADVISE}", result["seen"][0][1]["content"])
         self.assertEqual(traces(result)[0], ("compose_response", "refused"))
         self.assertIn("2 questions in a row", json.loads(result["seen"][1][-1]["content"])["error"])
         self.assertNotIn("clarification", types(result))
@@ -325,10 +345,10 @@ class AskTurnTests(unittest.TestCase):
         }
         result = run([
             [call("compose_response", **QUESTION)],
-            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
         ], rows=rows)
-        self.assertIn("asked 1. Advise on this turn.", result["seen"][0][1]["content"])
+        self.assertIn(f"asked 1.{LOOP_MUST_ADVISE}", result["seen"][0][1]["content"])
         self.assertEqual(traces(result)[0], ("compose_response", "refused"))
         self.assertNotIn("clarification", types(result))
 
@@ -341,7 +361,7 @@ class AskTurnTests(unittest.TestCase):
             "status": "active",
         }]}
         result = run([
-            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
             [call("compose_response", **QUESTION)],
         ], rows=rows)
@@ -362,7 +382,7 @@ class AskTurnTests(unittest.TestCase):
             }],
         }
         result = run([
-            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
             [call("compose_response", **QUESTION)],
         ], rows=rows)
@@ -378,7 +398,7 @@ class AskTurnTests(unittest.TestCase):
             "situation_records": rows["situation_records"],
         }
         follow_up = run([
-            [call("build_strategy", decision_state="balanced_routine_first")],
+            [call("build_strategy", decision_states=["balanced_routine_first"])],
             [call("compose_response", **ADVICE)],
         ], signals=NOTHING, rows=follow_up_rows)
         self.assertNotIn("Ask one question on this turn", follow_up["seen"][0][1]["content"])
@@ -394,6 +414,96 @@ class AskTurnTests(unittest.TestCase):
         self.assertEqual(traces(result)[0], ("compose_response", "error"))
         self.assertIn("ask needs a lead_in", json.loads(result["seen"][1][-1]["content"])["error"])
         self.assertEqual(result["events"][-1]["content"]["question"], "You said your hair feels waxy. Do you clarify?")
+
+
+class RoutineChoiceTests(unittest.TestCase):
+    """Products only when the guest wants them (Mrs Eve, 9 December 2026).
+
+    Before the first routine of a chat, the concierge asks if the guest wants a
+    routine with products or the steps only. A product search needs the guest's
+    own words that ask for products.
+    """
+
+    LEAD_IN = "So the itch starts after wash day."
+    CHOICE = {"mode": "offer_choice", "lead_in": LEAD_IN, "guesses": [GUESS]}
+
+    @staticmethod
+    def _after_the_choice(tap: str) -> list:
+        return [
+            {"role": "user", "content": "My scalp itches after wash day."},
+            {"role": "assistant", "content": f"{RoutineChoiceTests.LEAD_IN} {ROUTINE_CHOICE_QUESTION}"},
+            {"role": "user", "content": tap},
+        ]
+
+    def test_the_choice_has_mrs_eves_question_and_taps_after_the_lead_in(self):
+        result = run([[call("compose_response", **self.CHOICE)]])
+        clarification = result["events"][-1]
+        self.assertEqual(clarification["type"], "clarification")
+        self.assertEqual(clarification["content"]["question"], f"{self.LEAD_IN} {ROUTINE_CHOICE_QUESTION}")
+        self.assertEqual([o["label"] for o in clarification["content"]["options"]],
+                         [ROUTINE_WITH_PRODUCTS_OPTION, ROUTINE_STEPS_ONLY_OPTION])
+        # Not a question of the diagnosis, so the count of questions in a row skips it.
+        self.assertEqual(result["record"]["status"], read.ROUTINE_CHOICE_STATUS)
+        self.assertEqual(records(result, "advice"), [])
+
+    def test_the_first_reply_after_the_builder_asks_about_the_concern_first(self):
+        rows = {"situation_records": [{
+            "id": "f1", "customer_id": "guest-1", "execution_id": "turn-0", "category": "user_reported_fact",
+            "field": "main_concern", "value": "dryness", "content": "main concern: Dryness", "source": "harness",
+            "status": "active", "session_id": "chat-1",
+        }]}
+        result = run([
+            [call("compose_response", **self.CHOICE)],
+            [call("compose_response", **QUESTION)],
+        ], rows=rows)
+        self.assertEqual(traces(result)[0], ("compose_response", "refused"))
+        self.assertIn("Ask one question about the concern first", json.loads(result["seen"][1][-1]["content"])["error"])
+        self.assertEqual(result["events"][-1]["content"]["question"], "You said your hair feels waxy. Do you clarify?")
+
+    def test_the_choice_comes_once_in_a_chat(self):
+        result = run([
+            [call("compose_response", **self.CHOICE)],
+            [call("build_strategy", decision_states=["scalp_calm_first"])],
+            [call("compose_response", **ADVICE)],
+        ], messages=self._after_the_choice(ROUTINE_STEPS_ONLY_OPTION))
+        self.assertEqual(traces(result)[0], ("compose_response", "refused"))
+        self.assertIn("already had the routine choice", json.loads(result["seen"][1][-1]["content"])["error"])
+        self.assertIn("content", types(result))
+
+    def test_a_search_without_the_guests_request_is_refused_and_the_writer_names_no_product(self):
+        result = run([
+            [call("build_strategy", decision_states=["reset_first"])],
+            [call("search_products", asked_for_products=ASKED, steps=[{"step": "clarify"}])],
+            [call("compose_response", **ADVICE)],
+        ])
+        self.assertEqual(traces(result)[1], ("search_products", "refused"))
+        refused = next(e["content"] for e in result["events"]
+                       if e["type"] == "trace" and e["content"]["tool"] == "search_products")
+        self.assertIn("not in the guest's messages", refused["error"])
+        self.assertEqual(result["searches"], [])
+        self.assertNotIn("products", types(result))
+        self.assertIn(WRITER_EXPOSURE_INSTRUCTIONS["hidden"], result["prompts"][0])
+        self.assertIn(WRITER_CTA_INSTRUCTIONS["none"], result["prompts"][0])
+
+    def test_the_steps_only_tap_is_not_a_request_for_products(self):
+        result = run([
+            [call("build_strategy", decision_states=["reset_first"])],
+            [call("search_products", asked_for_products=ROUTINE_STEPS_ONLY_OPTION, steps=[{"step": "clarify"}])],
+            [call("compose_response", **ADVICE)],
+        ], messages=self._after_the_choice(ROUTINE_STEPS_ONLY_OPTION))
+        self.assertEqual(traces(result)[1], ("search_products", "refused"))
+        self.assertIn("chose the routine steps only", json.loads(result["seen"][2][-1]["content"])["error"])
+        self.assertNotIn("products", types(result))
+
+    def test_the_with_products_tap_lets_the_model_search(self):
+        result = run([
+            [call("build_strategy", decision_states=["reset_first"])],
+            [call("search_products", asked_for_products=ROUTINE_WITH_PRODUCTS_OPTION, steps=[{"step": "clarify"}])],
+            [call("compose_response", **dict(ADVICE, product_ids=["p-detox"]))],
+        ], messages=self._after_the_choice(ROUTINE_WITH_PRODUCTS_OPTION))
+        self.assertEqual(traces(result)[1], ("search_products", "ok"))
+        self.assertIn("products", types(result))
+        self.assertNotIn(WRITER_EXPOSURE_INSTRUCTIONS["hidden"], result["prompts"][0])
 
 
 class ParallelStartTests(unittest.TestCase):
@@ -433,28 +543,51 @@ class ParallelStartTests(unittest.TestCase):
 
 
 class GuardTests(unittest.TestCase):
-    def test_after_two_blocks_the_turn_uses_the_engine_pick(self):
-        # Nothing shows residue, so the guard "a reset needs residue" blocks reset_first.
-        result = run([
-            [call("build_strategy", decision_state="reset_first")],
-            [call("build_strategy", decision_state="reset_first")],
+    """Nothing shows residue, so the guard "a reset needs residue" blocks reset_first.
+
+    A block costs no model step: the same call checks the model's next guess.
+    """
+
+    @staticmethod
+    def _advise_after(decision_states):
+        return run([
+            [call("build_strategy", decision_states=decision_states)],
             [call("compose_response", **dict(ADVICE, guesses=[]))],
         ], signals=NOTHING, messages=[{"role": "user", "content": "My curls look dull."}])
-        self.assertEqual(traces(result)[:2], [("build_strategy", "blocked"), ("build_strategy", "blocked")])
-        first = json.loads(result["seen"][1][-1]["content"])
-        self.assertTrue(first["blocked_by"].startswith("A reset needs residue"))
-        self.assertNotIn("decision_state", first)
-        engine_pick = notes(result, "engine_pick")[0]
-        self.assertNotEqual(engine_pick, "reset_first")
-        second = json.loads(result["seen"][2][-1]["content"])
-        self.assertEqual(second["decision_state"], engine_pick)
+
+    def test_a_block_moves_to_the_next_guess_in_the_same_step(self):
+        result = self._advise_after(["reset_first", "balanced_routine_first"])
+        self.assertEqual(len(result["seen"]), 2)
+        self.assertEqual(traces(result), [("build_strategy", "blocked"), ("compose_response", "ok")])
+        observation = json.loads(result["seen"][1][-1]["content"])
+        self.assertEqual(observation["decision_state"], "balanced_routine_first")
+        self.assertEqual([b["decision_state"] for b in observation["blocked"]], ["reset_first"])
+        self.assertTrue(observation["blocked"][0]["blocked_by"].startswith("A reset needs residue"))
+        self.assertNotIn("the pick of her rules", observation["note"])
         strategy = next(e["content"] for e in result["events"] if e["type"] == "strategy")
-        self.assertEqual(strategy["decision_state"], engine_pick)
+        self.assertEqual(strategy["decision_state"], "balanced_routine_first")
         # The turn record keeps which guard blocked each pick.
         blocked = [n for n in notes(result, "tool_call") if n["status"] == "blocked"]
-        self.assertEqual(len(blocked), 2)
-        self.assertTrue(all(n["blocked_by"].startswith("A reset needs residue") for n in blocked))
+        self.assertEqual(len(blocked), 1)
+        self.assertEqual(len(blocked[0]["blocked_by"]), 1)
+        self.assertTrue(blocked[0]["blocked_by"][0].startswith("A reset needs residue"))
+
+    def test_when_every_guess_is_blocked_the_turn_uses_the_engine_pick(self):
+        result = self._advise_after(["reset_first"])
+        self.assertEqual(len(result["seen"]), 2)
+        engine_pick = notes(result, "engine_pick")[0]
+        self.assertNotEqual(engine_pick, "reset_first")
+        observation = json.loads(result["seen"][1][-1]["content"])
+        self.assertEqual(observation["decision_state"], engine_pick)
+        self.assertIn("the pick of her rules", observation["note"])
         self.assertEqual([n["decision_state"] for n in notes(result, "build_strategy")], [engine_pick])
+
+    def test_a_guess_that_passes_first_gives_no_block(self):
+        result = self._advise_after(["balanced_routine_first", "reset_first"])
+        self.assertEqual(traces(result), [("build_strategy", "ok"), ("compose_response", "ok")])
+        observation = json.loads(result["seen"][1][-1]["content"])
+        self.assertEqual(observation["decision_state"], "balanced_routine_first")
+        self.assertNotIn("blocked", observation)
 
 
 class BadCallTests(unittest.TestCase):
@@ -548,7 +681,7 @@ class ProductGroupTests(unittest.TestCase):
                                           friction_score="low", emotional_state="neutral")
         with contextlib.redirect_stdout(io.StringIO()):
             strategy = build_strategy_payload(PROFILE, SessionSignal(), EnvironmentalContext(), intent)
-        ctx = TurnContext("guest-1", "chat-1", MESSAGES, PROFILE, EnvironmentalContext())
+        ctx = TurnContext("guest-1", "chat-1", PRODUCT_REQUEST, PROFILE, EnvironmentalContext())
         turn = loop_calls.LoopTurn(ctx=ctx, records=[], signals=SessionSignal(), intent=intent,
                                    delivered=[], session_states=[], engine_pick=strategy, questions_in_a_row=0)
         turn.strategy = strategy
@@ -584,21 +717,21 @@ class ProductGroupTests(unittest.TestCase):
             tone_profile="expert_calm", ask_strategy="no_question", readiness_band="medium", readiness_score=3)
         turn.strategy = turn.strategy.model_copy(update={"routine_constraints": turn.strategy.routine_constraints.model_copy(
             update={"forbidden_steps": ["style"]})})
-        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"steps": [{"step": "style"}]}), turn))
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"asked_for_products": ASKED, "steps": [{"step": "style"}]}), turn))
         self.assertEqual(result.status, "refused")
         self.assertIn("leave out 'style'", result.observation["error"])
 
     def test_a_step_without_products_is_not_a_search(self):
         turn = self._turn({})
         result = asyncio.run(loop_calls.run_call(
-            "search_products", json.dumps({"steps": [{"step": "stretch_or_elongate"}]}), turn,
+            "search_products", json.dumps({"asked_for_products": ASKED, "steps": [{"step": "stretch_or_elongate"}]}), turn,
         ))
         self.assertEqual(result.status, "error")
 
     def test_more_than_three_steps_in_one_search_is_rejected(self):
         turn = self._turn({})
         four = [{"step": s} for s in ("cleanse", "condition", "moisturise", "style")]
-        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"steps": four}), turn))
+        result = asyncio.run(loop_calls.run_call("search_products", json.dumps({"asked_for_products": ASKED, "steps": four}), turn))
         self.assertEqual(result.status, "error")
         self.assertIn("at most 3", result.observation["error"])
 
@@ -707,7 +840,7 @@ class FollowUpAndProfileUpdateLoopTests(unittest.TestCase):
                 {"field": "moisture_behaviour", "value": "low", "quote": "My porosity is low"},
                 {"field": "has_filtration", "value": "yes", "quote": "I have a water filter now"},
             ])],
-            [call("build_strategy", decision_state="reset_first")],
+            [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
         ], messages=messages)
 

@@ -22,6 +22,27 @@ the model with the tools.
 # follow-up on our recommendation" (follow_up_routine) and "A change to their
 # curl profile" (update_curl_profile). HOW A TURN WORKS got steps 4 and 7. The
 # old step 5, "To advise:", became step 6, "To advise on a new recommendation:".
+# Later on 9 December 2026, Mrs Eve asked that products come only when the guest
+# wants them: products that nobody asked for make the concierge look like a
+# sales tool. Step 6 (the routine choice) came in, and the old steps 6 to 8
+# became 7 to 9. Step 7b read: "Unless the delivery plan hides products, call
+# search_products once with all the routine steps that need a product (up to
+# {max_product_steps} steps in one call). The routine rules of build_strategy
+# name the steps. For each step, state what the guest needs from it in a few
+# words." Step 7c read "...the handover, and product_ids. For each searched
+# step...". The product request read: "Ask at most one question, then advise."
+# LIMITS got its last sentence.
+# Later on 9 December 2026: in 12 of 25 live advice turns a guard blocked the
+# model's pick, 17 steps in all, and each block cost a model step.
+# build_strategy then took the decision states of the guesses, best first. Step
+# 7a read: "Call build_strategy with the decision state of the guess that you
+# act on. Mrs Eve's guards check it. If a guard blocks it, read the reason and
+# pick again."
+# Later on 9 December 2026: the blog search ran after the routine was chosen,
+# only to fill the handover references. It added 8 to 15 seconds, and 6 of its 9
+# calls in live turns failed. The owner said that the blog search is only to check the
+# guesses or to find extra knowledge, so it closes when the turn has a routine.
+# Step 2 got its last sentence.
 LOOP_SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
 to women with curly and textured hair.
@@ -56,7 +77,8 @@ you solve: your guesses are about what stands between their hair and the goal. Y
 not see the look or the person, so never describe their hair from memory. Unless the \
 guest already said it, ask what they like about the look, for example the curl shape, \
 the definition or the length.
-- A product request: the guest asks for products. Ask at most one question, then advise.
+- A product request: the guest asks for products. That is their choice, so do not offer \
+the routine choice. Ask at most one question, then advise with products.
 - A first routine: the guest is new to curl care and names no problem. There is no \
 cause to find, so advise a simple first routine (usually balanced_routine_first).
 - A habit that they cannot change, for example a daily wash for work or the gym. Treat \
@@ -86,36 +108,47 @@ tells the paths apart. Find evidence in the Emerson blog with retrieve_evidence:
 it the question to settle and your guesses, and a reader reads every post that bears on \
 them. \
 Mrs Eve's "check before this path" notes say what an expert wants to know before each \
-path.
+path. The blog search is only to check your guesses or to find extra knowledge before \
+you choose the routine. After build_strategy or follow_up_routine, it is closed.
 3. Then advise. Also advise when the guest wants an answer now, or when the message is \
 not about their hair (the store, delivery, a price).
 4. When the guest updates or corrects a curl profile answer, call update_curl_profile \
 before build_strategy, follow_up_routine, or compose_response.
 5. To ask: call compose_response with mode "ask".
-6. To advise on a new recommendation:
-   a. Call build_strategy with the decision state of the guess that you act on. Mrs \
-Eve's guards check it. If a guard blocks it, read the reason and pick again.
-   b. Unless the delivery plan hides products, call search_products once with all the \
-routine steps that need a product (up to {max_product_steps} steps in one call). The \
-routine rules of build_strategy name the steps. For each step, state what the guest \
-needs from it in a few words.
-   c. Call compose_response with mode "advise", the handover, and product_ids. For each \
-searched step, include 2 to {products_per_step} fitting product ids (best first) \
-whenever more than one fits, so the guest gets a choice at each step rather than a \
-single product. If only one product fits a step, include that one. Put the blog \
-findings that you use in the handover references.
-7. To answer a follow-up about a recommendation already in PAST ADVICE: call \
+6. Give products only when the guest asks for them. Before the first routine of the \
+chat, if the guest has not said whether they want products, call compose_response with \
+mode "offer_choice" instead of advising. Give your guesses and only the lead-in. The code \
+adds the question (a routine with products, or the routine steps only) and its two tap \
+options. Offer the choice once in a chat. On the turn after it, advise as the guest chose.
+7. To advise on a new recommendation:
+   a. Call build_strategy with the decision states of your guesses, best first. Mrs \
+Eve's guards check them in that order, and the turn uses the first one that passes. If \
+they block all of them, the turn uses the pick of her rules. Advise on the decision \
+state that build_strategy returns.
+   b. Call search_products only when the guest asked for products in this chat: they \
+chose the routine with products, or they asked for products in their own words. Give \
+their exact words in asked_for_products. Unless the delivery plan hides products, call \
+it once with all the routine steps that need a product (up to {max_product_steps} steps \
+in one call). The routine rules of build_strategy name the steps. For each step, state \
+what the guest needs from it in a few words. Without a request for products, do not \
+search: the reply gives the routine steps only.
+   c. Call compose_response with mode "advise", the handover, and product_ids (empty \
+without a search). For each searched step, include 2 to {products_per_step} fitting \
+product ids (best first) whenever more than one fits, so the guest gets a choice at each \
+step rather than a single product. If only one product fits a step, include that one. \
+Put the blog findings that you use in the handover references.
+8. To answer a follow-up about a recommendation already in PAST ADVICE: call \
 follow_up_routine (you may call retrieve_evidence in the same step), then call \
 compose_response with mode "advise", the handover, and product_ids empty unless the \
 guest asked for new product options.
-8. In compose_response, always give your guesses. Also give each new fact that the guest \
+9. In compose_response, always give your guesses. Also give each new fact that the guest \
 told us, with their exact words: for example the products they use, their routine, or a \
 curl profile value that they correct.
 
 LIMITS
 - At most {max_questions} questions in a row. The turn message says how many the \
 concierge already asked. After that, advise, and say in the handover what is still not \
-known.
+known. The routine choice is not one of these questions.
 - One question in a turn, about one fact. When the answer is one of a few choices, give \
 2 to 4 tap options in everyday words. For an open question, give none.
 - In a question, use only the symptoms that the guest said. Never add a feeling or a \
@@ -146,7 +179,14 @@ LOOP_TURN_MESSAGE = (
     "QUESTIONS IN A ROW: the concierge asked {questions_in_a_row}.{turn_rule}\n\n"
     "THE CHAT (oldest first; the last message is new)\n{chat}"
 )
-LOOP_MUST_ADVISE = " Advise on this turn."
+# 9 December 2026: the routine choice came before the first routine of a chat
+# (LOOP_SYSTEM_PROMPT, step 6). In a live advice turn the same day, the first
+# model step called compose_response without build_strategy, and the code
+# refused it: 3.6 seconds lost. The text read: " Advise on this turn."
+LOOP_MUST_ADVISE = (
+    " Ask no more questions on this turn. If the guest has not had the routine choice, offer it. "
+    "Otherwise advise, and call build_strategy first."
+)
 # The first engine reply after the profile builder (app/chat/turn/intake.py). A
 # live reply that advised at once felt like a form, not an expert (owner, 8
 # December 2026). The same day, the builder replaced the four intake chips, and
@@ -182,9 +222,13 @@ LOOP_MUST_ASK = (
 # profile says..." right after the guest confirmed the summary repeated the same
 # facts. Right after the profile check, the lead-in now confirms any change the
 # guest just gave and goes straight to their main concern and why the question
-# matters.
+# matters. Later the same day, the routine choice (mode offer_choice) came in, and
+# it uses the lead-in too. The first words read "ask: ". In a model test the
+# same day, an offer_choice lead-in asked the routine choice itself, and the code
+# then added the same question. The second sentence came in.
 LOOP_LEAD_IN_FIELD = (
-    "ask: what the concierge says before the question, in the same message. "
+    "ask and offer_choice: what the concierge says before the question, in the same message. "
+    "In offer_choice, never ask about products yourself: the code adds that question after the lead-in. "
     "Right after the curl profile check, do not summarize the profile again or start with \"Your profile says\": "
     "if the guest just gave a change to their profile, confirm that change in a few words; then name their main "
     "concern and say in one short sentence why the question matters. "
@@ -208,12 +252,21 @@ LOOP_QUESTION_FIELD = "ask: the one question, after the lead-in. Do not repeat t
 
 # What each tool does, as the loop model reads it (app/chat/turn/loop_calls.py).
 # update_curl_profile and follow_up_routine came in on 9 December 2026 (see
-# LOOP_SYSTEM_PROMPT). The other descriptions did not change.
+# LOOP_SYSTEM_PROMPT). Later the same day, search_products got the sentence that
+# starts "Only when the guest asked for products", and compose_response got
+# mode 'offer_choice'. Later on 9 December 2026, build_strategy took the decision
+# states of the guesses, best first (see LOOP_SYSTEM_PROMPT). Its description
+# read: "Check the decision state of the guess that you act on against Mrs Eve's
+# guards. If they pass, returns her routine rules and the delivery plan. If a
+# guard blocks it, returns the reason." The same day, the blog search closed when
+# the turn has a routine (see LOOP_SYSTEM_PROMPT), and retrieve_evidence got its
+# last sentence. The other descriptions did not change.
 LOOP_TOOL_DESCRIPTIONS = {
     "retrieve_evidence": (
         "Find evidence in the Emerson blog. A reader reads every post that bears on your question, and "
         "returns findings with the post's exact words and its id. Use it to check your guesses against "
-        "what Emerson teaches. A guess can rest on a post id that gave a finding."
+        "what Emerson teaches. A guess can rest on a post id that gave a finding. Use it before you choose "
+        "the routine: after build_strategy or follow_up_routine, it is closed."
     ),
     "update_curl_profile": (
         "Update one or more fields of the guest's saved curl profile when the guest says something has "
@@ -221,8 +274,9 @@ LOOP_TOOL_DESCRIPTIONS = {
         "the guest's exact words. If a value fits no option, returns the valid options so you can ask."
     ),
     "build_strategy": (
-        "Check the decision state of the guess that you act on against Mrs Eve's guards. If they pass, "
-        "returns her routine rules and the delivery plan. If a guard blocks it, returns the reason."
+        "Check the decision states of your guesses, best first, against Mrs Eve's guards. Returns the first "
+        "one that passes, with her routine rules and the delivery plan, and the reason for each one that a "
+        "guard blocked. If the guards block all of them, returns the pick of her rules."
     ),
     "follow_up_routine": (
         "Load Mrs Eve's routine rules and delivery plan for a recommendation already given in PAST ADVICE "
@@ -230,14 +284,44 @@ LOOP_TOOL_DESCRIPTIONS = {
         "use them, or for a simpler 2-step version). Keeps the recommended products without searching new ones."
     ),
     "search_products": (
-        "Find Emerson products in stock for the routine steps that build_strategy returned. Pass all steps "
+        "Find Emerson products in stock for the routine steps that build_strategy returned. Only when the "
+        "guest asked for products in this chat: give their exact words. Pass all steps "
         "that need products together in one call (up to 3 steps), each with its step name and what the guest "
         "needs from it in a few words. Returns the best products for each step, each with its id, name, "
         "short description, and whether it is one of Mrs Eve's first choices."
     ),
     "compose_response": (
-        "End the turn. mode 'ask': send the guest one question with tap options. mode 'advise': the "
-        "writer writes the reply in Emerson's voice from your handover and the products that you chose. "
-        "Always give your guesses and the new facts."
+        "End the turn. mode 'ask': send the guest one question with tap options. mode 'offer_choice': before "
+        "the first routine of the chat, ask if the guest wants products; give only the lead-in. mode "
+        "'advise': the writer writes the reply in Emerson's voice from your handover and the products that "
+        "you chose. Always give your guesses and the new facts."
     ),
 }
+
+# The decision states that build_strategy checks (app/chat/turn/loop_calls.py).
+# Until 9 December 2026 the model gave one state, and the description was in
+# loop_calls.py: "The decision state of the guess that the advice acts on."
+LOOP_DECISION_STATES_FIELD = (
+    "The decision states of your guesses, best first: the state of the guess that the advice acts on comes first."
+)
+
+# The guest's words that ask for products (app/chat/turn/loop_calls.py). The
+# code checks that they are in the guest's messages of this chat (Mrs Eve, 9
+# December 2026: products only when the guest wants them).
+LOOP_ASKED_FOR_PRODUCTS_FIELD = (
+    "The guest's exact words in this chat that ask for products, for example the routine choice that they "
+    "tapped. Copy them from their messages."
+)
+
+# The routine choice: before the first routine of a chat, the concierge asks if
+# the guest wants products (LOOP_SYSTEM_PROMPT, step 6). The loop model writes
+# only the lead-in, and the code adds this question and its two tap options
+# (app/chat/turn/loop.py). The guest reads them, so Mrs Eve approves them. 9
+# December 2026: Mrs Eve asked for it, because guests can come for a routine
+# and not for products, and products that nobody asked for cost the concierge
+# its credibility.
+ROUTINE_CHOICE_QUESTION = (
+    "Would you like a personalized routine with product recommendations, or just the routine step by step?"
+)
+ROUTINE_WITH_PRODUCTS_OPTION = "Routine with products"
+ROUTINE_STEPS_ONLY_OPTION = "Routine steps only"

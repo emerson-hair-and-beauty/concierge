@@ -160,6 +160,12 @@ class QuestionCountTests(unittest.TestCase):
     def test_an_advice_turn_resets_the_count(self):
         self.assertEqual(self._count(["completed", "clarification"])[0], 0)
 
+    def test_the_profile_check_and_the_routine_choice_are_skipped(self):
+        # Neither counts, and neither stops the count. So after the routine choice
+        # the loop advises, and does not ask another question (9 December 2026).
+        self.assertEqual(self._count(["routine_choice", "clarification", "profile_summary"])[0], 1)
+        self.assertEqual(self._count(["routine_choice", "completed", "clarification"])[0], 0)
+
     def test_a_failed_read_counts_no_questions(self):
         with patch.object(read, "get_secret_supabase", side_effect=ConnectionError("down")):
             self.assertEqual(read.count_questions_in_a_row("chat-1"), 0)

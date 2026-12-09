@@ -207,12 +207,23 @@ def get_session_decision_states(session_id: str) -> Set[str]:
 # The turn records
 # ---------------------------------------------------------------------------
 
+# The statuses of two turns that ask the guest something, but not a question of
+# the diagnosis: the check of the curl profile (app/chat/turn/profile_check.py)
+# and the routine choice (app/chat/turn/loop.py). The count of questions in a row
+# skips them. If it stopped at them, the guest's routine choice would let the
+# loop ask another question before the routine (9 December 2026).
+PROFILE_SUMMARY_STATUS = "profile_summary"
+ROUTINE_CHOICE_STATUS = "routine_choice"
+_NOT_A_QUESTION = {PROFILE_SUMMARY_STATUS, ROUTINE_CHOICE_STATUS}
+
+
 def count_questions_in_a_row(session_id: str, look_back: int = 5) -> int:
     """How many of the newest turns of the chat asked the guest a question, in a row.
 
     The turn records hold it, so a restart does not reset the count
     (docs/REBUILD_PLAN.md, section 6.4). The publishable key can only add turn
-    records, so the secret key reads them.
+    records, so the secret key reads them. The profile check and the routine
+    choice are skipped: they neither count nor stop the count.
     """
     def _fetch() -> int:
         response = (
@@ -225,7 +236,10 @@ def count_questions_in_a_row(session_id: str, look_back: int = 5) -> int:
         )
         count = 0
         for row in response.data or []:
-            if row.get("status") != "clarification":
+            status = row.get("status")
+            if status in _NOT_A_QUESTION:
+                continue
+            if status != "clarification":
                 break
             count += 1
         return count

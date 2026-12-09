@@ -6,8 +6,8 @@ Step 4 of the chat (docs/REBUILD_PLAN.md, section 4.4). It has two modes:
   signals and the intent.
 - The loop gives the decision state of the model's guess. Mrs Eve's guards
   check it (section 6.3). If they pass, the tool returns the routine rules for
-  that state. If a guard blocks it, the tool returns the reason, and the model
-  picks again.
+  that state. If a guard blocks it, the tool returns the reason, and the loop
+  tries the model's next guess (app/chat/turn/loop_calls.py).
 """
 from typing import List, Optional
 
