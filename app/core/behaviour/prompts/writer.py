@@ -39,9 +39,14 @@ WRITER_DEPTH_INSTRUCTIONS = {
     # structure respectively.
     "short":  "1-3 sentences. A hard limit, not a target.",
     "medium": "3-5 sentences. A hard limit, not a target.",
+    # 9 December 2026: guests told Mrs Eve that the replies are too long, and a
+    # live reset reply had 453 words (owner). "long" was the only length with no
+    # limit. Until then it read: "Several short paragraphs. Cover every beat of
+    # the structure. Do not stop after the first one. Organised does not mean
+    # brief."
     "long": (
-        "Several short paragraphs. Cover every beat of the structure. Do not stop after the "
-        "first one. Organised does not mean brief."
+        "3 or 4 short paragraphs, at most 180 words. A hard limit, not a target. Cover every "
+        "beat of the structure, in one or two sentences each."
     ),
 }
 
@@ -364,11 +369,14 @@ WRITER_STEP_PRODUCTS_HEADER = [
 # With products grouped by step, this text replaces the "selective" text of
 # WRITER_EXPOSURE_INSTRUCTIONS, which allows only one product for each step.
 # The other exposure texts already fit a step plan. {per_step} is
-# CHAT_PRODUCTS_PER_STEP (app/core/behaviour/limits.py).
+# CHAT_PRODUCTS_PER_STEP (app/core/behaviour/limits.py). 9 December 2026: the
+# words "briefly noting how each option fits" gave each product its own sentence,
+# up to 9 sentences, and the reply could not keep the length limit of "long". The
+# choice for each step stays, in one sentence for each step (owner).
 WRITER_STEP_SELECTIVE_EXPOSURE = (
     "For each routine step listed below, present the product options provided (up to {per_step} for each "
-    "step, best fit first) so the guest has a clear choice rather than a single product, briefly noting "
-    "how each option fits. Reference only products that are directly relevant."
+    "step, best fit first) in one sentence, so the guest has a clear choice rather than a single product. "
+    "Reference only products that are directly relevant."
 )
 
 # Added below a draft that broke a voice rule, for a second attempt. Only the

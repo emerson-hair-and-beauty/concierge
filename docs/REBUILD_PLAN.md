@@ -1572,6 +1572,9 @@ Progress:
     guest fact without a quote, and the intake facts had none. So the rule
     "ask first after the builder" never ran live. Each intake fact now keeps
     the guest's answer as its quote.
+  - 9 December 2026: guests told Mrs Eve that the replies are too long. A
+    live reset reply had 453 words. The writer's "long" length now has a hard
+    limit of 180 words, and the products of each step go in one sentence.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

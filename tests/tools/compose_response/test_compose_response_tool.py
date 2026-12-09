@@ -13,6 +13,7 @@ from app.chat.models import EnvironmentalContext, ProfileState, SessionIntent, S
 from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
 from app.chat.tools.compose_response import response_composer, tool
 from app.chat.tools.delivery_plan.jte import resolve_delivery_plan
+from app.core.behaviour.prompts.writer import WRITER_DEPTH_INSTRUCTIONS
 
 PROFILE = ProfileState(texture_type="3C", texture_label="Type 3C", porosity="low", density="medium")
 MESSAGES = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"message {i}"} for i in range(8)]
@@ -97,6 +98,15 @@ class AskModeTests(unittest.TestCase):
     def test_advise_needs_the_strategy(self):
         with self.assertRaises(ValueError):
             tool.Input(mode="advise")
+
+
+class LengthTests(unittest.TestCase):
+    def test_every_length_has_a_hard_limit(self):
+        # "long" had no limit, a live reply had 453 words, and guests found the replies
+        # too long (9 December 2026).
+        for depth, text in WRITER_DEPTH_INSTRUCTIONS.items():
+            with self.subTest(depth=depth):
+                self.assertIn("A hard limit", text)
 
 
 class HandoverTests(unittest.TestCase):
