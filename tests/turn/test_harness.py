@@ -385,3 +385,227 @@ class StreamTurnVoiceCheckTests(unittest.TestCase):
         [check_out] = [a["output"] for a in record["actions"] if a["action_type"] == "voice_check"]
         self.assertFalse(check_out["clean"])
         self.assertEqual(check_out["violations"], [{"category": "dash", "found": ["–"]}])
+
+
+class ProfileCheckHarnessTests(unittest.TestCase):
+    """Right after the profile builder, harness confirms the curl profile before calling the engine."""
+
+    METADATA = {
+        "texture": "Loose curls",
+        "moisture_behaviour": "Mixed Porosity",
+        "density": "Medium Density",
+        "scalp": "Dry",
+    }
+
+    def _run_turn(self, session_id, messages, metadata=None, intake=None, summary_json=None):
+        import json
+        from app.chat.tools.summarize_profile import tool as summarize_profile
+
+        engine_calls = []
+        saved_turns = []
+        summary_prompts = []
+        added_intake = []
+
+        class StubDB(FakeDatabase):
+            def get_user_metadata(self, user_id):
+                return dict(metadata if metadata is not None else {})
+
+        db = StubDB([])
+
+        async def fake_engine(ctx, recorder):
+            engine_calls.append(list(ctx.messages))
+            yield json.dumps({"type": "content", "content": "Engine handled the turn."}) + "\n"
+
+        async def fake_summary_model(prompt, model=None):
+            summary_prompts.append(prompt)
+            return summary_json if summary_json is not None else {
+                "summary": "You have loose curls with mixed porosity, medium density, and a dry scalp, and your main concern is frizz."
+            }
+
+        async def collect():
+            events = []
+            async for line in harness.stream_turn(
+                "u-profile", session_id, messages, engine=fake_engine, engine_name="loop", intake=intake,
+            ):
+                events.append(json.loads(line))
+            await asyncio.gather(*[t for t in asyncio.all_tasks() if t is not asyncio.current_task()])
+            return events
+
+        with patch.object(harness, "get_db", lambda: db), \
+             patch.object(harness, "save_turn_in_background", saved_turns.append), \
+             patch.object(harness.read, "get_active_records", lambda customer_id: []), \
+             patch.object(write, "add_records", lambda records: added_intake.extend(records) or records), \
+             patch.object(summarize_profile, "generate_json", fake_summary_model):
+            events = asyncio.run(collect())
+
+        return events, db, saved_turns[0], engine_calls, summary_prompts, added_intake
+
+    def test_intake_turn_summarizes_profile_and_saves_non_question_status(self):
+        from app.chat.turn.intake import Intake
+        from app.core.behaviour.prompts.profile_summary import (
+            PROFILE_CHANGED_OPTION,
+            PROFILE_CONFIRM_OPTION,
+            PROFILE_SUMMARY_QUESTION,
+        )
+
+        harness._chat_cache.pop("sess-summary-1", None)
+        intake = Intake(concern="frizz", concern_label="Frizz & humidity", current_products="SheaMoisture Smoothie")
+        first_messages = [{"role": "user", "content": "Here is my curl profile."}]
+
+        events, db, record, engine_calls, summary_prompts, added_intake = self._run_turn(
+            "sess-summary-1", first_messages, metadata=self.METADATA, intake=intake,
+        )
+
+        # Intake facts still save on Turn 1, while the engine waits for confirmation.
+        self.assertEqual({r.field for r in added_intake}, {"main_concern", "products_used"})
+        self.assertEqual(engine_calls, [])
+        # Even when user_metadata lacks main_concern and current_products columns, intake supplies them.
+        self.assertIn("Main concern: Frizz & humidity.", summary_prompts[0])
+        self.assertIn("Current products: SheaMoisture Smoothie.", summary_prompts[0])
+
+        self.assertEqual([e["type"] for e in events], ["status", "clarification"])
+        clarification = events[-1]["content"]
+        self.assertTrue(clarification["question"].endswith(f"\n\n{PROFILE_SUMMARY_QUESTION}"))
+        self.assertEqual(
+            [o["label"] for o in clarification["options"]],
+            [PROFILE_CONFIRM_OPTION, PROFILE_CHANGED_OPTION],
+        )
+        self.assertEqual(record["status"], "profile_summary")
+        self.assertEqual(
+            [a["output"] for a in record["actions"] if a["action_type"] == "summarize_profile"],
+            [{"source": "model"}],
+        )
+        self.assertEqual(db.saved, [("assistant", clarification["question"])])
+
+    def test_confirming_or_changing_the_profile_routes_cleanly(self):
+        from app.core.behaviour.prompts.profile_summary import (
+            PROFILE_CHANGED_OPTION,
+            PROFILE_CONFIRM_OPTION,
+            PROFILE_SUMMARY_QUESTION,
+            PROFILE_WHAT_CHANGED,
+        )
+
+        summary_msg = f"You have loose curls with mixed porosity.\n\n{PROFILE_SUMMARY_QUESTION}"
+
+        # 1. Tapping "Yes, that's me" goes straight to the engine.
+        confirmed_msgs = [
+            {"role": "user", "content": "Here is my curl profile."},
+            {"role": "assistant", "content": summary_msg},
+            {"role": "user", "content": PROFILE_CONFIRM_OPTION},
+        ]
+        events, _, record, engine_calls, _, _ = self._run_turn(
+            "sess-summary-yes", confirmed_msgs, metadata=self.METADATA,
+        )
+        self.assertEqual(len(engine_calls), 1)
+        self.assertEqual(events[-1], {"type": "content", "content": "Engine handled the turn."})
+        self.assertEqual(record["status"], "completed")
+
+        # 2. Tapping "Something has changed" asks an open question without calling the engine.
+        changed_msgs = [
+            {"role": "user", "content": "Here is my curl profile."},
+            {"role": "assistant", "content": summary_msg},
+            {"role": "user", "content": PROFILE_CHANGED_OPTION},
+        ]
+        events, db, record, engine_calls, _, _ = self._run_turn(
+            "sess-summary-changed", changed_msgs, metadata=self.METADATA,
+        )
+        self.assertEqual(engine_calls, [])
+        self.assertEqual([e["type"] for e in events], ["clarification"])
+        self.assertEqual(events[0]["content"], {"question": PROFILE_WHAT_CHANGED, "options": []})
+        self.assertEqual(record["status"], "profile_summary")
+        self.assertEqual(db.saved, [("assistant", PROFILE_WHAT_CHANGED)])
+
+        # 3. Typing what changed on the next turn goes to the engine.
+        typed_change_msgs = changed_msgs + [
+            {"role": "assistant", "content": PROFILE_WHAT_CHANGED},
+            {"role": "user", "content": "My scalp gets oily now."},
+        ]
+        events, _, record, engine_calls, _, _ = self._run_turn(
+            "sess-summary-changed-next", typed_change_msgs, metadata=self.METADATA,
+        )
+        self.assertEqual(len(engine_calls), 1)
+        self.assertEqual(record["status"], "completed")
+
+    def test_empty_metadata_skips_profile_summary_and_runs_engine(self):
+        from app.chat.turn.intake import Intake
+
+        events, _, record, engine_calls, summary_prompts, _ = self._run_turn(
+            "sess-summary-empty",
+            [{"role": "user", "content": "Here is my curl profile."}],
+            metadata={},
+            intake=Intake(concern="frizz"),
+        )
+        self.assertEqual(summary_prompts, [])
+        self.assertEqual(len(engine_calls), 1)
+        self.assertEqual(events[-1]["type"], "content")
+        self.assertEqual(record["status"], "completed")
+
+
+class RememberProfileUpdatesTests(unittest.TestCase):
+    """harness.remember_profile_updates keeps user_metadata and situation_records in sync."""
+
+    def test_upserts_metadata_and_supersedes_older_reported_fact(self):
+        old_fact = SituationRecord(
+            customer_id="guest-1",
+            category="user_reported_fact",
+            field="porosity",
+            value="high",
+            content="porosity: high",
+            quote="high porosity",
+            source="loop_model",
+            id="fact-old-porosity",
+        )
+        upserts = []
+        superseded = []
+        added = []
+
+        async def run_save():
+            harness.remember_profile_updates(
+                CTX,
+                {"moisture_behaviour": "Low Porosity", "scalp": "Oily"},
+                [
+                    {"field": "moisture_behaviour", "value": "Low Porosity", "quote": "never clarified"},
+                    {"field": "scalp", "value": "Oily", "quote": "only co-wash"},
+                ],
+                [old_fact],
+            )
+            others = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
+            await asyncio.gather(*others)
+
+        with patch.object(write, "update_user_metadata", lambda uid, patch: upserts.append((uid, patch)) or True), \
+             patch.object(write, "add_records", lambda recs: added.extend(recs) or recs), \
+             patch.object(write, "supersede_records", lambda ids, rec: superseded.append((ids, rec)) or [rec]):
+            asyncio.run(run_save())
+
+        self.assertEqual(upserts, [("guest-1", {"moisture_behaviour": "Low Porosity", "scalp": "Oily"})])
+        self.assertEqual([(ids, r.field, r.value, r.source) for ids, r in superseded], [
+            (["fact-old-porosity"], "porosity", "low", "loop_model"),
+        ])
+        self.assertEqual([(r.field, r.value, r.source) for r in added], [
+            ("scalp", "Oily", "loop_model"),
+        ])
+
+    def test_update_user_metadata_saves_only_the_changed_fields_in_one_upsert(self):
+        calls = []
+
+        class RecordingTable:
+            def upsert(self, row, **kwargs):
+                calls.append((dict(row), kwargs))
+                return self
+
+            def execute(self):
+                return None
+
+        class StubClient:
+            def table(self, name):
+                self.name = name
+                return RecordingTable()
+
+        with patch.object(write, "get_supabase", lambda: StubClient()):
+            ok = write.update_user_metadata("guest-1", {"scalp": "Oily", "has_filtration": "Yes, I have filtration"})
+
+        self.assertTrue(ok)
+        self.assertEqual(calls, [(
+            {"user_id": "guest-1", "scalp": "Oily", "has_filtration": "Yes, I have filtration"},
+            {"on_conflict": "user_id"},
+        )])

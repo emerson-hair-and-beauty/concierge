@@ -181,14 +181,6 @@
       "type": "delivery_plan"
      },
      {
-      "content": "Finding relevant products...",
-      "type": "status"
-     },
-     {
-      "content": "Composing response...",
-      "type": "status"
-     },
-     {
       "content": "Start with the ",
       "type": "content"
      },
@@ -806,14 +798,6 @@
       "type": "delivery_plan"
      },
      {
-      "content": "Finding relevant products...",
-      "type": "status"
-     },
-     {
-      "content": "Composing response...",
-      "type": "status"
-     },
-     {
       "content": "Try the ",
       "type": "content"
      },
@@ -1154,10 +1138,6 @@
        "tone_profile": "simplified_supportive"
       },
       "type": "delivery_plan"
-     },
-     {
-      "content": "Composing response...",
-      "type": "status"
      },
      {
       "content": "One step: rinse with cool water after you condition.",
@@ -1546,14 +1526,6 @@
       "type": "delivery_plan"
      },
      {
-      "content": "Finding relevant products...",
-      "type": "status"
-     },
-     {
-      "content": "Composing response...",
-      "type": "status"
-     },
-     {
       "content": "A ",
       "type": "content"
      },
@@ -1915,14 +1887,6 @@
        "tone_profile": "expert_calm"
       },
       "type": "delivery_plan"
-     },
-     {
-      "content": "Finding relevant products...",
-      "type": "status"
-     },
-     {
-      "content": "Composing response...",
-      "type": "status"
      },
      {
       "content": "Detangle with a ",

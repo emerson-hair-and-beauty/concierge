@@ -45,6 +45,9 @@ class _FakeQuery:
         self.rows = rows if isinstance(rows, list) else [rows]
         return self
 
+    def upsert(self, rows, **kwargs):
+        return self.insert(rows, **kwargs)
+
     def update(self, changes, **kwargs):
         self.changes = changes
         return self

@@ -22,8 +22,8 @@ import asyncio
 import json
 import time
 import traceback
-from dataclasses import dataclass, field
-from typing import Awaitable, Callable, Dict, List, Literal, Optional, Set, Type
+from dataclasses import dataclass, field, replace
+from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Set, Type
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -43,8 +43,11 @@ from app.chat.models import (
 from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.compose_response.tool import Handover
 from app.chat.tools.delivery_plan import tool as delivery_plan
+from app.chat.tools.follow_up_routine import tool as follow_up_routine
+from app.chat.tools.get_history.profile import apply_metadata_patch
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.search_products import tool as search_products
+from app.chat.tools.update_curl_profile import tool as update_curl_profile
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP
 from app.core.behaviour.limits import LOOP_MAX_GUARD_BLOCKS as MAX_GUARD_BLOCKS
 from app.core.behaviour.limits import MAX_QUESTIONS
@@ -60,6 +63,13 @@ DecisionStateName = Literal[tuple(DECISION_STATES)]
 
 class PickArgs(BaseModel):
     decision_state: DecisionStateName = Field(description="The decision state of the guess that the advice acts on.")
+
+
+class FollowUpArgs(BaseModel):
+    decision_state: Optional[DecisionStateName] = Field(
+        default=None,
+        description="Optional decision state from PAST ADVICE to revisit. Defaults to the latest recommendation.",
+    )
 
 
 class StepSearch(BaseModel):
@@ -149,6 +159,9 @@ class LoopTurn:
     found: Dict[str, Product] = field(default_factory=dict)   # the products that search_products returned
     found_steps: Dict[str, List[str]] = field(default_factory=dict)   # the product ids of each routine step searched
     evidence_ids: Set[str] = field(default_factory=set)   # the blog posts that gave a finding on this turn
+    is_follow_up: bool = False                                # True when follow_up_routine loaded past advice
+    metadata_patch: Dict[str, Any] = field(default_factory=dict)      # validated user_metadata updates of this turn
+    profile_updates: List[Dict[str, Any]] = field(default_factory=list)
     blocks: int = 0
     reply: Optional[ReplyArgs] = None  # the call that ended the turn
 
@@ -227,6 +240,47 @@ async def _pick(args: PickArgs, turn: LoopTurn) -> CallResult:
     return CallResult(observation, status="blocked", events=events)
 
 
+async def _follow_up(args: FollowUpArgs, turn: LoopTurn) -> CallResult:
+    out = await follow_up_routine.run(follow_up_routine.Input(
+        records=turn.records,
+        signals=turn.signals or SessionSignal(),
+        intent=turn.intent,
+        prior_decision_states=turn.delivered,
+        decision_state=args.decision_state,
+    ), turn.ctx)
+    if out.error:
+        return CallResult({"error": out.error}, status="refused")
+
+    turn.is_follow_up = True
+    events = await _use_strategy(turn, out.strategy)
+    turn.plan = turn.plan.model_copy(update={"cta_pressure": "none"})
+    observation = _strategy_observation(turn)
+    observation["routine_step_titles"] = out.routine_step_titles
+    observation["past_advice"] = out.advice_summary
+    observation["recommended_product_ids"] = out.recommended_product_ids
+    observation["note"] = "Follow-up on past advice: keep these products unless the guest asks for new ones."
+    return CallResult(observation, events=events)
+
+
+async def _update_profile(args: update_curl_profile.Input, turn: LoopTurn) -> CallResult:
+    out = await update_curl_profile.run(args, turn.ctx)
+    if out.error:
+        return CallResult({"error": out.error}, status="refused")
+
+    turn.metadata_patch.update(out.metadata_patch)
+    applied = [u.model_dump() for u in out.applied]
+    turn.profile_updates.extend(applied)
+    profile, env, unknown = apply_metadata_patch(
+        turn.ctx.profile, turn.ctx.env, turn.ctx.unknown_profile_fields, out.metadata_patch,
+    )
+    turn.ctx = replace(turn.ctx, profile=profile, env=env, unknown_profile_fields=unknown)
+    if turn.signals is not None and turn.intent is not None:
+        turn.engine_pick = (await build_strategy.run(build_strategy.Input(
+            signals=turn.signals, intent=turn.intent, prior_decision_states=turn.delivered,
+        ), turn.ctx)).strategy
+    return CallResult({"updated": applied})
+
+
 async def _search(args: SearchArgs, turn: LoopTurn) -> CallResult:
     if not turn.strategy:
         return CallResult({"error": "Call build_strategy first. The search uses its product rules."}, status="refused")
@@ -286,8 +340,9 @@ async def _reply(args: ReplyArgs, turn: LoopTurn) -> CallResult:
             "that the answers cannot give and that changes the routine."
         )}, status="refused")
     if args.mode == "advise" and not turn.strategy:
-        return CallResult({"error": "Call build_strategy first. The writer needs Mrs Eve's routine rules."},
-                          status="refused")
+        return CallResult({
+            "error": "Call build_strategy first (or follow_up_routine for past advice). The writer needs Mrs Eve's routine rules.",
+        }, status="refused")
     return CallResult({}, reply=args)
 
 
@@ -303,9 +358,17 @@ CALLS: Dict[str, _Call] = {
         LOOP_TOOL_DESCRIPTIONS["retrieve_evidence"],
         retrieve_evidence.Input, _evidence,
     ),
+    "update_curl_profile": _Call(
+        LOOP_TOOL_DESCRIPTIONS["update_curl_profile"],
+        update_curl_profile.Input, _update_profile,
+    ),
     "build_strategy": _Call(
         LOOP_TOOL_DESCRIPTIONS["build_strategy"],
         PickArgs, _pick,
+    ),
+    "follow_up_routine": _Call(
+        LOOP_TOOL_DESCRIPTIONS["follow_up_routine"],
+        FollowUpArgs, _follow_up,
     ),
     "search_products": _Call(
         LOOP_TOOL_DESCRIPTIONS["search_products"],

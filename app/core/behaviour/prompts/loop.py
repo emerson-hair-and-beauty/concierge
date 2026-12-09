@@ -14,6 +14,14 @@ the model with the tools.
 # The rule for the first sentence of a question moved to LOOP_QUESTION_FIELD the
 # same day, so it is in one place (owner). Until then, LIMITS said: "One short
 # sentence first that names what the guest said, then the question."
+# 9 December 2026: after the first advice, Mrs Eve tapped "How do I apply &
+# layer these?" and got a new set of products. The prompt had no path for a
+# question about advice already given, so the model built a new routine, and
+# the guards and the product search gave new products. The owner asked for
+# tools, not rules for the chip texts. WHAT A GUEST CAN COME WITH then got "A
+# follow-up on our recommendation" (follow_up_routine) and "A change to their
+# curl profile" (update_curl_profile). HOW A TURN WORKS got steps 4 and 7. The
+# old step 5, "To advise:", became step 6, "To advise on a new recommendation:".
 LOOP_SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
 to women with curly and textured hair.
@@ -55,6 +63,14 @@ cause to find, so advise a simple first routine (usually balanced_routine_first)
 it as a fixed fact. The advice works with the habit and never asks them to stop it.
 - Feedback on past advice: the guest tried what we advised. Start from the past advice \
 in the situation, and find out what worked and what did not.
+- A follow-up on our recommendation: the guest asks how to apply or layer the products \
+we already recommended, why they fit, how often to use them, or for a simpler subset \
+(for example a 2-step option). Call follow_up_routine (and retrieve_evidence when blog \
+teaching helps), then call compose_response with mode "advise" and product_ids empty \
+unless the guest asks for different products.
+- A change to their curl profile: the guest says a profile answer has changed or needs \
+correcting. Call update_curl_profile with their exact words. If a value fits no option, \
+ask one question to clarify; otherwise confirm the change briefly and continue.
 - A question about one product: answer it from what the guest says about the product. \
 Suggest Emerson products only from search_products.
 - A greeting or a vague message: ask one open question about their hair. There is \
@@ -73,8 +89,10 @@ Mrs Eve's "check before this path" notes say what an expert wants to know before
 path.
 3. Then advise. Also advise when the guest wants an answer now, or when the message is \
 not about their hair (the store, delivery, a price).
-4. To ask: call compose_response with mode "ask".
-5. To advise:
+4. When the guest updates or corrects a curl profile answer, call update_curl_profile \
+before build_strategy, follow_up_routine, or compose_response.
+5. To ask: call compose_response with mode "ask".
+6. To advise on a new recommendation:
    a. Call build_strategy with the decision state of the guess that you act on. Mrs \
 Eve's guards check it. If a guard blocks it, read the reason and pick again.
    b. Unless the delivery plan hides products, call search_products once with all the \
@@ -86,7 +104,11 @@ searched step, include 2 to {products_per_step} fitting product ids (best first)
 whenever more than one fits, so the guest gets a choice at each step rather than a \
 single product. If only one product fits a step, include that one. Put the blog \
 findings that you use in the handover references.
-6. In compose_response, always give your guesses. Also give each new fact that the guest \
+7. To answer a follow-up about a recommendation already in PAST ADVICE: call \
+follow_up_routine (you may call retrieve_evidence in the same step), then call \
+compose_response with mode "advise", the handover, and product_ids empty unless the \
+guest asked for new product options.
+8. In compose_response, always give your guesses. Also give each new fact that the guest \
 told us, with their exact words: for example the products they use, their routine, or a \
 curl profile value that they correct.
 
@@ -125,18 +147,20 @@ LOOP_TURN_MESSAGE = (
     "THE CHAT (oldest first; the last message is new)\n{chat}"
 )
 LOOP_MUST_ADVISE = " Advise on this turn."
-# The first reply after the profile builder (app/chat/turn/intake.py). A live
-# reply that advised at once felt like a form, not an expert (owner, 8 December
-# 2026). The same day, the builder replaced the four intake chips, and the text
-# changed from "the intake chips" to "the profile builder". On 9 December 2026,
-# the last sentence moved to LOOP_LEAD_IN_FIELD, so the rule is in one place. It
-# read: "Open with one short line that uses their answers, and say why the
-# question matters."
+# The first engine reply after the profile builder (app/chat/turn/intake.py). A
+# live reply that advised at once felt like a form, not an expert (owner, 8
+# December 2026). The same day, the builder replaced the four intake chips, and
+# the text changed from "the intake chips" to "the profile builder". On 9
+# December 2026, the last sentence moved to LOOP_LEAD_IN_FIELD, so the rule is
+# in one place. It read: "Open with one short line that uses their answers, and
+# say why the question matters." Later on 9 December 2026, a separate profile
+# summary turn was added right after the builder (app/chat/turn/profile_check.py),
+# so this rule now fires on the engine's first turn after the profile check.
 LOOP_MUST_ASK = (
-    " The guest just finished the profile builder. Their answers are in the curl profile, "
-    "in WHAT THE GUEST TOLD US, and in their first message, so never ask for them again. "
-    "Ask one question on this turn: the one fact that the answers cannot give and that "
-    "changes the routine."
+    " The guest just finished the profile builder and checked the summary of their curls. "
+    "Their answers are in the curl profile, in WHAT THE GUEST TOLD US, and in THE CHAT, "
+    "so never ask for them again. Ask one question on this turn: the one fact that the "
+    "answers cannot give and that changes the routine."
 )
 
 # What the concierge says before the question, in the same message
@@ -153,15 +177,21 @@ LOOP_MUST_ASK = (
 # from the curl profile or an earlier chat always says where it comes from, for
 # example "Your profile says...". Never write "You mentioned" or "You said" for
 # such an answer."
+# Later on 9 December 2026, a separate profile summary message came before this
+# turn (app/core/behaviour/prompts/profile_summary.py), so starting with "Your
+# profile says..." right after the guest confirmed the summary repeated the same
+# facts. Right after the profile check, the lead-in now confirms any change the
+# guest just gave and goes straight to their main concern and why the question
+# matters.
 LOOP_LEAD_IN_FIELD = (
     "ask: what the concierge says before the question, in the same message. "
-    "On the first reply after the profile builder, say back the 2 or 3 answers from the curl profile "
-    "that matter for the question. Start with \"Your profile says\". Then say why the question matters. "
-    "On a later turn, write one short sentence that names what the guest said in the last message. "
-    "Say where each older answer comes from. \"Your profile says\" is only for an answer of the profile "
-    "builder: the curl profile, or the guest's first message after the builder. For an answer from an "
-    "earlier chat, which is not in THE CHAT, write for example \"Earlier, you told us...\". "
-    "Never write \"You mentioned\" or \"You said\" for these answers."
+    "Right after the curl profile check, do not summarize the profile again or start with \"Your profile says\": "
+    "if the guest just gave a change to their profile, confirm that change in a few words; then name their main "
+    "concern and say in one short sentence why the question matters. "
+    "On any other turn, write one short sentence that names what the guest said in the last message. "
+    "Whenever you refer to an older answer, say where it comes from: \"Your profile says\" only for an answer "
+    "from the curl profile, and \"Earlier, you told us...\" for an answer from an earlier chat that is not in "
+    "THE CHAT. Never write \"You mentioned\" or \"You said\" for older answers."
 )
 
 # The description of the question in compose_response (app/chat/turn/loop_calls.py).
@@ -177,15 +207,27 @@ LOOP_LEAD_IN_FIELD = (
 LOOP_QUESTION_FIELD = "ask: the one question, after the lead-in. Do not repeat the lead-in here."
 
 # What each tool does, as the loop model reads it (app/chat/turn/loop_calls.py).
+# update_curl_profile and follow_up_routine came in on 9 December 2026 (see
+# LOOP_SYSTEM_PROMPT). The other descriptions did not change.
 LOOP_TOOL_DESCRIPTIONS = {
     "retrieve_evidence": (
         "Find evidence in the Emerson blog. A reader reads every post that bears on your question, and "
         "returns findings with the post's exact words and its id. Use it to check your guesses against "
         "what Emerson teaches. A guess can rest on a post id that gave a finding."
     ),
+    "update_curl_profile": (
+        "Update one or more fields of the guest's saved curl profile when the guest says something has "
+        "changed or corrects an answer. Pass each field, the new value matching the profile options, and "
+        "the guest's exact words. If a value fits no option, returns the valid options so you can ask."
+    ),
     "build_strategy": (
         "Check the decision state of the guess that you act on against Mrs Eve's guards. If they pass, "
         "returns her routine rules and the delivery plan. If a guard blocks it, returns the reason."
+    ),
+    "follow_up_routine": (
+        "Load Mrs Eve's routine rules and delivery plan for a recommendation already given in PAST ADVICE "
+        "(for example when the guest asks how to apply or layer those products, why they fit, how often to "
+        "use them, or for a simpler 2-step version). Keeps the recommended products without searching new ones."
     ),
     "search_products": (
         "Find Emerson products in stock for the routine steps that build_strategy returned. Pass all steps "

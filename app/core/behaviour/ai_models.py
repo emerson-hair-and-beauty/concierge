@@ -51,3 +51,8 @@ LOOP_EFFORT = os.getenv("LOOP_EFFORT", "low")
 # The blog reader (EVIDENCE_MODEL). It reads a lot of text, so it uses a fast,
 # low-cost model. It is not a reasoning model, so it has no effort.
 EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-4.1-mini")
+
+# The summary of the curl profile after the profile builder
+# (app/chat/tools/summarize_profile/tool.py). The guest waits for it, and its
+# input is short and fixed, so it uses a fast model (owner, 9 December 2026).
+PROFILE_SUMMARY_MODEL = os.getenv("PROFILE_SUMMARY_MODEL", "gpt-4.1-mini")

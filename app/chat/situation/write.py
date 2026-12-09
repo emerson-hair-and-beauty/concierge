@@ -13,7 +13,7 @@ writes to the database (docs/REBUILD_PLAN.md, section 8.2).
 A failed write never stops the chat.
 """
 from datetime import datetime, timezone
-from typing import Dict, List, Set
+from typing import Any, Dict, List, Set
 
 from app.chat.models import SituationRecord
 from app.chat.situation import read
@@ -244,4 +244,35 @@ def save_answer(
         fallback=None,
         source="thesis_answers.save_answer",
         detail=f"Could not save the answer to a thesis question for session={session_id!r}.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Curl profile updates in user_metadata
+# ---------------------------------------------------------------------------
+
+USER_METADATA_TABLE = "user_metadata"
+
+
+def update_user_metadata(user_id: str, patch: Dict[str, Any]) -> bool:
+    """Save the curl profile changes that update_curl_profile accepted to `user_metadata`.
+
+    The upsert changes only the fields in `patch`. The website's profile builder
+    saves the same columns with the same option texts. Returns False when the
+    save failed.
+    """
+    if not patch:
+        return True
+
+    def _upsert() -> bool:
+        get_supabase().table(USER_METADATA_TABLE).upsert(
+            {"user_id": user_id, **patch}, on_conflict="user_id",
+        ).execute()
+        return True
+
+    return safe_call(
+        _upsert,
+        fallback=False,
+        source="situation.write.update_user_metadata",
+        detail=f"Could not save the curl profile changes {sorted(patch)!r} for user={user_id!r}.",
     )

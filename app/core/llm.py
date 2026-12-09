@@ -97,9 +97,11 @@ async def _logged(kind: str, model: str, request: Dict, call: Awaitable) -> Any:
 READER_PROVIDER = os.getenv("READER_PROVIDER", LLM_PROVIDER)
 
 
-async def generate_json(prompt: str) -> Dict:
+async def generate_json(prompt: str, model: str | None = None) -> Dict:
+    """`model` is an OpenAI model for this call. Without it, the call uses DETECTOR_MODEL."""
     if READER_PROVIDER == "openai":
-        return await _logged("generate_json", DETECTOR_MODEL, {"prompt": prompt}, _openai_json(prompt))
+        model = model or DETECTOR_MODEL
+        return await _logged("generate_json", model, {"prompt": prompt}, _openai_json(prompt, model))
     return await _logged("generate_json", GEMINI_CHAT_MODEL, {"prompt": prompt}, _gemini_json(prompt))
 
 
@@ -172,10 +174,10 @@ async def _openai_tool_step(messages: List[Dict], tools: List[Dict], model: str,
     }
 
 
-async def _openai_json(prompt: str) -> Dict:
+async def _openai_json(prompt: str, model: str = DETECTOR_MODEL) -> Dict:
     client = _openai_client()
     response = await client.chat.completions.create(
-        model=DETECTOR_MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": "Respond with valid JSON only."},
             {"role": "user", "content": prompt},

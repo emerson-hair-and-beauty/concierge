@@ -21,6 +21,11 @@ MAX_QUESTIONS = 2
 # (8 December 2026).
 INTAKE_MAX_QUESTIONS = 1
 
+# The summary of the curl profile waits this many seconds for its model. After
+# that, the guest gets the summary from the template
+# (app/chat/tools/summarize_profile/tool.py, 9 December 2026).
+PROFILE_SUMMARY_SECONDS = 4
+
 # The chat keeps this many earlier messages for each turn
 # (app/chat/turn/harness.py).
 CHAT_HISTORY = 10

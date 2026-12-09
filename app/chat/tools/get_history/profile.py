@@ -5,7 +5,7 @@ lives here, not in the web layer, so business code never imports from a route fi
 """
 
 import re
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
 from app.core.behaviour.switches import DEFAULT_COUNTRY
@@ -54,7 +54,8 @@ def porosity_value(text: Optional[str]) -> Optional[str]:
     return None
 
 
-def _density_value(text: Optional[str]) -> Optional[str]:
+def density_value(text: Optional[str]) -> Optional[str]:
+    """The density of a saved answer, for example "Medium Density". None when there is no answer."""
     answer = (text or "").strip().lower()
     if not answer:
         return None
@@ -66,7 +67,7 @@ def _density_value(text: Optional[str]) -> Optional[str]:
 _FIELDS_WITH_DEFAULTS: Dict[str, Tuple[str, Callable[[Optional[str]], Optional[str]]]] = {
     "texture_type": ("texture", curl_type_code),
     "porosity": ("moisture_behaviour", porosity_value),
-    "density": ("density", _density_value),
+    "density": ("density", density_value),
 }
 
 
@@ -111,7 +112,7 @@ def build_profile(metadata: Dict) -> ProfileState:
         texture_type=curl_type_code(raw_texture) or "3B",
         texture_label=raw_texture or "Unspecified",
         porosity=porosity_value(metadata.get("moisture_behaviour")) or "medium",
-        density=_density_value(metadata.get("density")) or "medium",
+        density=density_value(metadata.get("density")) or "medium",
         humidity_response=metadata.get("humidity_response"),
         hair_goals=metadata.get("hair_goals") or [],
         scalp_state=metadata.get("scalp"),
@@ -140,3 +141,59 @@ def has_water_filter(answer: Optional[str]) -> bool:
     (8 December 2026).
     """
     return (answer or "").strip().lower().startswith("yes")
+
+
+def apply_metadata_patch(
+    profile: ProfileState,
+    env: EnvironmentalContext,
+    unknown: Set[str],
+    patch: Dict[str, Any],
+) -> Tuple[ProfileState, EnvironmentalContext, Set[str]]:
+    """Apply a validated `user_metadata` patch in memory for the rest of the current turn."""
+    profile_updates: Dict[str, Any] = {}
+    remaining_unknown = set(unknown)
+
+    if "texture" in patch:
+        raw_texture = str(patch["texture"] or "").strip()
+        code = curl_type_code(raw_texture)
+        if code:
+            profile_updates["texture_type"] = code
+            remaining_unknown.discard("texture_type")
+        if raw_texture:
+            profile_updates["texture_label"] = raw_texture
+
+    if "moisture_behaviour" in patch:
+        porosity = porosity_value(str(patch["moisture_behaviour"] or ""))
+        if porosity:
+            profile_updates["porosity"] = porosity
+            remaining_unknown.discard("porosity")
+
+    if "density" in patch:
+        density = density_value(str(patch["density"] or ""))
+        if density:
+            profile_updates["density"] = density
+            remaining_unknown.discard("density")
+
+    if "humidity_response" in patch:
+        profile_updates["humidity_response"] = patch["humidity_response"]
+    if "hair_goals" in patch:
+        profile_updates["hair_goals"] = list(patch["hair_goals"])
+    if "scalp" in patch:
+        profile_updates["scalp_state"] = patch["scalp"]
+    if "damage" in patch:
+        profile_updates["chemical_treatment"] = patch["damage"]
+
+    new_profile = profile.model_copy(update=profile_updates) if profile_updates else profile
+
+    new_env = env
+    if "location" in patch or "has_filtration" in patch:
+        country = str(patch.get("location") or env.country or DEFAULT_COUNTRY).strip() or DEFAULT_COUNTRY
+        if "has_filtration" in patch:
+            filtered = has_water_filter(str(patch["has_filtration"]))
+        else:
+            filtered = env.hard_water is False
+        hardness = get_water_hardness(country, has_filtration=filtered)
+        hard_water = True if hardness == "hard" else (False if hardness == "soft" else None)
+        new_env = env.model_copy(update={"country": country, "hard_water": hard_water})
+
+    return new_profile, new_env, remaining_unknown

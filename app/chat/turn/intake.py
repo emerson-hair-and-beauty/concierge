@@ -15,7 +15,7 @@ Until 8 December 2026 the intake also held the curl pattern and the porosity,
 from four chips. The builder replaced the chips, and a client that still sends
 those fields gets them ignored.
 """
-from typing import List, Optional
+from typing import Collection, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -86,3 +86,23 @@ def started_with_intake(records: List[SituationRecord], session_id: str) -> bool
 def is_intake_turn(records: List[SituationRecord], execution_id: str) -> bool:
     """True when the intake facts came with this turn: the first reply after the builder."""
     return any(is_intake_record(r) and r.execution_id == execution_id for r in records)
+
+
+def needs_first_intake_question(
+    records: List[SituationRecord],
+    session_id: str,
+    questions_in_a_row: int,
+    prior_decision_states: Collection[str],
+) -> bool:
+    """True on the first engine turn of a chat that started with the profile builder.
+
+    The profile check runs before the engine, so the engine's first turn is
+    usually the turn after the guest confirms the profile summary (or gives a
+    change). Once the engine has asked a question or advised in this chat, this
+    returns False.
+    """
+    if not started_with_intake(records, session_id):
+        return False
+    if questions_in_a_row > 0 or prior_decision_states:
+        return False
+    return not any(r.category == "advice" and r.session_id == session_id for r in records)

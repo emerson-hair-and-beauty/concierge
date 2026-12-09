@@ -24,10 +24,13 @@ from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.compose_response import tool as compose_response
 from app.chat.tools.delivery_plan import tool as delivery_plan
 from app.chat.tools.detect_signals import tool as detect_signals
+from app.chat.tools.follow_up_routine import tool as follow_up_routine
 from app.chat.tools.generate_thesis import tool as generate_thesis
 from app.chat.tools.get_history import tool as get_history
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.search_products import tool as search_products
+from app.chat.tools.summarize_profile import tool as summarize_profile
+from app.chat.tools.update_curl_profile import tool as update_curl_profile
 
 
 @dataclass(frozen=True)
@@ -38,7 +41,7 @@ class Tool:
     run: Callable
 
 
-# The order of the steps in your list (section 4.4).
+# The order of the steps in your list (section 4.4), plus profile and follow-up tools.
 TOOLS = {
     tool.name: tool
     for tool in (
@@ -46,9 +49,12 @@ TOOLS = {
         Tool("detect_signals", detect_signals.Input, detect_signals.Output, detect_signals.run),
         Tool("generate_thesis", generate_thesis.Input, generate_thesis.Output, generate_thesis.run),
         Tool("retrieve_evidence", retrieve_evidence.Input, retrieve_evidence.Output, retrieve_evidence.run),
+        Tool("update_curl_profile", update_curl_profile.Input, update_curl_profile.Output, update_curl_profile.run),
         Tool("build_strategy", build_strategy.Input, build_strategy.Output, build_strategy.run),
+        Tool("follow_up_routine", follow_up_routine.Input, follow_up_routine.Output, follow_up_routine.run),
         Tool("delivery_plan", delivery_plan.Input, delivery_plan.Output, delivery_plan.run),
         Tool("search_products", search_products.Input, search_products.Output, search_products.run),
         Tool("compose_response", compose_response.Input, compose_response.Output, compose_response.run),
+        Tool("summarize_profile", summarize_profile.Input, summarize_profile.Output, summarize_profile.run),
     )
 }

@@ -35,6 +35,8 @@ async def run_fixed_plan(ctx: TurnContext, recorder=None) -> AsyncGenerator[str,
     # `recorder` (a turn_record.TurnRecorder) receives the facts that the stream
     # does not carry: the signals, the intent, the earlier states, and every
     # product that the search returned. The stream itself does not change.
+    # The only status of the turn. The website shows it as "Thinking about your
+    # curls". Mrs Eve asked on 9 December 2026 that the guest see no inner steps.
     yield _event("status", "Analysing your situation...")
 
     # --- Steps 1 and 2: the memory of earlier turns, and the detectors ---
@@ -107,14 +109,12 @@ async def run_fixed_plan(ctx: TurnContext, recorder=None) -> AsyncGenerator[str,
     # --- Step 6: the products, unless the plan hides them ---
     products = []
     if plan.product_exposure != "hidden":
-        yield _event("status", "Finding relevant products...")
         found = await search_products.run(search_products.Input(strategy=strategy, signals=session_signal), ctx)
         products = found.products
         if recorder:
             recorder.note("search_products", [{"id": p.id, "name": p.metadata.name} for p in products])
 
     # --- Step 7: the reply (model, streamed) ---
-    yield _event("status", "Composing response...")
     reply = ""
     async for piece in compose_response.run(
         compose_response.Input(strategy=strategy, delivery_plan=plan, products=products), ctx,

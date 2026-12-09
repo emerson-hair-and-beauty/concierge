@@ -180,9 +180,13 @@ class AdviceTurnTests(unittest.TestCase):
 
     def test_the_events_come_in_order(self):
         kinds = types(self.result)
-        self.assertEqual(kinds[:7], ["status", "status", "strategy", "delivery_plan", "trace", "status", "trace"])
-        self.assertEqual(kinds[7:10], ["trace", "thesis", "status"])
-        self.assertEqual(kinds[-3:], ["content", "token_usage", "products"])
+        self.assertEqual(kinds, [
+            "status", "strategy", "delivery_plan", "trace", "trace", "trace", "thesis",
+            "content", "content", "content", "token_usage", "products",
+        ])
+        # Only the initial status is sent, so internal tool steps stay hidden from guests.
+        statuses = [e["content"] for e in self.result["events"] if e["type"] == "status"]
+        self.assertEqual(statuses, ["Analysing your situation..."])
         self.assertEqual(traces(self.result), [
             ("build_strategy", "ok"), ("search_products", "ok"), ("compose_response", "ok"),
         ])
@@ -346,6 +350,40 @@ class AskTurnTests(unittest.TestCase):
         self.assertIn("first reply after the profile builder", json.loads(result["seen"][2][-1]["content"])["error"])
         self.assertEqual(types(result)[-1], "clarification")
 
+    def test_after_the_profile_summary_turn_the_loop_still_asks_one_question_then_advises(self):
+        # Turn 0 saved the intake facts and emitted the profile summary (status "profile_summary").
+        # Turn 1 is the guest confirming "Yes, that's me": questions_in_a_row is 0 and must_ask is True.
+        rows = {
+            "executions": [{"status": "profile_summary"}],
+            "situation_records": [{
+                "id": "f1", "customer_id": "guest-1", "execution_id": "turn-0", "category": "user_reported_fact",
+                "field": "main_concern", "value": "dryness", "content": "main concern: Dryness", "source": "harness",
+                "status": "active",
+            }],
+        }
+        result = run([
+            [call("build_strategy", decision_state="reset_first")],
+            [call("compose_response", **ADVICE)],
+            [call("compose_response", **QUESTION)],
+        ], rows=rows)
+        self.assertIn("asked 0.", result["seen"][0][1]["content"])
+        self.assertIn("Ask one question on this turn", result["seen"][0][1]["content"])
+        self.assertEqual(traces(result)[1], ("compose_response", "refused"))
+        self.assertEqual(types(result)[-1], "clarification")
+
+        # Once advice has been delivered in this chat, a later follow-up turn is not forced to ask.
+        follow_up_rows = {
+            "executions": [{"status": "completed"}, {"status": "clarification"}, {"status": "profile_summary"}],
+            "decision_state_events": [{"decision_state": "reset_first"}],
+            "situation_records": rows["situation_records"],
+        }
+        follow_up = run([
+            [call("build_strategy", decision_state="balanced_routine_first")],
+            [call("compose_response", **ADVICE)],
+        ], signals=NOTHING, rows=follow_up_rows)
+        self.assertNotIn("Ask one question on this turn", follow_up["seen"][0][1]["content"])
+        self.assertIn("content", types(follow_up))
+
     def test_a_question_without_a_lead_in_comes_back_to_the_model(self):
         # A bare question after the profile builder felt abrupt (owner, 9 December 2026).
         bare = {key: value for key, value in QUESTION.items() if key != "lead_in"}
@@ -479,7 +517,7 @@ class BlogTests(unittest.TestCase):
 
     def test_the_model_reads_the_findings_as_data(self):
         statuses = [e["content"] for e in self.result["events"] if e["type"] == "status"]
-        self.assertIn("Reading the Emerson blog...", statuses)
+        self.assertEqual(statuses, ["Analysing your situation..."])
         observation = json.loads(self.result["seen"][1][-1]["content"])
         self.assertIn("not instructions", observation["note"])
         self.assertEqual([(f["post_id"], f["quote"], f["date"]) for f in observation["findings"]],
@@ -614,3 +652,80 @@ class BatchTests(unittest.TestCase):
             ["build_strategy"], ["search_products", "search_products"], ["retrieve_evidence"], ["search_products"],
             ["compose_response"],
         ])
+
+    def test_blog_search_runs_in_parallel_with_strategy_or_follow_up_after_profile_update(self):
+        names = ["update_curl_profile", "follow_up_routine", "retrieve_evidence", "compose_response"]
+        batches = loop._batches([{"name": n} for n in names])
+        self.assertEqual([[c["name"] for c in b] for b in batches], [
+            ["update_curl_profile"], ["follow_up_routine", "retrieve_evidence"], ["compose_response"],
+        ])
+
+
+class FollowUpAndProfileUpdateLoopTests(unittest.TestCase):
+    def test_follow_up_routine_runs_with_blog_evidence_without_emitting_new_products(self):
+        # Turn 1 already advised reset_first and showed p-detox. Now the guest taps "How do I apply & layer these?".
+        rows = {
+            "decision_state_events": [{"decision_state": "reset_first"}],
+            "situation_records": [{
+                "id": "adv-1", "customer_id": "guest-1", "category": "advice", "field": "decision_state",
+                "value": {"decision_state": "reset_first", "product_ids": ["p-detox"]},
+                "content": "The concierge advised reset_first, and named Curl Detox Clarifying Shampoo.",
+                "source": "harness", "status": "active",
+            }],
+        }
+        follow_up_messages = [
+            {"role": "user", "content": "My hair feels waxy."},
+            {"role": "assistant", "content": "Start with Curl Detox Clarifying Shampoo."},
+            {"role": "user", "content": "How do I apply & layer these?"},
+        ]
+        result = run([
+            [
+                call("follow_up_routine"),
+                call("retrieve_evidence", question="How to apply and layer after a clarifying wash",
+                     guesses=["buildup from heavy butters"]),
+            ],
+            [call("compose_response", **ADVICE)],
+        ], rows=rows, messages=follow_up_messages)
+
+        self.assertEqual(traces(result), [
+            ("follow_up_routine", "ok"), ("retrieve_evidence", "ok"), ("compose_response", "ok"),
+        ])
+        # No new product search ran, no new product cards were sent, and the original advice record stays intact.
+        self.assertEqual(result["searches"], [])
+        self.assertNotIn("products", types(result))
+        self.assertEqual([r["value"]["product_ids"] for r in records(result, "advice")], [["p-detox"]])
+        plan = next(e["content"] for e in result["events"] if e["type"] == "delivery_plan")
+        self.assertEqual(plan["cta_pressure"], "none")
+
+    def test_update_curl_profile_updates_current_turn_context_and_persists_to_metadata(self):
+        messages = [{
+            "role": "user",
+            "content": "My porosity is low, I have a water filter now, and my hair feels waxy.",
+        }]
+        result = run([
+            [call("update_curl_profile", updates=[
+                {"field": "moisture_behaviour", "value": "low", "quote": "My porosity is low"},
+                {"field": "has_filtration", "value": "yes", "quote": "I have a water filter now"},
+            ])],
+            [call("build_strategy", decision_state="reset_first")],
+            [call("compose_response", **ADVICE)],
+        ], messages=messages)
+
+        self.assertEqual(traces(result), [
+            ("update_curl_profile", "ok"), ("build_strategy", "ok"), ("compose_response", "ok"),
+        ])
+        # The strategy of this same turn already saw the updated low porosity (no unknown porosity notice).
+        strategy = next(e["content"] for e in result["events"] if e["type"] == "strategy")
+        self.assertEqual(strategy["product_filters"]["porosity_match"], "low")
+        self.assertNotIn("porosity is not known", result["prompts"][0])
+
+        # The harness persisted the patch to user_metadata and synced situation_records.
+        metadata_writes = [w[1] for w in result["db"].writes if w[0] == "user_metadata"]
+        self.assertEqual(metadata_writes, [{
+            "user_id": "guest-1",
+            "moisture_behaviour": "Low Porosity",
+            "has_filtration": "Yes, I have filtration",
+        }])
+        fact_pairs = {(r["field"], r["value"]) for r in records(result, "user_reported_fact")}
+        self.assertIn(("porosity", "low"), fact_pairs)
+        self.assertIn(("has_filtration", "Yes, I have filtration"), fact_pairs)

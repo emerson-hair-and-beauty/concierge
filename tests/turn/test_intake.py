@@ -12,7 +12,13 @@ from pydantic import ValidationError
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord, TurnContext
 from app.chat.situation import read, write
 from app.chat.turn import harness
-from app.chat.turn.intake import Intake, intake_facts, is_intake_turn, started_with_intake
+from app.chat.turn.intake import (
+    Intake,
+    intake_facts,
+    is_intake_turn,
+    needs_first_intake_question,
+    started_with_intake,
+)
 
 # The intake as the website sends it after the profile builder. It still sends
 # the curl pattern and the porosity, which the intake ignores: user_metadata holds them.
@@ -102,3 +108,21 @@ class IntakeMarkTests(unittest.TestCase):
     def test_only_the_turn_of_the_intake_is_the_intake_turn(self):
         self.assertTrue(is_intake_turn([self.FACT], "turn-0"))
         self.assertFalse(is_intake_turn([self.FACT], "turn-1"))
+
+    def test_the_first_engine_turn_after_the_profile_check_needs_one_question(self):
+        # Turn 0 ran the profile summary; Turn 1 is the engine's first turn in chat-0.
+        self.assertTrue(needs_first_intake_question([self.FACT], "chat-0", questions_in_a_row=0,
+                                                    prior_decision_states=set()))
+        # Once the engine asked its 1 question, or already gave advice in this chat, must_ask is off.
+        self.assertFalse(needs_first_intake_question([self.FACT], "chat-0", questions_in_a_row=1,
+                                                     prior_decision_states=set()))
+        self.assertFalse(needs_first_intake_question([self.FACT], "chat-0", questions_in_a_row=0,
+                                                     prior_decision_states={"reset_first"}))
+        advice = SituationRecord(customer_id="guest-1", session_id="chat-0", execution_id="turn-2",
+                                 category="advice", field="decision_state", value={"decision_state": "reset_first"},
+                                 content="The concierge advised reset_first.", source="harness")
+        self.assertFalse(needs_first_intake_question([self.FACT, advice], "chat-0", questions_in_a_row=0,
+                                                     prior_decision_states=set()))
+        # A later chat without the builder is not forced to ask.
+        self.assertFalse(needs_first_intake_question([self.FACT], "chat-1", questions_in_a_row=0,
+                                                     prior_decision_states=set()))

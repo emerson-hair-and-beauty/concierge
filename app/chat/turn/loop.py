@@ -37,7 +37,7 @@ from app.chat.tools.get_history import tool as get_history
 from app.chat.tools.get_history.profile import apply_reported_facts
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
-from app.chat.turn.intake import is_intake_turn, started_with_intake
+from app.chat.turn.intake import needs_first_intake_question, started_with_intake
 from app.chat.turn.loop_calls import TOOL_SCHEMAS, LoopTurn, ReplyArgs, event, run_call_with_trace
 from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
@@ -46,14 +46,6 @@ from app.core.behaviour.limits import LOOP_MAX_STEPS as MAX_STEPS
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, RECENT_DAYS
 from app.core.behaviour.limits import INTAKE_MAX_QUESTIONS, MAX_QUESTIONS
 from app.core.llm import call_with_tools
-
-
-# The text that the website shows while a tool runs.
-_STATUS = {
-    "retrieve_evidence": "Reading the Emerson blog...",
-    "build_strategy": "Checking what fits your hair...",
-    "search_products": "Finding relevant products...",
-}
 
 
 class LoopFailed(Exception):
@@ -140,7 +132,7 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
         delivered=sorted(set(history.prior_decision_states) | recent_advice(records, datetime.now(timezone.utc))),
         session_states=history.prior_decision_states, questions_in_a_row=asked,
         max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
-        must_ask=is_intake_turn(records, ctx.execution_id),
+        must_ask=needs_first_intake_question(records, ctx.session_id, asked, history.prior_decision_states),
     )
     known = read.describe_situation(records, profile, unknown, ctx.env)
     turn.evidence = asyncio.create_task(_gather_evidence(turn, known, history.prior_signals, recorder, mark))
@@ -167,7 +159,7 @@ async def _gather_evidence(turn: LoopTurn, known: str, prior_signals, recorder, 
     turn.intent = detection.intent
     turn.engine_pick = (await build_strategy.run(build_strategy.Input(
         signals=turn.signals, intent=detection.intent, prior_decision_states=turn.delivered,
-    ), ctx)).strategy
+    ), turn.ctx)).strategy
 
     if recorder:
         recorder.note("detect_signals", {"signals": snapshot, "intent": detection.intent.model_dump()})
@@ -242,10 +234,8 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
             })
         messages.append(_assistant_message(step))
         for batch in _batches(step["tool_calls"]):
-            if batch[0]["name"] in _STATUS:
-                yield event("status", _STATUS[batch[0]["name"]])
-            if batch[0]["name"] == "build_strategy":
-                # Mrs Eve's guards read the detector's labels.
+            if any(c["name"] in ("build_strategy", "follow_up_routine") for c in batch):
+                # Mrs Eve's rules read the detector's labels and intent.
                 await _wait_for_evidence(turn)
             results = await asyncio.gather(*(run_call_with_trace(c["name"], c["arguments"], turn) for c in batch))
             for call, result in zip(batch, results):
@@ -258,16 +248,31 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
     raise LoopFailed(f"{MAX_STEPS} model steps without an end to the turn")
 
 
-def _batches(calls: List[Dict]) -> List[List[Dict]]:
-    """The calls of one model step, in order. Searches next to each other form one batch.
+_STRATEGY_BATCH = frozenset({"retrieve_evidence", "build_strategy", "follow_up_routine"})
 
-    The calls of a batch run at the same time: each search waits on the catalogue
-    and the shop, and the model gives one search for each routine step. Every
-    other call runs alone, so build_strategy finishes before a search needs it.
+
+def _can_join_batch(batch: List[Dict], call: Dict) -> bool:
+    name = call["name"]
+    names = {c["name"] for c in batch}
+    if name == "search_products" and names == {"search_products"}:
+        return True
+    if name in _STRATEGY_BATCH and names <= _STRATEGY_BATCH and "retrieve_evidence" in (names | {name}):
+        # Pair one blog search with one strategy/follow-up call so both run in parallel.
+        return name not in names and len(batch) == 1
+    return False
+
+
+def _batches(calls: List[Dict]) -> List[List[Dict]]:
+    """The calls of one model step, in order. Independent calls next to each other form one batch.
+
+    Adjacent `search_products` calls run together, and `retrieve_evidence` runs
+    in parallel with an adjacent `build_strategy` or `follow_up_routine` call.
+    `update_curl_profile` runs in its own batch first so `turn.ctx` updates before
+    any strategy call reads it.
     """
     batches: List[List[Dict]] = []
     for call in calls:
-        if batches and call["name"] == "search_products" and batches[-1][0]["name"] == "search_products":
+        if batches and _can_join_batch(batches[-1], call):
             batches[-1].append(call)
         else:
             batches.append([call])
@@ -320,6 +325,8 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
     ctx = turn.ctx
     harness.remember_guesses(ctx, reply.guesses, turn.records, turn.evidence_ids)
     harness.remember_facts(ctx, reply.facts, turn.records)
+    if turn.metadata_patch:
+        harness.remember_profile_updates(ctx, turn.metadata_patch, turn.profile_updates, turn.records)
     yield event("thesis", {
         "mode": reply.mode,
         "guesses": [{"cause": g.cause, "decision_state": g.decision_state} for g in reply.guesses],
@@ -341,7 +348,6 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
     groups = [] if turn.plan.product_exposure == "hidden" else _products_by_step(turn, reply.product_ids)
     handover = reply.handover.model_copy(update={"limits": reply.handover.limits + _defaults_used(ctx)})
 
-    yield event("status", "Composing response...")
     text = ""
     async for piece in compose_response.run(compose_response.Input(
         strategy=turn.strategy, delivery_plan=turn.plan, products_by_step=groups, handover=handover,
@@ -354,7 +360,8 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
     mentioned = mentioned_products([p for group in groups for p in group.products], text)
     if mentioned:
         yield event("products", [product_card(p) for p in mentioned])
-    harness.remember_advice(ctx, turn.strategy.decision_state, mentioned)
+    if not turn.is_follow_up or mentioned:
+        harness.remember_advice(ctx, turn.strategy.decision_state, mentioned)
     await log_task
 
 

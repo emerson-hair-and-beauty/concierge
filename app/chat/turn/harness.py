@@ -20,7 +20,7 @@ import asyncio
 import json
 import traceback
 from collections import defaultdict
-from typing import AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import (
     SIGNAL_NAMES,
@@ -36,8 +36,16 @@ from app.chat.situation import read, write
 from app.chat.tools.detect_signals import signal_detector
 from app.chat.tools.detect_signals.tool import WINDOW
 from app.chat.tools.generate_thesis.thesis_reasoner import ThesisReasoning
-from app.chat.tools.get_history.profile import build_environment_context, build_profile, unknown_profile_fields
+from app.chat.tools.get_history.profile import (
+    build_environment_context,
+    build_profile,
+    curl_type_code,
+    density_value,
+    porosity_value,
+    unknown_profile_fields,
+)
 from app.chat.turn.intake import Intake, intake_facts
+from app.chat.turn.profile_check import profile_check_stream
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core import voice_check
 from app.core.behaviour.limits import CHAT_HISTORY
@@ -165,9 +173,10 @@ async def stream_turn(
     if intake:
         await save_intake(ctx, intake)
 
+    turn_stream = profile_check_stream(ctx, metadata, intake, recorder) or engine(ctx, recorder)
     full_reply = ""
     try:
-        async for line in engine(ctx, recorder):
+        async for line in turn_stream:
             event = json.loads(line)
             recorder.observe(event)
             if event.get("type") == "content":
@@ -423,6 +432,60 @@ def remember_facts(ctx: TurnContext, facts: List[ReportedFact], records: List[Si
             value=fact.value,
             content=f"{fact.field.replace('_', ' ')}: {fact.value}",
             quote=fact.quote,
+            source="loop_model",
+        )
+        _in_background(_save_change, record, [r.id for r in same_field if r.id])
+
+
+def _profile_fact_pair(field: str, value: Any) -> Tuple[str, str]:
+    """Map a `user_metadata` profile field to its `situation_records` fact field and value."""
+    if field == "texture":
+        code = curl_type_code(str(value))
+        return ("texture_type", code) if code else ("texture", str(value))
+    if field == "moisture_behaviour":
+        porosity = porosity_value(str(value))
+        return ("porosity", porosity) if porosity else ("moisture_behaviour", str(value))
+    if field == "density":
+        return "density", density_value(str(value)) or str(value)
+    if field == "main_concern":
+        return "main_concern", str(value)
+    if field == "current_products":
+        return "products_used", str(value)
+    if isinstance(value, list):
+        return field, ", ".join(str(item) for item in value)
+    return field, str(value)
+
+
+def remember_profile_updates(
+    ctx: TurnContext,
+    metadata_patch: Dict[str, Any],
+    applied: List[Dict[str, Any]],
+    records: List[SituationRecord],
+) -> None:
+    """Persist validated `update_curl_profile` changes to `user_metadata` and `situation_records`.
+
+    Syncing `situation_records` supersedes any older `user_reported_fact` for the
+    same field so `apply_reported_facts` cannot overwrite the new profile value
+    on later turns. Both saves run in the background.
+    """
+    if metadata_patch:
+        _in_background(write.update_user_metadata, ctx.user_id, dict(metadata_patch))
+
+    for item in applied:
+        fact_field, fact_value = _profile_fact_pair(item["field"], item["value"])
+        same_field = [r for r in records if r.category == "user_reported_fact" and r.field == fact_field]
+        if any(plain(str(r.value)) == plain(fact_value) for r in same_field):
+            continue
+        record = _record(
+            ctx,
+            category="user_reported_fact",
+            field=fact_field,
+            value=fact_value,
+            content=f"{fact_field.replace('_', ' ')}: {fact_value}",
+            quote=item["quote"],
+            # The loop model gave the change through update_curl_profile. The
+            # database allows only four sources (the check on `source` in
+            # scripts/sql/create_situation_records.sql), so the record says loop_model.
             source="loop_model",
         )
         _in_background(_save_change, record, [r.id for r in same_field if r.id])

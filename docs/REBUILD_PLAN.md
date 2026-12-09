@@ -1575,6 +1575,23 @@ Progress:
   - 9 December 2026: guests told Mrs Eve that the replies are too long. A
     live reset reply had 453 words. The writer's "long" length now has a hard
     limit of 180 words, and the products of each step go in one sentence.
+  - 9 December 2026: Mrs Eve asked for a check of the curl profile before
+    the concierge looks at the concern. After the builder, the harness sends
+    a summary of the profile (the `summarize_profile` tool, a fast model with
+    a template when it fails) and asks "Is this a current summary of your
+    curls?". The check turn has the status `profile_summary`, so it is not a
+    question in a row. The loop then asks its one question on its first turn
+    of the chat.
+  - 9 December 2026: a tap on "How do I apply & layer these?" gave a new
+    set of products. Two loop tools came in. `follow_up_routine` loads Mrs
+    Eve's rules for advice already given, and keeps its products.
+    `update_curl_profile` checks a change to the curl profile against the
+    builder's options and the guest's words. The harness saves the change in
+    `user_metadata` and as a guest fact. Mrs Eve's routine rules moved to
+    `app/chat/knowledge/strategy_rules.py`, so both tools use one copy.
+  - 9 December 2026: the website showed each inner step ("Finding relevant
+    products..."). Mrs Eve wants only "Thinking about your curls". The loop
+    and the fixed plan now send one status at the start of the turn.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 
