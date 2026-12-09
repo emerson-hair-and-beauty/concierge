@@ -118,3 +118,13 @@ These principles govern all code written, modified, or refactored in this projec
 6. No file in `app/core/behaviour/` imports from the app.
 7. When you move or change a prompt, keep its history comments with it. To prove that a move changed no text, compare every prompt, and sample prompts filled in for test guests, before and after the move. Also compare the writer's version stamp (`scripts/review/prompt_version.py`).
 8. `tests/test_behaviour.py` checks rules 2, 3 and 6. Do not weaken it to make a change pass.
+
+## 12. Tool-First Feature Design
+
+1. When adding a new capability or behaviour to the concierge, always evaluate first whether it belongs in its own tool (`app/chat/tools/<name>/tool.py`) rather than tweaking existing tools, adding special-case branches to the turn loop, or hard-coding message rules.
+2. Prefer a new, single-purpose tool whenever the capability has its own responsibility, inputs, validation rules, or failure mode (for example summarizing a profile, updating a curl profile, or handling follow-up questions on an existing routine). Modify an existing tool only when fixing a bug or changing that tool's own core responsibility.
+3. Keep tools composable rather than coupling them together: a tool solves one clear job, reuses shared domain logic (`app/chat/knowledge/`, `app/chat/situation/read.py`, `app/core/`), and lets the loop model decide when to call it instead of hard-coding phrase or chip checks.
+4. Every chat tool must follow the contract enforced by `tests/tools/test_tool_boundaries.py` (`docs/REBUILD_PLAN.md`, section 8.2):
+   - Define its own `Input` and `Output` Pydantic models and `async def run(inp: Input, ctx: TurnContext)` in `app/chat/tools/<name>/tool.py`, and register it in `app/chat/tools/registry.py`.
+   - Import only from `app.core`, `app.chat.models`, `app.chat.knowledge`, `app.chat.situation.read`, and its own folder — never another tool, turn code, `app.chat.situation.write`, or the raw Supabase client.
+   - Return structured data (and an `error` field when something does not fit) without raising to the loop or writing directly to the database; all database writes stay in the harness (`app/chat/turn/harness.py`).
