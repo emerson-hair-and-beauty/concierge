@@ -147,13 +147,21 @@ LOOP_MUST_ASK = (
 # the first reply say back what the guest told us about their hair, then ask.
 # The lead-in became its own field, and the code refuses a question without it.
 # The fixed plan uses the same name (app/core/behaviour/prompts/fixed_plan.py).
+# Later the same day, a lead-in said "Your profile says... your scalp 'Starts to
+# itch or feel irritated'". The guest tapped that in an earlier chat, and the
+# profile said "Scalp: Dry" (owner). The last two sentences then read: "An answer
+# from the curl profile or an earlier chat always says where it comes from, for
+# example "Your profile says...". Never write "You mentioned" or "You said" for
+# such an answer."
 LOOP_LEAD_IN_FIELD = (
     "ask: what the concierge says before the question, in the same message. "
     "On the first reply after the profile builder, say back the 2 or 3 answers from the curl profile "
     "that matter for the question. Start with \"Your profile says\". Then say why the question matters. "
     "On a later turn, write one short sentence that names what the guest said in the last message. "
-    "An answer from the curl profile or an earlier chat always says where it comes from, for example "
-    "\"Your profile says...\". Never write \"You mentioned\" or \"You said\" for such an answer."
+    "Say where each older answer comes from. \"Your profile says\" is only for an answer of the profile "
+    "builder: the curl profile, or the guest's first message after the builder. For an answer from an "
+    "earlier chat, which is not in THE CHAT, write for example \"Earlier, you told us...\". "
+    "Never write \"You mentioned\" or \"You said\" for these answers."
 )
 
 # The description of the question in compose_response (app/chat/turn/loop_calls.py).

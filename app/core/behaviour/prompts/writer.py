@@ -372,10 +372,15 @@ WRITER_STEP_PRODUCTS_HEADER = [
 # CHAT_PRODUCTS_PER_STEP (app/core/behaviour/limits.py). 9 December 2026: the
 # words "briefly noting how each option fits" gave each product its own sentence,
 # up to 9 sentences, and the reply could not keep the length limit of "long". The
-# choice for each step stays, in one sentence for each step (owner).
+# choice for each step stays, in one sentence for each step (owner). Later the
+# same day, a reply named 8 products but showed only 3 cards: a card shows only
+# when the reply uses the product's full name (app/chat/turn/product_cards.py),
+# and the writer shortened names, for example "As I Am Dry & Itchy Scalp Care"
+# for "Dry & Itchy Scalp Care Shampoo". The sentence about full names came in.
 WRITER_STEP_SELECTIVE_EXPOSURE = (
     "For each routine step listed below, present the product options provided (up to {per_step} for each "
     "step, best fit first) in one sentence, so the guest has a clear choice rather than a single product. "
+    "Write each product's full name, as the list gives it before \"by\". Never shorten a name. "
     "Reference only products that are directly relevant."
 )
 
