@@ -327,7 +327,8 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
 
     if reply.mode == "ask":
         async for piece in compose_response.run(
-            compose_response.Input(mode="ask", question=reply.question, options=reply.options), ctx,
+            compose_response.Input(mode="ask", lead_in=reply.lead_in, question=reply.question,
+                                   options=reply.options), ctx,
         ):
             yield json.dumps(piece.as_event()) + "\n"
         # The guest has the question. The labels must be saved before the turn ends.

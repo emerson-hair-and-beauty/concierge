@@ -49,7 +49,7 @@ MESSAGES = [{"role": "user", "content": "My hair feels waxy and I use shea butte
 
 HANDOVER = {"situation": "Waxy hair and shea butter every wash.", "acting_on": "buildup from heavy butters"}
 GUESS = {"cause": "buildup from heavy butters", "decision_state": "reset_first", "based_on": ["R1"]}
-QUESTION = {"mode": "ask", "question": "You said your hair feels waxy. Do you clarify?",
+QUESTION = {"mode": "ask", "lead_in": "You said your hair feels waxy.", "question": "Do you clarify?",
             "options": ["Yes, often", "No, never"], "guesses": [GUESS]}
 ADVICE = {"mode": "advise", "handover": HANDOVER, "guesses": [GUESS]}
 
@@ -288,7 +288,8 @@ class AskTurnTests(unittest.TestCase):
         result = run([[call("compose_response", **QUESTION)]])
         self.assertEqual(types(result), ["status", "trace", "thesis", "clarification"])
         clarification = result["events"][-1]["content"]
-        self.assertEqual(clarification["question"], QUESTION["question"])
+        # The guest gets the lead-in and the question in one message.
+        self.assertEqual(clarification["question"], "You said your hair feels waxy. Do you clarify?")
         self.assertEqual([o["label"] for o in clarification["options"]], QUESTION["options"])
         self.assertEqual(len(records(result, "hypothesis")), 1)
         self.assertEqual(records(result, "advice"), [])
@@ -344,6 +345,17 @@ class AskTurnTests(unittest.TestCase):
         self.assertEqual(traces(result)[1], ("compose_response", "refused"))
         self.assertIn("first reply after the profile builder", json.loads(result["seen"][2][-1]["content"])["error"])
         self.assertEqual(types(result)[-1], "clarification")
+
+    def test_a_question_without_a_lead_in_comes_back_to_the_model(self):
+        # A bare question after the profile builder felt abrupt (owner, 9 December 2026).
+        bare = {key: value for key, value in QUESTION.items() if key != "lead_in"}
+        result = run([
+            [call("compose_response", **bare)],
+            [call("compose_response", **QUESTION)],
+        ])
+        self.assertEqual(traces(result)[0], ("compose_response", "error"))
+        self.assertIn("ask needs a lead_in", json.loads(result["seen"][1][-1]["content"])["error"])
+        self.assertEqual(result["events"][-1]["content"]["question"], "You said your hair feels waxy. Do you clarify?")
 
 
 class ParallelStartTests(unittest.TestCase):
@@ -461,8 +473,8 @@ class BlogTests(unittest.TestCase):
         cls.result = run([
             [call("retrieve_evidence", question="Waxy hair and shea butter every wash: buildup or damage?",
                   guesses=["buildup from heavy butters", "damage"])],
-            [call("compose_response", mode="ask", question="You said your hair feels waxy. Which products do you use?",
-                  guesses=[guess])],
+            [call("compose_response", mode="ask", lead_in="You said your hair feels waxy.",
+                  question="Which products do you use?", guesses=[guess])],
         ])
 
     def test_the_model_reads_the_findings_as_data(self):

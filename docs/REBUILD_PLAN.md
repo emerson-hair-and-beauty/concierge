@@ -1563,6 +1563,11 @@ Progress:
     reads. The cost: the model does not see this turn's labels or intent, so
     a guess of this turn cannot rest on this turn's labels. The next turn
     sees them.
+  - 9 December 2026: the first reply after the builder was only a question,
+    and it felt abrupt. Each question now has its own `lead_in` field, the
+    same name as in the fixed plan. On the first reply, the lead-in says back
+    two or three profile answers ("Your profile says..."). On later turns, it
+    names what the guest said. Code refuses a question without a lead-in.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

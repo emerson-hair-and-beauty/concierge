@@ -7,9 +7,10 @@ two modes:
   plan and the products. In the loop it also gets the model's handover
   (section 6.5). The reply streams, so run() yields one Output for each piece:
   the text in parts, then the token use.
-- ask: code, no model. It sends one question, with 2 to 4 tap options when the
-  answer is one of a few choices, or none for an open question. The loop checks
-  the question limit before it calls this mode (section 6.4).
+- ask: code, no model. It sends the lead-in and one question as one message,
+  with 2 to 4 tap options when the answer is one of a few choices, or none for
+  an open question. The loop checks the question limit before it calls this
+  mode (section 6.4).
 """
 from typing import AsyncGenerator, Dict, List, Literal, Optional
 
@@ -70,6 +71,7 @@ class Input(BaseModel):
     products_by_step: List[ProductStep] = []
     handover: Optional[Handover] = None
     # ask
+    lead_in: Optional[str] = None             # what the concierge says before the question
     question: Optional[str] = None
     options: List[str] = Field(default=[], max_length=4)
 
@@ -97,10 +99,15 @@ class Output(BaseModel):
         return self.model_dump(exclude_unset=True)
 
 
+def _message_with_question(inp: Input) -> str:
+    """The lead-in, then the question, as one message to the guest."""
+    return " ".join(part.strip() for part in (inp.lead_in, inp.question) if part and part.strip())
+
+
 async def run(inp: Input, ctx: TurnContext) -> AsyncGenerator[Output, None]:
     if inp.mode == "ask":
         yield Output(type="clarification", clarification=ClarificationRequest(
-            question=inp.question, options=[ClarificationOption(label=o) for o in inp.options],
+            question=_message_with_question(inp), options=[ClarificationOption(label=o) for o in inp.options],
         ))
         return
 

@@ -81,6 +81,13 @@ class AskModeTests(unittest.TestCase):
             "options": [{"label": "Yes", "signal_hint": None}, {"label": "No", "signal_hint": None}],
         }}])
 
+    def test_ask_sends_the_lead_in_and_the_question_as_one_message(self):
+        chunks, _ = _collect(tool.Input(
+            mode="ask", lead_in="Your profile says your scalp gets oily. ", question="How fast does the oil come back?",
+        ))
+        self.assertEqual(chunks[0].clarification.question,
+                         "Your profile says your scalp gets oily. How fast does the oil come back?")
+
     def test_ask_needs_two_to_four_options(self):
         with self.assertRaises(ValueError):
             tool.Input(mode="ask", question="Do you clarify?", options=["Yes"])

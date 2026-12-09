@@ -10,8 +10,8 @@ docs/REBUILD_PLAN.md, sections 4.3 to 4.5. The model sees four tools:
   gets the routine rules and the delivery plan in one observation. After two
   blocks, the turn uses the engine's own pick.
 - search_products: the products for the strategy, in stock.
-- compose_response: ends the turn. "ask" sends one question; "advise" lets the
-  writer write the reply.
+- compose_response: ends the turn. "ask" sends one question after its lead-in;
+  "advise" lets the writer write the reply.
 
 The model gives only what is its choice. Code fills the rest from the turn (the
 signals, the intent, the strategy), so the model cannot change them. A call
@@ -48,7 +48,7 @@ from app.chat.tools.search_products import tool as search_products
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP
 from app.core.behaviour.limits import LOOP_MAX_GUARD_BLOCKS as MAX_GUARD_BLOCKS
 from app.core.behaviour.limits import MAX_QUESTIONS
-from app.core.behaviour.prompts.loop import LOOP_QUESTION_FIELD, LOOP_TOOL_DESCRIPTIONS
+from app.core.behaviour.prompts.loop import LOOP_LEAD_IN_FIELD, LOOP_QUESTION_FIELD, LOOP_TOOL_DESCRIPTIONS
 
 # One of Mrs Eve's decision states, as the model can name it.
 DecisionStateName = Literal[tuple(DECISION_STATES)]
@@ -85,6 +85,8 @@ class ReplyArgs(BaseModel):
     facts: List[ReportedFact] = Field(
         default=[], description="Each new fact that the guest told us, with their exact words.",
     )
+    # The lead-in comes before the question, so the model writes it first.
+    lead_in: Optional[str] = Field(default=None, description=LOOP_LEAD_IN_FIELD)
     question: Optional[str] = Field(default=None, description=LOOP_QUESTION_FIELD)
     options: List[str] = Field(
         default=[],
@@ -111,6 +113,9 @@ class ReplyArgs(BaseModel):
     def _mode_has_its_fields(self) -> "ReplyArgs":
         if self.mode == "ask" and not (self.question and len(self.options) in (0, 2, 3, 4)):
             raise ValueError("ask needs a question, and no tap options or 2 to 4 of them")
+        # A question without a lead-in felt abrupt (owner, 9 December 2026).
+        if self.mode == "ask" and not (self.lead_in and self.lead_in.strip()):
+            raise ValueError("ask needs a lead_in: what the concierge says before the question")
         if self.mode == "advise" and not self.handover:
             raise ValueError("advise needs the handover")
         return self

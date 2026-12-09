@@ -54,6 +54,7 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.chat.turn.loop_calls", "MAX_GUARD_BLOCKS", "LOOP_MAX_GUARD_BLOCKS"),
     ("app.chat.turn.loop_calls", "MAX_QUESTIONS", "MAX_QUESTIONS"),
     ("app.chat.turn.loop_calls", "LOOP_TOOL_DESCRIPTIONS", "LOOP_TOOL_DESCRIPTIONS"),
+    ("app.chat.turn.loop_calls", "LOOP_LEAD_IN_FIELD", "LOOP_LEAD_IN_FIELD"),
     ("app.chat.turn.loop_calls", "LOOP_QUESTION_FIELD", "LOOP_QUESTION_FIELD"),
     ("app.chat.turn.harness", "CHAT_HISTORY", "CHAT_HISTORY"),
     ("app.chat.tools.detect_signals.tool", "WINDOW", "SIGNAL_WINDOW"),

@@ -128,26 +128,45 @@ LOOP_MUST_ADVISE = " Advise on this turn."
 # The first reply after the profile builder (app/chat/turn/intake.py). A live
 # reply that advised at once felt like a form, not an expert (owner, 8 December
 # 2026). The same day, the builder replaced the four intake chips, and the text
-# changed from "the intake chips" to "the profile builder".
+# changed from "the intake chips" to "the profile builder". On 9 December 2026,
+# the last sentence moved to LOOP_LEAD_IN_FIELD, so the rule is in one place. It
+# read: "Open with one short line that uses their answers, and say why the
+# question matters."
 LOOP_MUST_ASK = (
     " The guest just finished the profile builder. Their answers are in the curl profile, "
     "in WHAT THE GUEST TOLD US, and in their first message, so never ask for them again. "
     "Ask one question on this turn: the one fact that the answers cannot give and that "
-    "changes the routine. Open with one short line that uses their answers, and say why "
-    "the question matters."
+    "changes the routine."
+)
+
+# What the concierge says before the question, in the same message
+# (app/chat/turn/loop_calls.py). 9 December 2026: the first reply after the
+# profile builder was only a question, "When your scalp bothers you, what happens
+# first?", which felt abrupt (owner). LOOP_QUESTION_FIELD and LOOP_MUST_ASK both
+# asked for a first sentence, and the model skipped both. The owner asked that
+# the first reply say back what the guest told us about their hair, then ask.
+# The lead-in became its own field, and the code refuses a question without it.
+# The fixed plan uses the same name (app/core/behaviour/prompts/fixed_plan.py).
+LOOP_LEAD_IN_FIELD = (
+    "ask: what the concierge says before the question, in the same message. "
+    "On the first reply after the profile builder, say back the 2 or 3 answers from the curl profile "
+    "that matter for the question. Start with \"Your profile says\". Then say why the question matters. "
+    "On a later turn, write one short sentence that names what the guest said in the last message. "
+    "An answer from the curl profile or an earlier chat always says where it comes from, for example "
+    "\"Your profile says...\". Never write \"You mentioned\" or \"You said\" for such an answer."
 )
 
 # The description of the question in compose_response (app/chat/turn/loop_calls.py).
-# The model reads it when it writes the question, so the rule for the first
-# sentence lives only here. Until 8 December 2026 it was in loop_calls.py and
-# read: "ask: one short sentence that names what the guest said, then one
-# question." Live tests that day opened with an old answer or the profile
-# goals as "You mentioned...", as if the guest just said them (owner).
-LOOP_QUESTION_FIELD = (
-    "ask: one short sentence that names what the guest said in the last message, then one question. "
-    "An answer from the curl profile or an earlier chat says where it comes from, for example "
-    "\"In your profile, you chose...\". Never write \"You mentioned\" or \"You said\" for such an answer."
-)
+# Until 8 December 2026 it was in loop_calls.py and read: "ask: one short
+# sentence that names what the guest said, then one question." Live tests that
+# day opened with an old answer or the profile goals as "You mentioned...", as
+# if the guest just said them (owner). Until 9 December 2026 it read: "ask: one
+# short sentence that names what the guest said in the last message, then one
+# question. An answer from the curl profile or an earlier chat says where it
+# comes from, for example "In your profile, you chose...". Never write "You
+# mentioned" or "You said" for such an answer." That rule then moved to
+# LOOP_LEAD_IN_FIELD.
+LOOP_QUESTION_FIELD = "ask: the one question, after the lead-in. Do not repeat the lead-in here."
 
 # What each tool does, as the loop model reads it (app/chat/turn/loop_calls.py).
 LOOP_TOOL_DESCRIPTIONS = {
