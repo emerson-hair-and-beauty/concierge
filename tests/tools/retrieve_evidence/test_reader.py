@@ -71,7 +71,7 @@ class ReaderTests(unittest.TestCase):
         first = seen[0]["messages"][1]["content"]
         self.assertIn("- buildup from heavy butters", first)
         self.assertIn("- blog:15-popular-animals-with-curly-hair: 15 popular animals with curly hair", first)
-        self.assertEqual((seen[0]["model"], seen[0]["effort"]), (reader.EVIDENCE_MODEL, None))
+        self.assertEqual((seen[0]["model"], seen[0]["effort"]), (reader.EVIDENCE_MODEL, reader.EVIDENCE_EFFORT))
         self.assertEqual(evidence.posts_read, ["blog:curl-detox-guide", "blog:hair-porosity-curly-hair-routine"])
         self.assertIsNone(evidence.stopped_by)
 

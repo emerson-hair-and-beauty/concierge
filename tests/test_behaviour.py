@@ -82,6 +82,7 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.chat.tools.retrieve_evidence.reader", "REPORT_SECONDS", "READER_REPORT_SECONDS"),
     ("app.chat.tools.retrieve_evidence.reader", "READER_FIELD_DESCRIPTIONS", "READER_FIELD_DESCRIPTIONS"),
     ("app.chat.tools.retrieve_evidence.reader", "EVIDENCE_MODEL", "EVIDENCE_MODEL"),
+    ("app.chat.tools.retrieve_evidence.reader", "EVIDENCE_EFFORT", "EVIDENCE_EFFORT"),
     ("app.chat.tools.compose_response.tool", "RECENT_MESSAGES", "WRITER_RECENT_MESSAGES"),
     ("app.chat.tools.compose_response.response_composer", "_COMPOSER_PROMPT", "WRITER_PROMPT"),
     ("app.chat.tools.compose_response.response_composer", "_VOICE_BLOCK", "WRITER_VOICE_BLOCK"),

@@ -28,7 +28,7 @@ from typing import Dict, List, Literal, Optional, Set
 from pydantic import BaseModel, Field, ValidationError
 
 from app.chat.knowledge.blog import BlogPost, blog_posts, contents
-from app.core.behaviour.ai_models import EVIDENCE_MODEL
+from app.core.behaviour.ai_models import EVIDENCE_EFFORT, EVIDENCE_MODEL
 from app.core.behaviour.limits import (
     READER_MAX_STEPS as MAX_STEPS,
     READER_PART_CHARS as PART_CHARS,
@@ -160,7 +160,7 @@ async def _step(messages: List[Dict], tools: List[Dict], end: float) -> Optional
     """One model step that must end by `end` (time.monotonic). None when it does not."""
     try:
         return await asyncio.wait_for(
-            call_with_tools(messages, tools, model=EVIDENCE_MODEL, effort=None),
+            call_with_tools(messages, tools, model=EVIDENCE_MODEL, effort=EVIDENCE_EFFORT),
             timeout=max(end - time.monotonic(), 1),
         )
     except asyncio.TimeoutError:

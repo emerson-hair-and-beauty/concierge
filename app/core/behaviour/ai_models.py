@@ -60,9 +60,16 @@ THESIS_EFFORT = os.getenv("THESIS_EFFORT", "none")
 LOOP_MODEL = os.getenv("LOOP_MODEL", "gpt-6-luna")
 LOOP_EFFORT = os.getenv("LOOP_EFFORT", "none")
 
-# The blog reader (EVIDENCE_MODEL). It reads a lot of text, so it uses a fast,
-# low-cost model. It is not a reasoning model, so it has no effort.
-EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-4.1-mini")
+# The blog reader (EVIDENCE_MODEL, EVIDENCE_EFFORT). It reads a lot of text, so
+# it uses a fast model with no reasoning.
+#
+# 10 December 2026: gpt-4.1-mini with no effort until then. In 2 direct readings,
+# a step in which it wrote almost nothing took 4.5 to 8.4 seconds, its report
+# took 9.1 seconds, and one reading ran out of time with no findings. OpenAI
+# also shuts down gpt-4.1-mini in the API on 14 January 2027. The reader then
+# moved to the loop's model and effort.
+EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-6-luna")
+EVIDENCE_EFFORT = os.getenv("EVIDENCE_EFFORT", "none")
 
 # The summary of the curl profile after the profile builder
 # (app/chat/tools/summarize_profile/tool.py). The guest waits for it, and its
