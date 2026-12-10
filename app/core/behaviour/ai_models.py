@@ -71,6 +71,13 @@ LOOP_EFFORT = os.getenv("LOOP_EFFORT", "none")
 EVIDENCE_MODEL = os.getenv("EVIDENCE_MODEL", "gpt-6-luna")
 EVIDENCE_EFFORT = os.getenv("EVIDENCE_EFFORT", "none")
 
+# The map builder of the blog (scripts/catalogue/build_blog_map.py). It runs
+# once for each post, before any chat, and every blog search reads its map, so
+# it thinks a little (low effort). It returns JSON with no tools, so the effort
+# can be more than "none".
+BLOG_MAP_MODEL = os.getenv("BLOG_MAP_MODEL", "gpt-6-luna")
+BLOG_MAP_EFFORT = os.getenv("BLOG_MAP_EFFORT", "low")
+
 # The summary of the curl profile after the profile builder
 # (app/chat/tools/summarize_profile/tool.py). The guest waits for it, and its
 # input is short and fixed, so it uses a fast model (owner, 9 December 2026).

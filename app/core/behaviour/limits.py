@@ -63,6 +63,11 @@ READER_READ_SECONDS = 15
 READER_REPORT_SECONDS = 5
 READER_PART_CHARS = 8000
 
+# The topics of a post in the list that the blog reader reads first: the topics
+# of most of the post's points in the map (app/chat/knowledge/blog_map.py). A
+# post has about 28 points, so the list shows its main topics, not all of them.
+READER_TOPICS_PER_POST = 6
+
 # The quiz: the steps of a routine when the decision engine gives no plan, and
 # the products that it shows for each step.
 ROUTINE_DEFAULT_STEPS = 5

@@ -278,11 +278,17 @@ LOOP_QUESTION_FIELD = "ask: the one question, after the lead-in. Do not repeat t
 # guard blocks it, returns the reason." The same day, the blog search closed when
 # the turn has a routine (see LOOP_SYSTEM_PROMPT), and retrieve_evidence got its
 # last sentence. The other descriptions did not change.
+# 10 December 2026: the map of the blog came in, and a quote leaves out the lines
+# that an earlier finding quotes, because one paragraph often shows several
+# points. The second sentence of retrieve_evidence read: "A reader reads every
+# post that bears on your question, and returns findings with the post's exact
+# words and its id."
 LOOP_TOOL_DESCRIPTIONS = {
     "retrieve_evidence": (
-        "Find evidence in the Emerson blog. A reader reads every post that bears on your question, and "
-        "returns findings with the post's exact words and its id. Use it to check your guesses against "
-        "what Emerson teaches. A guess can rest on a post id that gave a finding. Use it before you choose "
+        "Find evidence in the Emerson blog. A reader reads the map of the blog and the posts that bear on "
+        "your question, and returns findings with the post's exact words and its id. A quote leaves out "
+        "the lines that an earlier finding already quotes. Use it to check your guesses against what "
+        "Emerson teaches. A guess can rest on a post id that gave a finding. Use it before you choose "
         "the routine: after build_strategy or follow_up_routine, it is closed."
     ),
     "update_curl_profile": (

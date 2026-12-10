@@ -663,20 +663,36 @@ gate in code. Mrs Eve approves the text (D8).
 
 **The blog reader** (changed on 5 December 2026: no index, no embedding).
 Semantic matching finds passages with similar words, not passages that answer
-the question, so `retrieve_evidence` reads instead. A reader model
-(`gpt-4.1-mini`) gets the question, the guesses, and the list of the posts
-with their titles and dates. It opens the posts that can bear on the question,
-reads them, and opens more where the posts point. It stops when no other post
-can add evidence; it does not read every post. Then it reports its findings.
-Each line of a post that the reader opens starts with its number. The reader
-names the lines that show a finding, and code copies their words, so the
-reader cannot misquote a post. Code keeps a finding only when the reader read
-its lines. (Until 10 December 2026, the reader copied each quote itself, and
-code dropped a quote that was not in the post word for word.) Two limits stop
-a reading that does not end: 6 steps and 15 seconds. At a limit, the reader
-reports what it found so far. 5 seconds later, the reading ends, with or
-without a report. If you move the blog file, also
-change `scripts/catalogue/build_emerson_simasia_corpus.py`, which writes it.
+the question, so `retrieve_evidence` reads instead.
+
+**The map of the blog** (10 December 2026). Before any chat,
+`scripts/catalogue/build_blog_map.py` gives each post to a model once. The
+model lists the points that the post teaches, each in one short sentence, with
+the numbers of the lines that show it and 1 to 4 topics. The script writes
+`data/simasia/emerson_blog_map.json`. The topics are the guest's signals, Mrs
+Eve's routine steps, and the traits and conditions of the hair
+(`app/chat/knowledge/blog_map.py`). They are the first nodes of a later
+knowledge graph: the graph can link the topics, with the points as its
+evidence. The trait topics are a draft for Mrs Eve.
+
+During a chat, a reader model (`gpt-6-luna`) gets the question, the guesses,
+and the map: each post, with its points. It picks the points that bear on the
+question by their ids, and code copies the words of each point's lines from the
+post. Most readings take this one step. When the map is not enough, the reader
+opens posts. Each line of an open post starts with its number, the reader names
+the lines that show a finding, and code copies their words. So the reader
+cannot misquote a post. Code keeps a finding only when it names a point of the
+map, or lines that the reader read. (Until 10 December 2026, the reader opened
+post after post, and before that day it copied each quote itself.) Two limits
+stop a reading that does not end: 6 steps and 15 seconds. At a limit, the
+reader reports what it found so far. 5 seconds later, the reading ends, with or
+without a report.
+
+The map keeps a fingerprint of each post's text. When a post changes, its
+points are left out, and a test fails until the map is built again. After you
+refresh the blog with `scripts/catalogue/build_emerson_simasia_corpus.py`, run
+`build_blog_map.py`: it builds only the new and changed posts, at one model
+call for each post. If you move the blog file, also change both scripts.
 
 > **Caution:** the blog posts name products, for example "Kinky-Curly Curling
 > Custard". The model must take products only from `search_products`, because
@@ -1646,6 +1662,20 @@ Progress:
     numbers, and code copies the words. A step that runs out of time ends the
     reading with the posts that it read, and the reading ends 5 seconds after
     its 15 seconds of reading.
+  - 10 December 2026: in 2 direct readings, `gpt-4.1-mini` still took 13.6
+    and 20 seconds, and one reading ended with no findings. `gpt-6-luna` took
+    11.5 and 16.4 seconds in 3 steps, and read 7 or 8 posts. The reader moved
+    to `gpt-6-luna`. You then chose the map of the blog (Level 2), with a view
+    to a knowledge graph. The map has 1,118 points from 63 posts (5 posts
+    about culture teach no curl care). All the points at once would be about
+    180,000 characters, so the reader first reads the list of posts with
+    their main topics, then opens the points of the posts that it picks. The
+    points have short numbers (P1, P2, ...), and the report groups them by
+    guess. In 2 direct readings: 5.7 seconds in 2 steps, and 14.2 seconds in 3
+    steps, of which about 8 seconds were the first call of the test script.
+    Each reading sends about half the text of a reading without the map. The
+    reader picked 39 and 60 points, so a quote leaves out the lines that an
+    earlier finding already quotes.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

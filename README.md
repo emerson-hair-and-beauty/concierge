@@ -88,6 +88,7 @@ app/core/behaviour/
     detectors.py       the signal detector and the intent detector
     fixed_plan.py      the question steps of the fixed plan
     blog_reader.py     the blog reader
+    blog_map.py        the map builder of the blog (a script, before any chat)
     writer.py          the reply writer, with the history of why it reads as it does
     quiz.py            the quiz routine and its product search
 ```
@@ -119,7 +120,8 @@ app/
     search_route.py POST /search/products
     models.py       the data models of the chat, and the TurnContext that every tool reads
     knowledge/      Mrs Eve's rules as data (one entry for each decision state), the routine
-                    steps and their catalogue categories, and the blog posts
+                    steps and their catalogue categories, the blog posts, and the map of
+                    the blog (what each post teaches, built by scripts/catalogue/build_blog_map.py)
     situation/      what the concierge remembers: read.py (tools may read), write.py (harness only)
     turn/           runs one turn:
       fixed_plan.py     the tools below, in one fixed order (the live site)
@@ -134,7 +136,7 @@ app/
       get_history/       1  the profile, and what earlier turns remember
       detect_signals/    2  signal detector and intent detector
       generate_thesis/   3  thesis step (one question when the cause is unclear); fixed plan only
-      retrieve_evidence/ 3  a reader reads the Emerson blog for evidence; loop only
+      retrieve_evidence/ 3  a reader finds evidence in the map of the Emerson blog; loop only
       build_strategy/    4  decision engine (Mrs Eve's rules)
       delivery_plan/     5  JTE delivery plan
       search_products/   6  product search and stock check

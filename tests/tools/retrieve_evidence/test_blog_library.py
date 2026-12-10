@@ -4,7 +4,7 @@ app/chat/knowledge/blog.py. It reads data/simasia/emerson_blog_corpus.txt. No mo
 """
 import unittest
 
-from app.chat.knowledge.blog import blog_posts, contents, parse_posts
+from app.chat.knowledge.blog import blog_posts, describe_post, numbered_lines, parse_posts, post_lines
 
 CORPUS = """Source: https://www.emersonhairandbeauty.com/blogs/news/curl-detox-guide
 
@@ -30,12 +30,16 @@ class BlogLibraryTests(unittest.TestCase):
         self.assertEqual(posts[0].url, "https://www.emersonhairandbeauty.com/blogs/news/curl-detox-guide")
         self.assertEqual(posts[0].text, "First paragraph about buildup.\nSecond paragraph about detox.")
 
-    def test_the_reader_sees_one_line_for_each_post(self):
-        listed = contents({p.id: p for p in parse_posts(CORPUS)})
-        self.assertEqual(listed.splitlines(), [
+    def test_a_model_sees_one_line_for_each_post(self):
+        self.assertEqual([describe_post(p) for p in parse_posts(CORPUS)], [
             "- blog:curl-detox-guide: curl detox guide (2025-03-01, 8 words)",
             "- blog:no-date-post: no date post (no date, 6 words)",
         ])
+
+    def test_a_model_reads_each_line_after_its_number(self):
+        post = parse_posts(CORPUS)[0]
+        self.assertEqual(post_lines(post), ["First paragraph about buildup.", "Second paragraph about detox."])
+        self.assertEqual(numbered_lines(post, [2]), "[2] Second paragraph about detox.")
 
     def test_every_post_of_the_real_blog_has_its_link_and_its_date(self):
         # The copy grows when it is refreshed, so the test checks each post, not the count.

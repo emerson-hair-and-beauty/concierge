@@ -5,15 +5,15 @@ data/simasia/emerson_blog_corpus.txt, which
 scripts/catalogue/build_emerson_simasia_corpus.py writes. Each post there starts
 with "Source: <link>", then a date line such as "August 28, 2024•29 min read ★".
 
-There is no index and no embedding. The reader sees the list of posts
-(contents()), opens the posts that it chooses, and reads them.
+There is no index and no embedding. The reader reads the map of the blog
+(blog_map.py, next to this file), and opens a post when the map is not enough.
 """
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Iterable, List
 
 CORPUS = Path(__file__).resolve().parents[3] / "data" / "simasia" / "emerson_blog_corpus.txt"
 
@@ -55,9 +55,17 @@ def blog_posts() -> Dict[str, BlogPost]:
     return {post.id: post for post in parse_posts(CORPUS.read_text(encoding="utf-8"))}
 
 
-def contents(posts: Dict[str, BlogPost]) -> str:
-    """The list of posts as the reader sees it: one line for each post."""
-    return "\n".join(
-        f"- {post.id}: {post.title} ({post.date or 'no date'}, {len(post.text.split())} words)"
-        for post in posts.values()
-    )
+def describe_post(post: BlogPost) -> str:
+    """One post as a model sees it in a list: its id, its title, its date and its length."""
+    return f"- {post.id}: {post.title} ({post.date or 'no date'}, {len(post.text.split())} words)"
+
+
+def post_lines(post: BlogPost) -> List[str]:
+    """The lines of a post. Line n is at index n - 1. A quote is always whole lines of a post."""
+    return post.text.split("\n")
+
+
+def numbered_lines(post: BlogPost, numbers: Iterable[int]) -> str:
+    """Lines of a post as a model reads them, each after its number, e.g. "[12] Heavy butters build up."."""
+    lines = post_lines(post)
+    return "\n".join(f"[{n}] {lines[n - 1]}" for n in numbers)

@@ -20,7 +20,8 @@ What is not here, and where it is:
   (app/chat/knowledge/decision_states.py), and the guards
   (app/chat/tools/build_strategy/guards.py). The label definitions are part of
   SIGNAL_DETECTION_PROMPT in prompts/detectors.py.
-- The Emerson blog (app/chat/knowledge/blog.py) and the quiz answer tables
+- The Emerson blog (app/chat/knowledge/blog.py), the map of the blog and its
+  topics (app/chat/knowledge/blog_map.py), and the quiz answer tables
   (app/routine/quiz/classifier.py): data that the prompts use.
 - Data that code puts into a prompt, for example the guest's situation, the
   chat, the handover, or a tool result: the code that builds it.
