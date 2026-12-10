@@ -17,6 +17,7 @@ from unittest.mock import patch
 from app.chat.models import EnvironmentalContext, ProfileState, TurnContext
 from app.chat.situation import read, write
 from app.chat.tools.compose_response import response_composer
+from app.chat.knowledge.routine_steps import ROUTINE_STEPS
 from app.chat.tools.detect_signals import intent_detector, signal_detector
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
 from app.chat.tools.retrieve_evidence.reader import CheckedFinding, Evidence
@@ -26,7 +27,9 @@ from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
 from app.chat.turn import loop, loop_calls
 from app.chat.turn.turn_record import TurnRecorder
 from app.core.behaviour.prompts.loop import (
+    LOOP_CHOICE_DUE,
     LOOP_MUST_ADVISE,
+    LOOP_NO_MORE_QUESTIONS,
     ROUTINE_CHOICE_QUESTION,
     ROUTINE_STEPS_ONLY_OPTION,
     ROUTINE_WITH_PRODUCTS_OPTION,
@@ -328,7 +331,8 @@ class AskTurnTests(unittest.TestCase):
             [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
         ], rows=asked)
-        self.assertIn(f"asked 2.{LOOP_MUST_ADVISE}", result["seen"][0][1]["content"])
+        # The chat has no routine and no routine choice yet, so the choice comes before the advice.
+        self.assertIn(f"asked 2.{LOOP_NO_MORE_QUESTIONS}{LOOP_CHOICE_DUE}", result["seen"][0][1]["content"])
         self.assertEqual(traces(result)[0], ("compose_response", "refused"))
         self.assertIn("2 questions in a row", json.loads(result["seen"][1][-1]["content"])["error"])
         self.assertNotIn("clarification", types(result))
@@ -348,7 +352,7 @@ class AskTurnTests(unittest.TestCase):
             [call("build_strategy", decision_states=["reset_first"])],
             [call("compose_response", **ADVICE)],
         ], rows=rows)
-        self.assertIn(f"asked 1.{LOOP_MUST_ADVISE}", result["seen"][0][1]["content"])
+        self.assertIn(f"asked 1.{LOOP_NO_MORE_QUESTIONS}{LOOP_CHOICE_DUE}", result["seen"][0][1]["content"])
         self.assertEqual(traces(result)[0], ("compose_response", "refused"))
         self.assertNotIn("clarification", types(result))
 
@@ -504,6 +508,43 @@ class RoutineChoiceTests(unittest.TestCase):
         self.assertEqual(traces(result)[1], ("search_products", "ok"))
         self.assertIn("products", types(result))
         self.assertNotIn(WRITER_EXPOSURE_INSTRUCTIONS["hidden"], result["prompts"][0])
+        self.assertNotIn("Mrs Eve's routine steps for this guest", result["prompts"][0])
+
+    def test_a_routine_without_products_gives_the_writer_mrs_eves_steps(self):
+        # A live reply without products was a general paragraph with no routine (9 December 2026).
+        result = run([
+            [call("build_strategy", decision_states=["reset_first"])],
+            [call("compose_response", **ADVICE)],
+        ], messages=self._after_the_choice(ROUTINE_STEPS_ONLY_OPTION))
+        strategy = next(e["content"] for e in result["events"] if e["type"] == "strategy")
+        titles = [ROUTINE_STEPS[name].title for name in strategy["routine_constraints"]["mandatory_steps"]]
+        self.assertTrue(titles)
+        prompt = result["prompts"][0]
+        self.assertIn("Mrs Eve's routine steps for this guest, in order:", prompt)
+        for number, title in enumerate(titles, 1):
+            self.assertIn(f"{number}. {title}", prompt)
+        self.assertIn(WRITER_EXPOSURE_INSTRUCTIONS["hidden"], prompt)
+
+    def test_the_turn_says_when_the_choice_is_due(self):
+        # Advice from an earlier chat does not count (a live test, 9 December 2026).
+        earlier_advice = {"situation_records": [{
+            "id": "a1", "customer_id": "guest-1", "session_id": "chat-0", "category": "advice",
+            "field": "decision_state", "value": {"decision_state": "scalp_calm_first", "product_ids": []},
+            "content": "The concierge advised scalp_calm_first.", "source": "harness", "status": "active",
+        }]}
+        due = run([[call("compose_response", **self.CHOICE)]], rows=earlier_advice)
+        self.assertIn(f"asked 0.{LOOP_CHOICE_DUE}", due["seen"][0][1]["content"])
+
+        after_the_choice = run([[call("compose_response", **QUESTION)]],
+                               messages=self._after_the_choice(ROUTINE_STEPS_ONLY_OPTION))
+        self.assertNotIn(LOOP_CHOICE_DUE, after_the_choice["seen"][0][1]["content"])
+
+        advised_in_this_chat = {"executions": [{"status": "clarification"}, {"status": "clarification"}],
+                                "decision_state_events": [{"decision_state": "reset_first"}]}
+        at_the_limit = run([[call("compose_response", **QUESTION)], [call("compose_response", **QUESTION)]],
+                           rows=advised_in_this_chat)
+        self.assertIn(f"asked 2.{LOOP_MUST_ADVISE}", at_the_limit["seen"][0][1]["content"])
+        self.assertNotIn(LOOP_CHOICE_DUE, at_the_limit["seen"][0][1]["content"])
 
 
 class ParallelStartTests(unittest.TestCase):

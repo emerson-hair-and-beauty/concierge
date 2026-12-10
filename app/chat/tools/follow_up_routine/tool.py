@@ -14,7 +14,7 @@ from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator
 
 from app.chat.knowledge.decision_states import DECISION_STATES
-from app.chat.knowledge.routine_steps import ROUTINE_STEPS
+from app.chat.knowledge.routine_steps import step_titles
 from app.chat.knowledge.strategy_rules import strategy_for_state
 from app.chat.models import (
     SessionIntent,
@@ -84,12 +84,11 @@ async def run(inp: Input, ctx: TurnContext) -> Output:
     record = _matching_record(advice_records, ctx.session_id, inp.decision_state)
     state = inp.decision_state or (record.value["decision_state"] if record else known_prior[-1])
     strategy = strategy_for_state(state, ctx.profile, inp.signals, ctx.env, inp.intent)
-    titles = [ROUTINE_STEPS[s].title for s in strategy.routine_constraints.mandatory_steps if s in ROUTINE_STEPS]
     product_ids = list(record.value.get("product_ids") or []) if record else []
 
     return Output(
         strategy=strategy,
         advice_summary=record.content if record else None,
         recommended_product_ids=product_ids,
-        routine_step_titles=titles,
+        routine_step_titles=step_titles(strategy.routine_constraints.mandatory_steps),
     )

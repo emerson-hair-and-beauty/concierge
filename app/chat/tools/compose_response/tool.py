@@ -69,6 +69,8 @@ class Input(BaseModel):
     products: List[Product] = []
     # The loop: the products grouped by routine step, in place of `products` (decision D3).
     products_by_step: List[ProductStep] = []
+    # The loop: Mrs Eve's routine step titles, in order, for a reply that names no product.
+    routine_steps: List[str] = []
     handover: Optional[Handover] = None
     # ask
     lead_in: Optional[str] = None             # what the concierge says before the question
@@ -118,6 +120,7 @@ async def run(inp: Input, ctx: TurnContext) -> AsyncGenerator[Output, None]:
         env=ctx.env,
         candidate_products=[p.as_dict() for p in inp.products],
         products_by_step=inp.products_by_step,
+        routine_steps=inp.routine_steps,
         recent_messages=ctx.messages[-RECENT_MESSAGES:],
         conversation_summary=ctx.conversation_summary,
         handover=inp.handover.as_text() if inp.handover else None,

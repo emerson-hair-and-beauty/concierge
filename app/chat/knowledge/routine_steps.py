@@ -18,6 +18,7 @@ clarifying shampoos are in "Detox", so the wash steps of a reset also search
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Iterable, List
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,11 @@ ROUTINE_STEPS: dict[str, RoutineStep] = {
 
 # The steps that a product serves: the steps that the product search can search.
 PRODUCT_STEPS = tuple(name for name, step in ROUTINE_STEPS.items() if step.categories)
+
+
+def step_titles(names: Iterable[str]) -> List[str]:
+    """The titles of the routine steps, in the same order. A step without a title is left out."""
+    return [ROUTINE_STEPS[name].title for name in names if name in ROUTINE_STEPS]
 
 # The categories of the wash steps. With mineral deposits, a wash step offers
 # only the chelating product (Mrs Eve: never a generic clarifier for minerals).

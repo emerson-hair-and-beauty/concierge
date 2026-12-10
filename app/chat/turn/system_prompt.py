@@ -17,7 +17,14 @@ from app.chat.knowledge.decision_states import DECISION_STATES
 from app.chat.tools.detect_signals.signal_detector import SIGNAL_DEFINITIONS
 from app.chat.tools.get_history.profile import PROFILE_FACT_VALUES
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, MAX_QUESTIONS
-from app.core.behaviour.prompts.loop import LOOP_MUST_ADVISE, LOOP_MUST_ASK, LOOP_SYSTEM_PROMPT, LOOP_TURN_MESSAGE
+from app.core.behaviour.prompts.loop import (
+    LOOP_CHOICE_DUE,
+    LOOP_MUST_ADVISE,
+    LOOP_MUST_ASK,
+    LOOP_NO_MORE_QUESTIONS,
+    LOOP_SYSTEM_PROMPT,
+    LOOP_TURN_MESSAGE,
+)
 
 
 def _decision_state_notes() -> str:
@@ -40,10 +47,13 @@ SYSTEM_PROMPT = LOOP_SYSTEM_PROMPT.format(
 )
 
 
-def _turn_rule(questions_in_a_row: int, max_questions: int, must_ask: bool) -> str:
+def _turn_rule(questions_in_a_row: int, max_questions: int, must_ask: bool, choice_due: bool) -> str:
     if must_ask:
         return LOOP_MUST_ASK
-    return LOOP_MUST_ADVISE if questions_in_a_row >= max_questions else ""
+    at_the_limit = questions_in_a_row >= max_questions
+    if choice_due:
+        return (LOOP_NO_MORE_QUESTIONS if at_the_limit else "") + LOOP_CHOICE_DUE
+    return LOOP_MUST_ADVISE if at_the_limit else ""
 
 
 def turn_message(
@@ -52,11 +62,14 @@ def turn_message(
     questions_in_a_row: int,
     max_questions: int = MAX_QUESTIONS,
     must_ask: bool = False,
+    choice_due: bool = False,
 ) -> str:
     """The message for one turn: the situation, the question count, and the chat.
 
-    With `must_ask`, the message tells the model to ask. At `max_questions`
-    questions in a row, it tells the model to advise.
+    With `must_ask`, the message tells the model to ask. With `choice_due` (no
+    routine and no routine choice in this chat yet), it tells the model to offer
+    the routine choice before it advises. At `max_questions` questions in a row,
+    it tells the model to ask no more questions.
     """
     chat = "\n".join(
         f"{'GUEST' if m.get('role') == 'user' else 'CONCIERGE'}: {m.get('content') or ''}" for m in messages
@@ -64,6 +77,6 @@ def turn_message(
     return LOOP_TURN_MESSAGE.format(
         situation=situation,
         questions_in_a_row=questions_in_a_row,
-        turn_rule=_turn_rule(questions_in_a_row, max_questions, must_ask),
+        turn_rule=_turn_rule(questions_in_a_row, max_questions, must_ask, choice_due),
         chat=chat,
     )

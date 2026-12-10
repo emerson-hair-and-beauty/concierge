@@ -28,6 +28,7 @@ from app.core.behaviour.prompts.writer import (
     WRITER_VOICE_BLOCK as _VOICE_BLOCK,
 )
 # A new text that shapes a reply also gets a private name, so the stamp covers it.
+from app.core.behaviour.prompts.writer import WRITER_ROUTINE_STEPS_SECTION as _ROUTINE_STEPS_SECTION
 from app.core.behaviour.prompts.writer import WRITER_STEP_SELECTIVE_EXPOSURE as _STEP_SELECTIVE_EXPOSURE
 from app.core.behaviour.ai_models import WRITER_TEMPERATURE
 from app.core.behaviour.limits import CHAT_PRODUCTS_PER_STEP, WRITER_SELECTIVE_PRODUCTS
@@ -129,6 +130,14 @@ def _build_step_products_section(composer_input: ResponseComposerInput) -> str:
     return "\n".join(lines)
 
 
+def _build_routine_steps_section(composer_input: ResponseComposerInput) -> str:
+    """Mrs Eve's routine steps, for a reply of the loop that names no product."""
+    if not composer_input.routine_steps:
+        return ""
+    steps = "\n".join(f"{number}. {title}" for number, title in enumerate(composer_input.routine_steps, 1))
+    return _ROUTINE_STEPS_SECTION.format(steps=steps)
+
+
 def _exposure_instruction(composer_input: ResponseComposerInput) -> str:
     """How freely the reply may name products. Products grouped by step change the "selective" text."""
     exposure = composer_input.jte_delivery_plan.product_exposure
@@ -201,5 +210,5 @@ def render_response_prompt(composer_input: ResponseComposerInput) -> str:
         exposure_instruction=_exposure_instruction(composer_input),
         response_structure=_resolve_structure(plan),
         task_footer=_TASK_FOOTER,
-        products_section=_build_products_section(composer_input),
+        products_section=_build_products_section(composer_input) or _build_routine_steps_section(composer_input),
     )

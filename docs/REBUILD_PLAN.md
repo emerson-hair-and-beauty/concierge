@@ -1622,6 +1622,15 @@ Progress:
     only to check the guesses or to find extra knowledge, so the model no
     longer sees it once the turn has a routine (`tools_for` in
     `app/chat/turn/loop_calls.py`).
+  - 9 December 2026, live test of 87550d5: an advice turn started in 8 seconds
+    with two model steps (13 to 21 seconds before). It showed three faults:
+    the guest had advice from an earlier chat, and the model gave a routine
+    without the routine choice; the reply without products gave no steps,
+    because the writer got the steps only with the products; and the model
+    saved replies such as "Routine steps only" as facts. The turn message now
+    says when the choice is due (`LOOP_CHOICE_DUE`), the writer gets Mrs Eve's
+    steps for a reply without products (`WRITER_ROUTINE_STEPS_SECTION`), and
+    step 9 of the loop prompt says what a fact is.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

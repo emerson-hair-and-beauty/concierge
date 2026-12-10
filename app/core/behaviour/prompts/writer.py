@@ -384,6 +384,20 @@ WRITER_STEP_SELECTIVE_EXPOSURE = (
     "Reference only products that are directly relevant."
 )
 
+# Mrs Eve's routine steps, for a reply of the loop that names no product
+# (app/chat/turn/loop.py). It takes the place of the product list. {steps} is
+# the numbered list of the step titles, in the order of her routine rules.
+# 9 December 2026: with the routine choice, a guest can take "Routine steps
+# only". The steps came to the writer only with the products of each step, so a
+# live reply without products was a general paragraph, and it gave no routine.
+WRITER_ROUTINE_STEPS_SECTION = (
+    "Mrs Eve's routine steps for this guest, in order:\n"
+    "{steps}\n"
+    "When the reply gives the routine, give these steps in this order, with one short sentence for each step: "
+    "what to do, and why it helps this guest. When the guest asks about the routine, answer about these steps. "
+    "Name no product and no brand."
+)
+
 # Added below a draft that broke a voice rule, for a second attempt. Only the
 # instruction goes in, never the off-brand example it came from: a model that is
 # shown text to avoid echoes some of it back.

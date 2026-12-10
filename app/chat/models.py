@@ -231,6 +231,7 @@ class ResponseComposerInput(BaseModel):
     conversation_summary: Optional[str] = None   # from Librarian / memory layer
     handover: Optional[str] = None               # the loop model's handover, as text (docs/REBUILD_PLAN.md, section 6.5)
     products_by_step: List[ProductStep] = []     # the loop: the products grouped by routine step, in place of candidate_products
+    routine_steps: List[str] = []                # the loop: Mrs Eve's step titles, in order, for a reply that names no product
 
 
 # ---------------------------------------------------------------------------

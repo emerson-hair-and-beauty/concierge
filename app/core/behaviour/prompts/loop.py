@@ -43,6 +43,10 @@ the model with the tools.
 # calls in live turns failed. The owner said that the blog search is only to check the
 # guesses or to find extra knowledge, so it closes when the turn has a routine.
 # Step 2 got its last sentence.
+# Later on 9 December 2026, in a live test, gpt-6-luna saved "profile
+# confirmation: Yes, that's me", "request: Routine steps only" and "frequency
+# question: How often should I do each step?" as facts, and one fact twice with
+# two field names. Step 9 got its last two sentences.
 LOOP_SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
 to women with curly and textured hair.
@@ -143,7 +147,10 @@ compose_response with mode "advise", the handover, and product_ids empty unless 
 guest asked for new product options.
 9. In compose_response, always give your guesses. Also give each new fact that the guest \
 told us, with their exact words: for example the products they use, their routine, or a \
-curl profile value that they correct.
+curl profile value that they correct. A fact is about the guest: their hair, their scalp, \
+their routine, their products or their life. Their answer to the routine choice, a \
+confirmation such as "Yes, that's me", or a question that they ask is not a fact. A fact \
+that is already in WHAT THE GUEST TOLD US is not new, so do not give it again.
 
 LIMITS
 - At most {max_questions} questions in a row. The turn message says how many the \
@@ -170,10 +177,12 @@ THE LABELS THAT THE CODE DETECTS
 {signal_definitions}"""
 
 # The message for one turn: the situation, the question count, and the chat.
-# A rule for this turn goes in at {turn_rule}: LOOP_MUST_ADVISE when the
-# concierge already asked the most questions in a row, or LOOP_MUST_ASK on the
-# first reply after the profile builder. The slot was {must_advise} until
-# 8 December 2026; the text of the other turns did not change.
+# A rule for this turn goes in at {turn_rule} (app/chat/turn/system_prompt.py):
+# LOOP_MUST_ASK on the first reply after the profile builder; LOOP_CHOICE_DUE
+# while the chat has no routine and no routine choice, after
+# LOOP_NO_MORE_QUESTIONS when the concierge already asked the most questions in
+# a row; otherwise LOOP_MUST_ADVISE at the most questions. The slot was
+# {must_advise} until 8 December 2026; the text of the other turns did not change.
 LOOP_TURN_MESSAGE = (
     "THE SITUATION OF THIS GUEST\n{situation}\n\n"
     "QUESTIONS IN A ROW: the concierge asked {questions_in_a_row}.{turn_rule}\n\n"
@@ -182,10 +191,18 @@ LOOP_TURN_MESSAGE = (
 # 9 December 2026: the routine choice came before the first routine of a chat
 # (LOOP_SYSTEM_PROMPT, step 6). In a live advice turn the same day, the first
 # model step called compose_response without build_strategy, and the code
-# refused it: 3.6 seconds lost. The text read: " Advise on this turn."
-LOOP_MUST_ADVISE = (
-    " Ask no more questions on this turn. If the guest has not had the routine choice, offer it. "
-    "Otherwise advise, and call build_strategy first."
+# refused it: 3.6 seconds lost. The text read: " Advise on this turn." Later the
+# same day it read: " Ask no more questions on this turn. If the guest has not had
+# the routine choice, offer it. Otherwise advise, and call build_strategy first."
+# In a live test, the guest had advice from an earlier chat, and gpt-6-luna gave
+# a routine without the routine choice. The code knows if the choice is due, so
+# that part moved to LOOP_CHOICE_DUE.
+LOOP_NO_MORE_QUESTIONS = " Ask no more questions about the hair on this turn."
+LOOP_MUST_ADVISE = LOOP_NO_MORE_QUESTIONS + " Advise, and call build_strategy first."
+LOOP_CHOICE_DUE = (
+    " This chat has no routine yet, and the guest has not had the routine choice. Past advice from an "
+    "earlier chat does not count. Before you advise, offer the routine choice (compose_response, mode "
+    "\"offer_choice\"), unless the guest asked for products in their own words."
 )
 # The first engine reply after the profile builder (app/chat/turn/intake.py). A
 # live reply that advised at once felt like a form, not an expert (owner, 8

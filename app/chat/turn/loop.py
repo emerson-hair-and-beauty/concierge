@@ -29,7 +29,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import AsyncGenerator, Dict, List, Set
 
-from app.chat.knowledge.routine_steps import ROUTINE_STEPS
+from app.chat.knowledge.routine_steps import ROUTINE_STEPS, step_titles
 from app.chat.models import ProductStep, SessionSignal, SituationRecord, TurnContext
 from app.chat.situation import read
 from app.chat.situation.read import ROUTINE_CHOICE_STATUS
@@ -42,7 +42,14 @@ from app.chat.tools.get_history.profile import apply_reported_facts
 from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.intake import needs_first_intake_question, started_with_intake
-from app.chat.turn.loop_calls import LoopTurn, ReplyArgs, event, run_call_with_trace, tools_for
+from app.chat.turn.loop_calls import (
+    LoopTurn,
+    ReplyArgs,
+    event,
+    routine_choice_offered,
+    run_call_with_trace,
+    tools_for,
+)
 from app.chat.turn.product_cards import mentioned_products, product_card
 from app.chat.turn.system_prompt import SYSTEM_PROMPT, turn_message
 from app.core.behaviour.limits import LOOP_FIRST_WORD_SECONDS as FIRST_WORD_SECONDS
@@ -142,6 +149,8 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
         session_states=history.prior_decision_states, questions_in_a_row=asked,
         max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
         must_ask=needs_first_intake_question(records, ctx.session_id, asked, history.prior_decision_states),
+        # Advice from an earlier chat does not count: a new problem can need products (Mrs Eve).
+        choice_due=not history.prior_decision_states and not routine_choice_offered(ctx.messages),
     )
     known = read.describe_situation(records, profile, unknown, ctx.env)
     turn.evidence = asyncio.create_task(_gather_evidence(turn, known, history.prior_signals, recorder, mark))
@@ -231,6 +240,7 @@ async def _decide(turn: LoopTurn, deadline: float, recorder) -> AsyncGenerator[s
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": turn_message(
             situation, turn.ctx.messages, turn.questions_in_a_row, turn.max_questions, turn.must_ask,
+            turn.choice_due,
         )},
     ]
     for number in range(1, MAX_STEPS + 1):
@@ -365,10 +375,12 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
         # writer can still name products, from the handover or from memory
         # (Mrs Eve, 9 December 2026: products only when the guest asks).
         plan = plan.model_copy(update={"product_exposure": "hidden", "cta_pressure": "none"})
+    # Without products, the writer gets Mrs Eve's steps, so the reply still gives the routine.
+    steps = step_titles(turn.strategy.routine_constraints.mandatory_steps) if plan.product_exposure == "hidden" else []
 
     text = ""
     async for piece in compose_response.run(compose_response.Input(
-        strategy=turn.strategy, delivery_plan=plan, products_by_step=groups, handover=handover,
+        strategy=turn.strategy, delivery_plan=plan, products_by_step=groups, routine_steps=steps, handover=handover,
     ), ctx):
         if piece.type == "content":
             text += piece.content or ""

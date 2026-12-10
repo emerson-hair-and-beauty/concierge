@@ -166,6 +166,7 @@ class LoopTurn:
     evidence: Optional["asyncio.Task[None]"] = None   # the detector and the saves of its labels
     max_questions: int = MAX_QUESTIONS   # INTAKE_MAX_QUESTIONS in a chat that started with the intake
     must_ask: bool = False               # the first reply after the profile builder asks one question
+    choice_due: bool = False             # this chat has no routine and no routine choice yet
     strategy: Optional[StrategyPayload] = None
     plan: Optional[JTEDeliveryPlan] = None
     found: Dict[str, Product] = field(default_factory=dict)   # the products that search_products returned
