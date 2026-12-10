@@ -668,9 +668,14 @@ the question, so `retrieve_evidence` reads instead. A reader model
 with their titles and dates. It opens the posts that can bear on the question,
 reads them, and opens more where the posts point. It stops when no other post
 can add evidence; it does not read every post. Then it reports its findings.
-Code keeps a finding only when its quote is in the post, word for word. Two
-limits stop a reading that does not end: 6 steps and 15 seconds. At a limit,
-the reader reports what it found so far. If you move the blog file, also
+Each line of a post that the reader opens starts with its number. The reader
+names the lines that show a finding, and code copies their words, so the
+reader cannot misquote a post. Code keeps a finding only when the reader read
+its lines. (Until 10 December 2026, the reader copied each quote itself, and
+code dropped a quote that was not in the post word for word.) Two limits stop
+a reading that does not end: 6 steps and 15 seconds. At a limit, the reader
+reports what it found so far. 5 seconds later, the reading ends, with or
+without a report. If you move the blog file, also
 change `scripts/catalogue/build_emerson_simasia_corpus.py`, which writes it.
 
 > **Caution:** the blog posts name products, for example "Kinky-Curly Curling
@@ -1400,7 +1405,8 @@ still uses the fixed plan.
   findings that quote the posts word for word. A guess can rest on a post that
   gave a finding on the same turn. The handover lists the blog references for
   the writer. The quote check is shared with the harness (`app/core/text.py`).
-  The blog copy was refreshed on 5 December 2026: 63 posts, 8 of them new
+  Since 10 December 2026, the reader gives line numbers and code copies the
+  quotes, so the reader needs no quote check. The blog copy was refreshed on 5 December 2026: 63 posts, 8 of them new
   since July. To refresh it again, run
   `scripts/catalogue/build_emerson_simasia_corpus.py` (no model calls).
 - `build_strategy` has its loop mode: the model's decision state, then the
@@ -1631,6 +1637,15 @@ Progress:
     says when the choice is due (`LOOP_CHOICE_DUE`), the writer gets Mrs Eve's
     steps for a reply without products (`WRITER_ROUTINE_STEPS_SECTION`), and
     step 9 of the loop prompt says what a fact is.
+  - 10 December 2026, live test of acfe58f: the first question waited 24
+    seconds. The blog reader ran out of its 15 seconds during a model step,
+    and the timeout lost all its findings, so the loop got only an error. In
+    the logs, a read step took 1.3 to 2.3 seconds and the report 6 to 10
+    seconds (500 to 630 tokens), because the reader copied each quote word
+    for word. Now each line of a post has its number, the reader gives the
+    numbers, and code copies the words. A step that runs out of time ends the
+    reading with the posts that it read, and the reading ends 5 seconds after
+    its 15 seconds of reading.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

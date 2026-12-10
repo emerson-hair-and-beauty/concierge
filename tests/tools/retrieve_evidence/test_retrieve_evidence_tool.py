@@ -15,7 +15,7 @@ from app.chat.tools.retrieve_evidence.reader import CheckedFinding, Evidence
 
 CTX = TurnContext("guest-1", "s1", [], ProfileState(texture_type="3B", texture_label="", porosity="medium",
                                                     density="medium"), EnvironmentalContext())
-FINDING = CheckedFinding(post_id="blog:curl-detox-guide", point="Butters build up.", quote="butters build up",
+FINDING = CheckedFinding(post_id="blog:curl-detox-guide", point="Butters build up.", lines=[3], quote="butters build up",
                          guess="buildup", bearing="supports", url="https://example.com/post", date="2025-03-01")
 INPUT = tool.Input(question="Buildup or damage?", guesses=["buildup", "damage"])
 

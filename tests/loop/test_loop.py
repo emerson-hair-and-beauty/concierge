@@ -69,7 +69,7 @@ ADVICE = {"mode": "advise", "handover": HANDOVER, "guesses": [GUESS]}
 # What the fake evidence reader finds: one finding, from one of the two posts that it read.
 EVIDENCE = Evidence(
     findings=[CheckedFinding(
-        post_id="blog:curl-detox-guide", point="Heavy butters build up.", quote="heavy butters build up",
+        post_id="blog:curl-detox-guide", point="Heavy butters build up.", lines=[3], quote="heavy butters build up",
         guess="buildup from heavy butters", bearing="supports",
         url="https://www.emersonhairandbeauty.com/blogs/news/curl-detox-guide", date="2025-03-01",
     )],

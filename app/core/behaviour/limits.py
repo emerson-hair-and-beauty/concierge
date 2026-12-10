@@ -49,12 +49,18 @@ CHAT_MAX_PRODUCT_STEPS = 3
 RECENT_DAYS = 14
 
 # The blog reader (app/chat/tools/retrieve_evidence/reader.py): the model steps,
-# the seconds of reading, and the seconds of the last step, in which it reports
-# what it found. A long post comes in parts of READER_PART_CHARS characters, so
-# one post cannot fill the reader's reading.
+# the seconds of reading, and the seconds of the report. After
+# READER_READ_SECONDS, the reader must report what it found. READER_REPORT_SECONDS
+# later, the reading ends, with or without a report. A long post comes in parts
+# of up to READER_PART_CHARS characters, which end at the end of a line, so one
+# post cannot fill the reader's reading.
+# 10 December 2026: in a live test, a reading ran out of its 15 seconds and lost
+# all its findings, and the first question waited 24 seconds. The read steps took
+# 1.3 to 2.3 seconds each, and the report 6 to 10, because the reader copied each
+# quote. The reader now gives line numbers, so the report gets 5 seconds, not 10.
 READER_MAX_STEPS = 6
 READER_READ_SECONDS = 15
-READER_REPORT_SECONDS = 10
+READER_REPORT_SECONDS = 5
 READER_PART_CHARS = 8000
 
 # The quiz: the steps of a routine when the decision engine gives no plan, and
