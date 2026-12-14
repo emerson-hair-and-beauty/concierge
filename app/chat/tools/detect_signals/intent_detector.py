@@ -21,7 +21,6 @@ async def detect_intent(messages: List[Dict[str, str]]) -> Dict:
             "confidence_level": result.get("confidence_level", "unsure"),
             "friction_score":   result.get("friction_score", "low"),
             "emotional_state":  result.get("emotional_state", "neutral"),
-            "reasoning":        result.get("reasoning", ""),
         }
 
     except Exception as e:
@@ -32,7 +31,6 @@ async def detect_intent(messages: List[Dict[str, str]]) -> Dict:
             "confidence_level": "unsure",
             "friction_score":   "low",
             "emotional_state":  "neutral",
-            "reasoning":        "",
         }
 
 

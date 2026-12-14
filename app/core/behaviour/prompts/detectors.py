@@ -105,6 +105,10 @@ If the customer's words above say that a signal in this list is no longer true, 
 
 # --- The intent detector (app/chat/tools/detect_signals/intent_detector.py) ---
 
+# 14 December 2026: the last key was "reasoning", a paragraph that explained the
+# five labels. The code threw it away, and the paragraph was most of the answer.
+# In 14 of 21 logged turns, this detector finished after the signal detector,
+# and the turn waits for both. The paragraph was removed.
 INTENT_PROMPT = """\
 Role: You are an expert conversation analyst for a hair care concierge service.
 
@@ -143,7 +147,7 @@ emotional_state: What is the user's predominant emotional tone?
   - neutral    : Matter-of-fact, no strong emotional signal
   - fatigued   : Tired of trying, low energy, resigned tone
 
-Return a JSON object with keys: journey_state, intent_clarity, confidence_level, friction_score, emotional_state, reasoning.
+Return a JSON object with keys: journey_state, intent_clarity, confidence_level, friction_score, emotional_state.
 
 Conversation:
 {conversation}"""

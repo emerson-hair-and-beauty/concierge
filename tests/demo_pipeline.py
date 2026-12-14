@@ -110,8 +110,6 @@ async def run_demo():
     print(f"  Confidence level: {intent_raw['confidence_level']}")
     print(f"  Friction score  : {intent_raw['friction_score']}")
     print(f"  Emotional state : {intent_raw['emotional_state']}")
-    if intent_raw.get("reasoning"):
-        print(f"\n  Reasoning   : {intent_raw['reasoning'][:120]}")
 
     # --- Step 3: Decision Engine ---
     divider("STEP 3  |  What does the hair actually need?")
