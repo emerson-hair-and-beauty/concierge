@@ -16,9 +16,11 @@ from typing import Any, AsyncGenerator, Awaitable, Dict, List
 import os
 
 from app.core.behaviour.ai_models import (
+    DETECTOR_EFFORT,
     DETECTOR_MODEL,
     LOOP_EFFORT,
     LOOP_MODEL,
+    SERVICE_TIER,
     THESIS_EFFORT,
     THESIS_MODEL,
     WRITER_MODEL,
@@ -37,6 +39,20 @@ def _openai_client():
         from openai import AsyncOpenAI
         _openai = AsyncOpenAI(api_key=OPENAI_API_KEY)
     return _openai
+
+
+def _options(effort: str | None) -> Dict[str, Any]:
+    """The options of an OpenAI call that are not the messages.
+
+    A call with an effort goes to a model that thinks, and it uses the fast
+    tier (SERVICE_TIER). A call without an effort uses temperature 0.
+    """
+    if not effort:
+        return {"temperature": 0}
+    options: Dict[str, Any] = {"reasoning_effort": effort}
+    if SERVICE_TIER:
+        options["service_tier"] = SERVICE_TIER
+    return options
 
 # Which model does which job, and its effort, is in app/core/behaviour/ai_models.py
 # (MODELS). The settings below stay here: they belong to the providers, and the
@@ -97,11 +113,14 @@ async def _logged(kind: str, model: str, request: Dict, call: Awaitable) -> Any:
 READER_PROVIDER = os.getenv("READER_PROVIDER", LLM_PROVIDER)
 
 
-async def generate_json(prompt: str, model: str | None = None) -> Dict:
-    """`model` is an OpenAI model for this call. Without it, the call uses DETECTOR_MODEL."""
+async def generate_json(prompt: str, model: str | None = None, effort: str | None = None) -> Dict:
+    """`model` and `effort` are for an OpenAI model. Without a model, the call
+    uses DETECTOR_MODEL and DETECTOR_EFFORT."""
     if READER_PROVIDER == "openai":
-        model = model or DETECTOR_MODEL
-        return await _logged("generate_json", model, {"prompt": prompt}, _openai_json(prompt, model))
+        if model is None:
+            model, effort = DETECTOR_MODEL, DETECTOR_EFFORT
+        return await _logged("generate_json", model, {"prompt": prompt, "effort": effort},
+                             _openai_json(prompt, model, effort))
     return await _logged("generate_json", GEMINI_CHAT_MODEL, {"prompt": prompt}, _gemini_json(prompt))
 
 
@@ -125,7 +144,7 @@ async def _openai_reasoning_json(prompt: str, model: str, effort: str) -> Dict:
             {"role": "user", "content": prompt},
         ],
         response_format={"type": "json_object"},
-        reasoning_effort=effort,
+        **_options(effort),
     )
     return json.loads(response.choices[0].message.content)
 
@@ -150,14 +169,13 @@ async def call_with_tools(
 
 
 async def _openai_tool_step(messages: List[Dict], tools: List[Dict], model: str, effort: str | None) -> Dict:
-    options = {"reasoning_effort": effort} if effort else {"temperature": 0}
     response = await _openai_client().chat.completions.create(
         model=model,
         messages=messages,
         tools=tools,
         # Each loop ends only with a tool, so every step calls one.
         tool_choice="required",
-        **options,
+        **_options(effort),
     )
     message = response.choices[0].message
     usage = response.usage
@@ -171,10 +189,12 @@ async def _openai_tool_step(messages: List[Dict], tools: List[Dict], model: str,
             "prompt_tokens": usage.prompt_tokens if usage else 0,
             "completion_tokens": usage.completion_tokens if usage else 0,
         },
+        # The tier that OpenAI used. The log shows if the fast tier was full.
+        "service_tier": getattr(response, "service_tier", None),
     }
 
 
-async def _openai_json(prompt: str, model: str = DETECTOR_MODEL) -> Dict:
+async def _openai_json(prompt: str, model: str, effort: str | None) -> Dict:
     client = _openai_client()
     response = await client.chat.completions.create(
         model=model,
@@ -183,7 +203,7 @@ async def _openai_json(prompt: str, model: str = DETECTOR_MODEL) -> Dict:
             {"role": "user", "content": prompt},
         ],
         response_format={"type": "json_object"},
-        temperature=0,
+        **_options(effort),
     )
     return json.loads(response.choices[0].message.content)
 

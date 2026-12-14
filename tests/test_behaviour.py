@@ -43,6 +43,8 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.core.llm", "DETECTOR_MODEL", "DETECTOR_MODEL"),
     ("app.core.llm", "WRITER_MODEL", "WRITER_MODEL"),
     ("app.core.llm", "LOOP_MODEL", "LOOP_MODEL"),
+    ("app.core.llm", "SERVICE_TIER", "SERVICE_TIER"),
+    ("app.core.llm", "DETECTOR_EFFORT", "DETECTOR_EFFORT"),
     ("app.core.llm", "THESIS_MODEL", "THESIS_MODEL"),
     ("app.chat.route", "CONCIERGE_ENGINE", "CONCIERGE_ENGINE"),
     ("app.chat.tools.get_history.profile", "DEFAULT_COUNTRY", "DEFAULT_COUNTRY"),

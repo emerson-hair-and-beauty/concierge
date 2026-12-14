@@ -7,8 +7,12 @@ keys and the embedding model are in app/core/config.py and app/core/llm.py.
 import os
 
 # The detectors: the signal detector, the intent detector, and the clarification
-# question of the fixed plan (environment variable OPENAI_CHAT_MODEL).
+# question of the fixed plan (environment variables OPENAI_CHAT_MODEL and
+# DETECTOR_EFFORT). Phase 1's plans (app/routine/plans/generator.py) also use
+# this model. A model that thinks needs an effort. An empty effort gives
+# temperature 0, for a model that does not think, such as gpt-4.1-mini.
 DETECTOR_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4.1-mini")
+DETECTOR_EFFORT = os.getenv("DETECTOR_EFFORT", "")
 
 # The reply writer of the chat, and the routine writer of the quiz
 # (environment variable OPENAI_COMPOSER_MODEL).
@@ -59,6 +63,24 @@ THESIS_EFFORT = os.getenv("THESIS_EFFORT", "none")
 # thesis step (see above). The A/B test can try another model here.
 LOOP_MODEL = os.getenv("LOOP_MODEL", "gpt-6-luna")
 LOOP_EFFORT = os.getenv("LOOP_EFFORT", "none")
+
+# OpenAI's fast tier (SERVICE_TIER). Each call with a reasoning effort uses it:
+# the loop, the blog reader, the thesis step and the map builder of the blog.
+# The calls without an effort (the writer, the detectors on gpt-4.1-mini) use
+# the standard tier. An empty value turns the fast tier off.
+#
+# 12 December 2026: one step each on 2 real loop prompts (about 6,300 tokens in).
+# The first call of each run is left out, because a new process waits about
+# 5 seconds for its first call.
+#   gpt-6-luna standard              2.1s
+#   gpt-6-luna "priority"            1.1-1.6s; 3.7s for a reply plan of 434 tokens
+#   gpt-6.1-terra standard/priority  1.6-3.0s / 1.4-2.2s, at about 10 times the price
+#   gpt-6.2-sol "ultrafast"          2.7s; 4.5s for a reply plan of 454 tokens.
+#                                    It needs an effort of at least "low", only the
+#                                    Responses API takes the tier, and it costs about
+#                                    60 times more than gpt-6-luna.
+# The fast tier costs gpt-6-luna twice the standard price.
+SERVICE_TIER = os.getenv("SERVICE_TIER", "priority")
 
 # The blog reader (EVIDENCE_MODEL, EVIDENCE_EFFORT). It reads a lot of text, so
 # it uses a fast model with no reasoning.
