@@ -1676,6 +1676,18 @@ Progress:
     Each reading sends about half the text of a reading without the map. The
     reader picked 39 and 60 points, so a quote leaves out the lines that an
     earlier finding already quotes.
+  - 14 December 2026: the turn records of 10 December showed that the
+    detectors took 2.3 to 7.2 seconds (about 3.3 in a normal turn), and the
+    loop waits for their labels before Mrs Eve's rules choose the advice. In
+    14 of 21 logged turns, the intent detector finished last, because it wrote
+    a paragraph that the code threw away. The paragraph was removed (1.6
+    seconds instead of 3.2). The signal detector moved to `gpt-6-luna` (1.5
+    seconds instead of 2.5, the same labels on 17 of 22 prompts). The intent
+    detector stays on `gpt-4.1-mini`, because `gpt-6-luna` read the guests as
+    calmer, and Mrs Eve must check that first. Every call with a reasoning
+    effort now uses OpenAI's fast tier (`SERVICE_TIER`). `gpt-6.2-sol` with
+    the "ultrafast" tier was slower than `gpt-6-luna` with the fast tier, and
+    about 60 times the price.
   - Not done yet: the short, routine-first reply, and no blog reading on the
     first advice after the builder. Steps 1 to 3 still apply.
 

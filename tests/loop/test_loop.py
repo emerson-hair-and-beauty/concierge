@@ -99,7 +99,7 @@ async def _turn(script, signals=COATED, rows=None, model=None, messages=MESSAGES
         return {"content": None, "usage": {},
                 "tool_calls": [dict(c, id=f"call-{len(seen)}-{n}") for n, c in enumerate(calls)]}
 
-    async def fake_generate_json(prompt):
+    async def fake_generate_json(prompt, **model_options):
         if "Signal Definitions:" in prompt:
             return copy.deepcopy(signals)
         if "Signals to reason against:" in prompt:
@@ -554,7 +554,7 @@ class ParallelStartTests(unittest.TestCase):
         order = []
         model_started = asyncio.Event()
 
-        async def slow_detector(prompt):
+        async def slow_detector(prompt, **model_options):
             try:
                 await asyncio.wait_for(model_started.wait(), 1)
             except asyncio.TimeoutError:

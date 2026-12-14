@@ -2,6 +2,7 @@ import asyncio
 from typing import List, Dict
 
 from app.chat.models import SIGNAL_NAMES
+from app.core.behaviour.ai_models import SIGNAL_EFFORT, SIGNAL_MODEL
 from app.core.llm import generate_json
 
 # The prompt texts are in app/core/behaviour/prompts/detectors.py. They keep their names here,
@@ -41,7 +42,7 @@ def _quotes(raw, allowed: set) -> Dict[str, str]:
 
 
 async def _run_detection(prompt: str, label: str) -> Dict:
-    result = await generate_json(prompt)
+    result = await generate_json(prompt, model=SIGNAL_MODEL, effort=SIGNAL_EFFORT)
     print(f"[SignalDetector][{label}] Raw response: {result}")
     signals = {k: bool(result.get(k, False)) for k in SIGNAL_NAMES}
     signals["confidence_score"] = result.get("confidence_score", 0.0)

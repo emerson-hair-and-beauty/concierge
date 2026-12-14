@@ -17,7 +17,7 @@ MESSAGES = [{"role": "user", "content": "My hair feels waxy. I clarified last we
 def _detect(answer: dict, known: str = ""):
     prompts = []
 
-    async def fake_generate_json(prompt):
+    async def fake_generate_json(prompt, **model_options):
         prompts.append(prompt)
         return dict(answer)
 
@@ -59,7 +59,7 @@ class QuoteTests(unittest.TestCase):
         self.assertEqual(result["corrections"], {"clarified_recently": "I never clarified"})
 
     def test_a_failed_call_gives_no_quotes(self):
-        async def failing(prompt):
+        async def failing(prompt, **model_options):
             raise RuntimeError("the model is down")
 
         with patch.object(signal_detector, "generate_json", failing), redirect_stdout(io.StringIO()):

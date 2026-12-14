@@ -198,7 +198,7 @@ async def _run_chat(name: str, scenario: dict) -> dict:
     model_calls, searches, turns = [], [], []
     turn = {}
 
-    async def fake_generate_json(prompt):
+    async def fake_generate_json(prompt, **model_options):
         if "Signal Definitions:" in prompt:
             kind, answer = "signals", turn["signals"]
         elif "Signals to reason against:" in prompt:

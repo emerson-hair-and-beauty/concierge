@@ -6,13 +6,39 @@ keys and the embedding model are in app/core/config.py and app/core/llm.py.
 """
 import os
 
-# The detectors: the signal detector, the intent detector, and the clarification
-# question of the fixed plan (environment variables OPENAI_CHAT_MODEL and
-# DETECTOR_EFFORT). Phase 1's plans (app/routine/plans/generator.py) also use
-# this model. A model that thinks needs an effort. An empty effort gives
-# temperature 0, for a model that does not think, such as gpt-4.1-mini.
+# The detectors: the intent detector, and the clarification question of the
+# fixed plan (environment variables OPENAI_CHAT_MODEL and DETECTOR_EFFORT).
+# Phase 1's plans (app/routine/plans/generator.py) also use this model. A model
+# that thinks needs an effort. An empty effort gives temperature 0, for a model
+# that does not think, such as gpt-4.1-mini. OpenAI shuts down gpt-4.1-mini in
+# the API on 14 January 2027.
 DETECTOR_MODEL = os.getenv("OPENAI_CHAT_MODEL", "gpt-4.1-mini")
 DETECTOR_EFFORT = os.getenv("DETECTOR_EFFORT", "")
+
+# The signal detector of the chat: the main check and the backup check
+# (SIGNAL_MODEL, SIGNAL_EFFORT). The loop waits for its labels before Mrs Eve's
+# rules choose the advice, so its speed is part of the guest's wait.
+#
+# 14 December 2026: gpt-4.1-mini until then. Measured on 34 logged prompts of 3
+# earlier test chats (22 signal, 12 intent), each prompt once on each model:
+#   signal   gpt-4.1-mini  median 2.5s, slowest 3.9s
+#            gpt-6-luna    median 1.5s, slowest 2.7s (effort "none", fast tier)
+#            The same labels as gpt-4.1-mini on 17/22. gpt-4.1-mini gave the same
+#            labels as its own logged answer on 20/22. In 3 of the 5 differences
+#            (one guest message, 3 times), gpt-6-luna follows Mrs Eve's definitions:
+#            "my products just sit on top of my hair and it always feels coated
+#            and heavy" is buildup_present, not absorption_blocked. One is
+#            open for Mrs Eve: "I live in Dubai and I wash with the tap water" is
+#            mineral_buildup for gpt-4.1-mini, and not for gpt-6-luna.
+#   intent   gpt-4.1-mini  median 1.6s (3.2s with the "reasoning" paragraph)
+#            gpt-6-luna    median 1.3s, but it read the guest as calmer in 6/12:
+#            "frustrated" became "neutral" 4 times, and friction "moderate" became
+#            "low" 3 times. Mrs Eve's first rules gave the same result in all 12,
+#            but the delivery plan (app/chat/tools/delivery_plan/jte.py) reads
+#            these labels. So the intent detector stays on DETECTOR_MODEL until
+#            Mrs Eve checks the calmer labels.
+SIGNAL_MODEL = os.getenv("SIGNAL_MODEL", "gpt-6-luna")
+SIGNAL_EFFORT = os.getenv("SIGNAL_EFFORT", "none")
 
 # The reply writer of the chat, and the routine writer of the quiz
 # (environment variable OPENAI_COMPOSER_MODEL).

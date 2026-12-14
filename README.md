@@ -200,8 +200,10 @@ data/               recorded outputs and source data
    # Optional: each value below overrides its default in app/core/behaviour/.
    CONCIERGE_ENGINE=loop      # "loop" (default) or "fixed"
    DEFAULT_COUNTRY=UAE        # the country of a guest who saved no location
-   LOOP_MODEL=o3              # the loop model, and LOOP_EFFORT its reasoning effort
-   EVIDENCE_MODEL=gpt-4.1-mini  # the model that reads the blog
+   LOOP_MODEL=gpt-6-luna      # the loop model, and LOOP_EFFORT its reasoning effort
+   EVIDENCE_MODEL=gpt-6-luna  # the model that reads the blog
+   SIGNAL_MODEL=gpt-6-luna    # the signal detector, and SIGNAL_EFFORT its reasoning effort
+   SERVICE_TIER=priority      # OpenAI's fast tier for the calls with an effort; empty turns it off
    LLM_LOG_FILE=              # optional, local only: log every model call to this file.
                               # The lines hold the guests' words, so never set it on Render.
    WEATHER_API_KEY=
