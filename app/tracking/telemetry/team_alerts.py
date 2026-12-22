@@ -47,12 +47,44 @@ DEFAULT_RESEND_FROM = "Concierge Alerts <onboarding@resend.dev>"
 _dedupe_lock = threading.Lock()
 _sent_keys: "OrderedDict[Tuple[str, ...], str]" = OrderedDict()
 _background_tasks: set = set()
+_last_delivery: Dict[str, Any] = {}
 
 
 def reset_dedupe_cache() -> None:
-    """Clear in-process deduplication keys (used by unit tests)."""
+    """Clear in-process deduplication keys and last delivery status (used by unit tests)."""
     with _dedupe_lock:
         _sent_keys.clear()
+        _last_delivery.clear()
+
+
+def _record_delivery(*, ok: bool, provider: Optional[str], subject: str, detail: str = "") -> None:
+    with _dedupe_lock:
+        _last_delivery.clear()
+        _last_delivery.update({
+            "ok": ok,
+            "at": datetime.now(timezone.utc).isoformat(),
+            "provider": provider,
+            "subject": subject,
+            "detail": detail[:300] if detail else "",
+        })
+
+
+def get_team_alert_status() -> Dict[str, Any]:
+    """Return non-secret configuration and last delivery diagnostics for team alerts."""
+    provider = _select_provider()
+    recipients = _recipient_list()
+    with _dedupe_lock:
+        last = dict(_last_delivery) if _last_delivery else None
+    return {
+        "enabled": TEAM_ALERTS_ENABLED,
+        "provider": provider,
+        "sender": _sender_address(provider or "resend"),
+        "recipient_count": len(recipients),
+        "recipients_configured": bool(recipients),
+        "has_resend_key": bool(os.getenv("RESEND_API_KEY", "").strip()),
+        "has_smtp_host": bool(os.getenv("TEAM_ALERT_SMTP_HOST", "").strip()),
+        "last_delivery": last,
+    }
 
 
 def _claim_alert_key(*parts: str) -> bool:
@@ -107,8 +139,12 @@ def _send_via_resend(
     text_body: str,
     html_body: str,
     timeout: float = 10.0,
-) -> None:
+) -> str:
     api_key = os.getenv("RESEND_API_KEY", "").strip()
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
     payload = {
         "from": sender,
         "to": recipients,
@@ -116,16 +152,35 @@ def _send_via_resend(
         "text": text_body,
         "html": html_body,
     }
-    response = httpx.post(
-        RESEND_EMAILS_URL,
-        json=payload,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        timeout=timeout,
-    )
-    response.raise_for_status()
+    response = httpx.post(RESEND_EMAILS_URL, json=payload, headers=headers, timeout=timeout)
+    if 200 <= response.status_code < 300:
+        try:
+            return str(response.json().get("id") or "sent")
+        except Exception:
+            return "sent"
+
+    body_text = response.text[:300]
+    # On Resend's unverified sandbox sender, one non-owner recipient in a multi-recipient
+    # list rejects the entire batch with 403. Fall back to individual sends so valid
+    # recipients still receive the alert while surfacing the warning.
+    if response.status_code == 403 and len(recipients) > 1:
+        delivered = []
+        errors = []
+        for single in recipients:
+            sub_resp = httpx.post(
+                RESEND_EMAILS_URL,
+                json={**payload, "to": [single]},
+                headers=headers,
+                timeout=timeout,
+            )
+            if 200 <= sub_resp.status_code < 300:
+                delivered.append(single)
+            else:
+                errors.append(f"{sub_resp.status_code}: {sub_resp.text[:160]}")
+        if delivered:
+            return f"partial ({len(delivered)}/{len(recipients)} delivered; skipped: {'; '.join(errors)})"
+
+    raise RuntimeError(f"Resend HTTP {response.status_code}: {body_text}")
 
 
 def _send_via_smtp(
@@ -240,7 +295,7 @@ def send_team_alert_email(
 
     try:
         if provider == "resend":
-            _send_via_resend(
+            detail = _send_via_resend(
                 sender=sender,
                 recipients=recipients,
                 subject=subject,
@@ -255,8 +310,11 @@ def send_team_alert_email(
                 text_body=text_body,
                 html_body=html_body,
             )
+            detail = "smtp_sent"
+        _record_delivery(ok=True, provider=provider, subject=subject, detail=detail)
         return True
     except Exception as error:
+        _record_delivery(ok=False, provider=provider, subject=subject, detail=str(error))
         record_degraded_call(
             source=f"telemetry.team_alerts.{provider}",
             detail=f"Could not deliver team alert email {subject!r}.",
@@ -265,6 +323,32 @@ def send_team_alert_email(
             consequence="Customer experience and telemetry storage were unaffected.",
         )
         return False
+
+
+def send_test_team_alert() -> Dict[str, Any]:
+    """Send an immediate diagnostic test alert and return the delivery result (admin only)."""
+    status_before = get_team_alert_status()
+    if not status_before["enabled"]:
+        return {**status_before, "sent": False, "reason": "TEAM_ALERTS_ENABLED is false"}
+    if not status_before["recipients_configured"]:
+        return {**status_before, "sent": False, "reason": "TEAM_ALERT_EMAIL_TO is empty or missing"}
+    if not status_before["provider"]:
+        return {**status_before, "sent": False, "reason": "Neither RESEND_API_KEY nor TEAM_ALERT_SMTP_HOST is set"}
+
+    test_id = str(uuid.uuid4())[:8]
+    sent = send_team_alert_email(
+        subject=f"[Concierge] Team alert verification ({test_id})",
+        title="Team usage email alerts are connected",
+        badge="Diagnostic Check",
+        rows=[
+            ("Check ID", test_id),
+            ("Transport", str(status_before["provider"])),
+            ("Sender", str(status_before["sender"])),
+        ],
+        dedupe_key=("diagnostic_test", test_id),
+        enabled=True,
+    )
+    return {**get_team_alert_status(), "sent": sent}
 
 
 # ---------------------------------------------------------------------------

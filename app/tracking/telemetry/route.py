@@ -37,7 +37,11 @@ from app.tracking.telemetry.store import (
     summarize_product_funnel,
     summarize_themes,
 )
-from app.tracking.telemetry.team_alerts import notify_order_paid
+from app.tracking.telemetry.team_alerts import (
+    get_team_alert_status,
+    notify_order_paid,
+    send_test_team_alert,
+)
 
 router = APIRouter(tags=["telemetry"])
 
@@ -268,3 +272,17 @@ async def get_unmet_gaps(
         "window_days": days,
         "unmet_gaps": summarize_gaps(telemetry_rows, limit=limit),
     }
+
+
+@router.get("/alerts/status")
+async def get_alerts_diagnostics(request: Request):
+    """Return non-secret configuration and last email delivery status for team alerts."""
+    _require_admin_token(request)
+    return get_team_alert_status()
+
+
+@router.post("/alerts/test")
+async def trigger_test_team_alert(request: Request):
+    """Send a diagnostic team alert email and return the exact transport outcome."""
+    _require_admin_token(request)
+    return await asyncio.to_thread(send_test_team_alert)

@@ -663,8 +663,11 @@ class TeamUsageEmailAlertTests(unittest.TestCase):
         sent_payloads = []
 
         class FakeResendResp:
-            def raise_for_status(self):
-                return None
+            status_code = 200
+            text = '{"id":"re_msg_1"}'
+
+            def json(self):
+                return {"id": "re_msg_1"}
 
         def fake_post(url, json=None, headers=None, timeout=10.0):
             sent_payloads.append((url, json, headers))
@@ -844,6 +847,49 @@ class TeamUsageEmailAlertTests(unittest.TestCase):
         self.assertEqual(quiz_alerts[0]["texture"], "Type 3C")
         self.assertEqual(quiz_alerts[0]["step_names"], ["Clarify"])
         self.assertEqual(quiz_alerts[0]["product_names"], ["Curl Detox Shampoo"])
+
+    def test_resend_403_multi_recipient_fallback_and_admin_test_endpoint(self):
+        attempts = []
+
+        class Resp:
+            def __init__(self, code, body):
+                self.status_code = code
+                self.text = body
+
+            def json(self):
+                return json.loads(self.text)
+
+        def fake_post(url, json=None, headers=None, timeout=10.0):
+            to_list = json.get("to") or []
+            attempts.append(list(to_list))
+            if len(to_list) > 1:
+                return Resp(403, '{"message":"You can only send testing emails to your own email address"}')
+            if to_list == ["owner@emerson.example"]:
+                return Resp(200, '{"id":"re_owner_ok"}')
+            return Resp(403, '{"message":"Not verified recipient"}')
+
+        diag_app = FastAPI()
+        diag_app.include_router(route.router, prefix="/api/telemetry")
+        client = TestClient(diag_app)
+
+        env = {
+            "TELEMETRY_ADMIN_TOKEN": "diag-token",
+            "TEAM_ALERT_EMAIL_TO": "owner@emerson.example, teammate@emerson.example",
+            "TEAM_ALERT_EMAIL_FROM": "",
+            "RESEND_API_KEY": "re_live_12345",
+        }
+        with patch.dict(os.environ, env, clear=False), \
+             patch.object(team_alerts.httpx, "post", fake_post):
+            res = client.post(
+                "/api/telemetry/alerts/test",
+                headers={"Authorization": "Bearer diag-token"},
+            )
+            self.assertEqual(res.status_code, 200)
+            body = res.json()
+
+        self.assertTrue(body["sent"])
+        self.assertIn("partial (1/2 delivered", body["last_delivery"]["detail"])
+        self.assertEqual(len(attempts), 3)
 
 
 if __name__ == "__main__":
