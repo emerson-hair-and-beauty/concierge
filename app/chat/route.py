@@ -27,7 +27,7 @@ from app.chat.turn import harness
 from app.chat.turn.fixed_plan import run_fixed_plan
 from app.chat.turn.intake import Intake
 from app.chat.turn.loop import run_loop
-from app.core.behaviour.switches import CONCIERGE_ENGINE
+from app.core.behaviour.switches import CONCIERGE_ENGINE, TELEMETRY_ENABLED
 
 router = APIRouter(tags=["advisor_chat"])
 
@@ -58,6 +58,7 @@ async def advisor_chat_stream(request: AdvisorChatRequest):
         harness.stream_turn(
             request.user_id, request.session_id, messages,
             engine=ENGINES[engine], engine_name=engine, intake=request.intake,
+            record_telemetry=TELEMETRY_ENABLED,
         ),
         media_type="text/plain",
     )

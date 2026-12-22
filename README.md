@@ -67,6 +67,8 @@ Supporting subsystems:
   the tone system: what broke, what was learned, and why.
 - [`docs/PUSH_NOTIFICATIONS_SETUP.md`](docs/PUSH_NOTIFICATIONS_SETUP.md) — web
   push setup.
+- [`docs/telemetry-shopify-integration-brief.md`](docs/telemetry-shopify-integration-brief.md) —
+  what the telemetry module tracks, and the staged low-friction Shopify integration plan.
 
 Old outputs live in `data/`: review pages and comparison reports in
 `data/reports/`, the product spreadsheets in `data/catalogue/`, and recorded
@@ -91,6 +93,7 @@ app/core/behaviour/
     blog_map.py        the map builder of the blog (a script, before any chat)
     writer.py          the reply writer, with the history of why it reads as it does
     quiz.py            the quiz routine and its product search
+    telemetry.py       the background conversation theme and job-to-be-done tagger
 ```
 
 To change how the AI behaves, change the file for that part. The modules
@@ -149,12 +152,14 @@ app/
     hair_events/      hair events and vitals
     alerts/           alert rules, chat alerts, the daily alert run
     user/             wash log and location
+    telemetry/        usage themes, product view/click/purchase tracking, Shopify, Klaviyo & team email alerts
 scripts/            tools that you run by hand
   catalogue/        index and merge the product matrix, the Emerson blog corpus
   replay/           replay real sessions
   review/           Mrs Eve's reviews: the scripts, the word checks, the reply judge
   phase1/           Phase 1 checks
   enrichment/       WhatsApp enrichment for Klaviyo
+  telemetry/        backfill conversation themes and print Markdown telemetry reports
   sql/              table definitions for Supabase
 tests/              tests and demo scripts; tools/, turn/ and loop/ follow app/chat/ (see docs/testing.md)
 docs/               documentation, and the rebuild plan
@@ -172,6 +177,7 @@ data/               recorded outputs and source data
 | `app/tracking/alerts/route.py` | `/api/scenarios` | `POST /run` (the daily cron entry point for alert rules) |
 | `app/chat/search_route.py` | `/search` | `POST /products` |
 | `app/tracking/user/route.py` | `/api/user` | `POST /wash`, `POST /location`, `GET /alerts`, `POST /alerts/{alert_id}/read` |
+| `app/tracking/telemetry/route.py` | `/api/telemetry` | `POST /events`, `GET /go`, `POST /webhooks/shopify/orders-paid`, `GET /summary`, `GET /themes`, `GET /products`, `GET /gaps` |
 | `app/routine/plans/runtime.py` | — (Phase 1, mounted only if `PHASE1_ENABLED=true`) | see `docs/phase1/PHASE1_API_CONTRACT.md` |
 
 ## Running locally

@@ -7,6 +7,7 @@ from app.routine.quiz.route import router as orchestrator_router
 from app.tracking.hair_events.route import router as events_router
 from app.tracking.alerts.route import router as scenarios_router
 from app.tracking.user.route import router as user_router
+from app.tracking.telemetry.route import router as telemetry_router
 from app.routine.recommendations.route import router as recommendations_router
 from app.chat.route import router as advisor_chat_router
 
@@ -28,6 +29,7 @@ app.include_router(orchestrator_router, prefix="/orchestrator")
 app.include_router(events_router, prefix="/api")
 app.include_router(scenarios_router, prefix="/api/scenarios")
 app.include_router(user_router, prefix="/api/user")
+app.include_router(telemetry_router, prefix="/api/telemetry")
 app.include_router(recommendations_router, prefix="/api")
 app.include_router(advisor_chat_router, prefix="/api/advisor")
 

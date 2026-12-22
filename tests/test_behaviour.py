@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "app" / "core" / "behaviour"
 
 # The code that the manifest covers.
-COVERED = [ROOT / "app" / "chat", ROOT / "app" / "routine" / "quiz"]
+COVERED = [ROOT / "app" / "chat", ROOT / "app" / "routine" / "quiz", ROOT / "app" / "tracking" / "telemetry"]
 
 # Knowledge files: data that the prompts use, kept with its own code (see
 # app/core/behaviour/__init__.py).
@@ -112,6 +112,18 @@ TAKEN_FROM_THE_MANIFEST = [
     ("scripts.review.tone_rules", "_CATEGORIES", "VOICE_RULE_CATEGORIES"),
     ("app.core.voice_check", "DASHES", "DASHES"),
     ("app.core.voice_check", "_CATEGORIES", "VOICE_RULE_CATEGORIES"),
+    ("app.chat.route", "TELEMETRY_ENABLED", "TELEMETRY_ENABLED"),
+    ("app.tracking.telemetry.models", "TELEMETRY_EVENT_BATCH_LIMIT", "TELEMETRY_EVENT_BATCH_LIMIT"),
+    ("app.tracking.telemetry.models", "TELEMETRY_MAX_EMERGENT_THEMES", "TELEMETRY_MAX_EMERGENT_THEMES"),
+    ("app.tracking.telemetry.tagger", "TELEMETRY_MODEL", "TELEMETRY_MODEL"),
+    ("app.tracking.telemetry.tagger", "TELEMETRY_EFFORT", "TELEMETRY_EFFORT"),
+    ("app.tracking.telemetry.tagger", "TELEMETRY_WINDOW", "TELEMETRY_WINDOW"),
+    ("app.tracking.telemetry.tagger", "TELEMETRY_TAGGER_PROMPT", "TELEMETRY_TAGGER_PROMPT"),
+    ("app.tracking.telemetry.klaviyo_sync", "TELEMETRY_KLAVIYO_SYNC", "TELEMETRY_KLAVIYO_SYNC"),
+    ("app.tracking.telemetry.team_alerts", "TEAM_ALERTS_ENABLED", "TEAM_ALERTS_ENABLED"),
+    ("app.tracking.telemetry.team_alerts", "TEAM_ALERT_DEDUPE_CACHE_SIZE", "TEAM_ALERT_DEDUPE_CACHE_SIZE"),
+    ("app.routine.quiz.route", "TELEMETRY_ENABLED", "TELEMETRY_ENABLED"),
+    ("scripts.telemetry.backfill_and_report", "TELEMETRY_WINDOW", "TELEMETRY_WINDOW"),
 ]
 
 

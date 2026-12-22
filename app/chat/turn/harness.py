@@ -52,6 +52,10 @@ from app.core.behaviour.limits import CHAT_HISTORY
 from app.core.database import get_db
 from app.core.text import plain, quote_in, words
 from app.tracking.alerts.chat_alerts import stream_chat_alerts
+from app.tracking.telemetry.attribution import (
+    record_chat_turn_telemetry_in_background,
+    stamp_product_cards,
+)
 
 # Saves that the guest does not wait for. A reference stops the task being
 # collected before it ends.
@@ -146,6 +150,7 @@ async def stream_turn(
     engine: Callable[[TurnContext, TurnRecorder], AsyncGenerator[str, None]],
     engine_name: str = "fixed",
     intake: Optional[Intake] = None,
+    record_telemetry: bool = False,
 ) -> AsyncGenerator[str, None]:
     """Run one turn through the engine, and stream its events to the website.
 
@@ -175,6 +180,7 @@ async def stream_turn(
 
     turn_stream = profile_check_stream(ctx, metadata, intake, recorder) or engine(ctx, recorder)
     full_reply = ""
+    shown_cards: List[Dict[str, Any]] = []
     try:
         async for line in turn_stream:
             event = json.loads(line)
@@ -185,7 +191,18 @@ async def stream_turn(
                 # Save the question, so the next turn knows what the guest's answer refers to.
                 full_reply = event["content"].get("question", "")
             elif event.get("type") == "products":
-                shown.update(p["id"] for p in event.get("content", []) if p.get("id"))
+                cards = list(event.get("content") or [])
+                shown.update(p["id"] for p in cards if p.get("id"))
+                if record_telemetry and cards:
+                    cards = stamp_product_cards(
+                        cards,
+                        user_id=user_id,
+                        session_id=session_id,
+                        execution_id=recorder.execution_id,
+                        surface="advisor_chat",
+                    )
+                    line = json.dumps({**event, "content": cards}) + "\n"
+                shown_cards.extend(cards)
             yield line
     except Exception:
         # The HTTP status is already 200 by the time any line has been
@@ -196,7 +213,17 @@ async def stream_turn(
         print(f"[AdvisorChat] Pipeline failed for session {session_id}:")
         print(traceback.format_exc())
         recorder.observe({"type": "error", "content": traceback.format_exc(limit=3)})
-        save_turn_in_background(recorder.finish())
+        finished_error = recorder.finish()
+        save_turn_in_background(finished_error)
+        if record_telemetry:
+            record_chat_turn_telemetry_in_background(
+                user_id=user_id,
+                session_id=session_id,
+                messages=messages,
+                turn_record=finished_error,
+                shown_cards=shown_cards,
+                metadata=metadata,
+            )
         yield json.dumps({
             "type": "error",
             "content": "Something went wrong generating a response. Please try again.",
@@ -230,7 +257,22 @@ async def stream_turn(
             except Exception as e:
                 print(f"[AdvisorChat] Alerts failed for session {session_id}: {e}")
     finally:
-        save_turn_in_background(recorder.finish())
+        finished = recorder.finish()
+        save_turn_in_background(finished)
+        if record_telemetry:
+            turn_messages = (
+                messages + [{"role": "assistant", "content": full_reply}]
+                if full_reply
+                else messages
+            )
+            record_chat_turn_telemetry_in_background(
+                user_id=user_id,
+                session_id=session_id,
+                messages=turn_messages,
+                turn_record=finished,
+                shown_cards=shown_cards,
+                metadata=metadata,
+            )
 
 
 # ---------------------------------------------------------------------------

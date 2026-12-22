@@ -72,3 +72,14 @@ READER_TOPICS_PER_POST = 6
 # the products that it shows for each step.
 ROUTINE_DEFAULT_STEPS = 5
 QUIZ_PRODUCTS_PER_STEP = 5
+
+# Telemetry & ecosystem tracking (app/tracking/telemetry/): the message window
+# read by the background theme tagger, the cap on emergent theme slugs per turn,
+# and the maximum events accepted in a single POST /api/telemetry/events batch.
+TELEMETRY_WINDOW = 6
+TELEMETRY_MAX_EMERGENT_THEMES = 3
+TELEMETRY_EVENT_BATCH_LIMIT = 50
+
+# Maximum entries kept in the in-process deduplication cache for team usage emails,
+# preventing duplicate alerts per session, product click, or paid order.
+TEAM_ALERT_DEDUPE_CACHE_SIZE = 2000

@@ -130,3 +130,9 @@ BLOG_MAP_EFFORT = os.getenv("BLOG_MAP_EFFORT", "low")
 # (app/chat/tools/summarize_profile/tool.py). The guest waits for it, and its
 # input is short and fixed, so it uses a fast model (owner, 9 December 2026).
 PROFILE_SUMMARY_MODEL = os.getenv("PROFILE_SUMMARY_MODEL", "gpt-4.1-mini")
+
+# The background telemetry tagger (app/tracking/telemetry/tagger.py). It runs
+# after the reply has already finished streaming, so it uses a fast, non-reasoning
+# call by default and never adds to the guest's wait.
+TELEMETRY_MODEL = os.getenv("TELEMETRY_MODEL", "gpt-6-luna")
+TELEMETRY_EFFORT = os.getenv("TELEMETRY_EFFORT", "none")
