@@ -159,6 +159,22 @@ def _send_via_resend(
         except Exception:
             return "sent"
 
+    fallback_note = ""
+    if (
+        response.status_code == 403
+        and "domain is not verified" in response.text.lower()
+        and sender != DEFAULT_RESEND_FROM
+    ):
+        payload = {**payload, "from": DEFAULT_RESEND_FROM}
+        fallback_note = "unverified_domain_fallback_to_onboarding; "
+        response = httpx.post(RESEND_EMAILS_URL, json=payload, headers=headers, timeout=timeout)
+        if 200 <= response.status_code < 300:
+            try:
+                msg_id = str(response.json().get("id") or "sent")
+            except Exception:
+                msg_id = "sent"
+            return f"{fallback_note}{msg_id}"
+
     body_text = response.text[:300]
     # On Resend's unverified sandbox sender, one non-owner recipient in a multi-recipient
     # list rejects the entire batch with 403. Fall back to individual sends so valid
@@ -178,7 +194,7 @@ def _send_via_resend(
             else:
                 errors.append(f"{sub_resp.status_code}: {sub_resp.text[:160]}")
         if delivered:
-            return f"partial ({len(delivered)}/{len(recipients)} delivered; skipped: {'; '.join(errors)})"
+            return f"{fallback_note}partial ({len(delivered)}/{len(recipients)} delivered; skipped: {'; '.join(errors)})"
 
     raise RuntimeError(f"Resend HTTP {response.status_code}: {body_text}")
 

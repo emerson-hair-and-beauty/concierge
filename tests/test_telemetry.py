@@ -860,8 +860,11 @@ class TeamUsageEmailAlertTests(unittest.TestCase):
                 return json.loads(self.text)
 
         def fake_post(url, json=None, headers=None, timeout=10.0):
+            sender = json.get("from") or ""
             to_list = json.get("to") or []
-            attempts.append(list(to_list))
+            attempts.append((sender, list(to_list)))
+            if "emersonhairandbeauty.com" in sender:
+                return Resp(403, '{"message":"The emersonhairandbeauty.com domain is not verified."}')
             if len(to_list) > 1:
                 return Resp(403, '{"message":"You can only send testing emails to your own email address"}')
             if to_list == ["owner@emerson.example"]:
@@ -875,7 +878,7 @@ class TeamUsageEmailAlertTests(unittest.TestCase):
         env = {
             "TELEMETRY_ADMIN_TOKEN": "diag-token",
             "TEAM_ALERT_EMAIL_TO": "owner@emerson.example, teammate@emerson.example",
-            "TEAM_ALERT_EMAIL_FROM": "",
+            "TEAM_ALERT_EMAIL_FROM": "Concierge Alerts <armstrong@emersonhairandbeauty.com>",
             "RESEND_API_KEY": "re_live_12345",
         }
         with patch.dict(os.environ, env, clear=False), \
@@ -888,8 +891,9 @@ class TeamUsageEmailAlertTests(unittest.TestCase):
             body = res.json()
 
         self.assertTrue(body["sent"])
+        self.assertIn("unverified_domain_fallback_to_onboarding", body["last_delivery"]["detail"])
         self.assertIn("partial (1/2 delivered", body["last_delivery"]["detail"])
-        self.assertEqual(len(attempts), 3)
+        self.assertEqual(len(attempts), 4)
 
 
 if __name__ == "__main__":
