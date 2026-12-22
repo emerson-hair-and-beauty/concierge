@@ -35,12 +35,10 @@ CREATE TABLE IF NOT EXISTS conversation_telemetry (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_conv_telemetry_execution
-    ON conversation_telemetry (execution_id)
-    WHERE execution_id IS NOT NULL;
+    ON conversation_telemetry (execution_id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_conv_telemetry_session_turn
-    ON conversation_telemetry (session_id, turn_index)
-    WHERE turn_index IS NOT NULL;
+    ON conversation_telemetry (session_id, turn_index);
 
 CREATE INDEX IF NOT EXISTS idx_conv_telemetry_created
     ON conversation_telemetry (created_at DESC);

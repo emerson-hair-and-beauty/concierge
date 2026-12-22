@@ -270,8 +270,19 @@ class ConversationTelemetryRecord(BaseModel):
     created_at: Optional[datetime] = None
 
     def to_db_row(self) -> Dict[str, Any]:
+        norm_exec = normalize_uuid(self.execution_id)
+        if norm_exec:
+            deterministic_id = norm_exec
+        elif self.turn_index is not None:
+            deterministic_id = str(
+                uuid.uuid5(uuid.NAMESPACE_URL, f"concierge:conv_telemetry:{self.session_id}:{self.turn_index}")
+            )
+        else:
+            deterministic_id = str(uuid.uuid4())
+
         row: Dict[str, Any] = {
-            "execution_id": normalize_uuid(self.execution_id),
+            "id": deterministic_id,
+            "execution_id": norm_exec,
             "user_id": self.user_id,
             "session_id": self.session_id,
             "turn_index": self.turn_index,

@@ -20,10 +20,11 @@ try {
   const eid = randomUUID();
   await db.query(
     `INSERT INTO conversation_telemetry(
-       execution_id, user_id, session_id, turn_index, primary_job,
+       id, execution_id, user_id, session_id, turn_index, primary_job,
        context_tags, emergent_themes, topic_summary, products_shown,
        unmet_need, gap_type, gap_detail
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+     ) VALUES ($1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+     ON CONFLICT (id) DO UPDATE SET primary_job = EXCLUDED.primary_job`,
     [
       eid, 'u1', 's1', 1, 'troubleshoot_problem',
       ['hard_water', 'humidity_climate'], ['chelating_frequency'],

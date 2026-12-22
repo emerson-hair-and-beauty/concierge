@@ -34,17 +34,16 @@ def _telemetry_supabase():
 
 
 def save_conversation_telemetry(record: ConversationTelemetryRecord) -> bool:
-    """Persist one tagged turn idempotently to `conversation_telemetry`."""
+    """Persist one tagged turn idempotently to `conversation_telemetry` by its deterministic `id`."""
     row = record.to_db_row()
 
     def _write() -> bool:
-        table = _telemetry_supabase().table(CONVERSATION_TELEMETRY_TABLE)
-        if row.get("execution_id"):
-            table.upsert(row, on_conflict="execution_id", returning="minimal").execute()
-        elif row.get("turn_index") is not None:
-            table.upsert(row, on_conflict="session_id,turn_index", returning="minimal").execute()
-        else:
-            table.insert(row, returning="minimal").execute()
+        (
+            _telemetry_supabase()
+            .table(CONVERSATION_TELEMETRY_TABLE)
+            .upsert(row, on_conflict="id", returning="minimal")
+            .execute()
+        )
         return True
 
     return safe_call(

@@ -60,6 +60,39 @@ class ThemeClassificationAndTaggerTests(unittest.TestCase):
         self.assertEqual(normalize_slug("ab"), "")
         self.assertEqual(scrub_pii("Contact me@domain.co.uk please"), "Contact [redacted] please")
 
+    def test_save_conversation_telemetry_upserts_by_primary_key_id(self):
+        eid = str(uuid.uuid4())
+        upserts = []
+
+        class StubTable:
+            def upsert(self, row, **kwargs):
+                upserts.append((row, kwargs))
+                return self
+
+            def execute(self):
+                return None
+
+        class StubClient:
+            def table(self, name):
+                return StubTable()
+
+        live_rec = ConversationTelemetryRecord(
+            execution_id=eid, user_id="u1", session_id="s1", primary_job="build_routine"
+        )
+        backfill_rec = ConversationTelemetryRecord(
+            user_id="u1", session_id="s1", turn_index=2, primary_job="how_to_use", source="backfill"
+        )
+        with patch.object(store, "_telemetry_supabase", lambda: StubClient()):
+            self.assertTrue(store.save_conversation_telemetry(live_rec))
+            self.assertTrue(store.save_conversation_telemetry(backfill_rec))
+            self.assertTrue(store.save_conversation_telemetry(backfill_rec))
+
+        self.assertEqual(upserts[0][0]["id"], eid)
+        self.assertEqual(upserts[0][1]["on_conflict"], "id")
+        # Backfill deterministic UUID5 matches across retries
+        self.assertEqual(upserts[1][0]["id"], upserts[2][0]["id"])
+        self.assertEqual(upserts[1][1]["on_conflict"], "id")
+
     def test_tagger_degrades_gracefully_when_llm_fails(self):
         async def broken_llm(*args, **kwargs):
             raise RuntimeError("LLM timeout")
