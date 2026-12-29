@@ -24,6 +24,7 @@ from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.compose_response import tool as compose_response
 from app.chat.tools.delivery_plan import tool as delivery_plan
 from app.chat.tools.detect_signals import tool as detect_signals
+from app.chat.tools.email_routine import tool as email_routine
 from app.chat.tools.follow_up_routine import tool as follow_up_routine
 from app.chat.tools.generate_thesis import tool as generate_thesis
 from app.chat.tools.get_history import tool as get_history
@@ -52,6 +53,7 @@ TOOLS = {
         Tool("update_curl_profile", update_curl_profile.Input, update_curl_profile.Output, update_curl_profile.run),
         Tool("build_strategy", build_strategy.Input, build_strategy.Output, build_strategy.run),
         Tool("follow_up_routine", follow_up_routine.Input, follow_up_routine.Output, follow_up_routine.run),
+        Tool("email_routine", email_routine.Input, email_routine.Output, email_routine.run),
         Tool("delivery_plan", delivery_plan.Input, delivery_plan.Output, delivery_plan.run),
         Tool("search_products", search_products.Input, search_products.Output, search_products.run),
         Tool("compose_response", compose_response.Input, compose_response.Output, compose_response.run),

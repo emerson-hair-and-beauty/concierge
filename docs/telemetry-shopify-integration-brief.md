@@ -2,7 +2,8 @@
 
 **For:** Emerson Stakeholders & Shopify / Store Team  
 **From:** Concierge Engineering  
-**Status:** Backend implemented & verified; ready for staged rollout
+**Status:** Backend implemented & verified; ready for staged rollout  
+**Step-by-step technical implementation guide:** [shopify-attribution-integration-guide.md](shopify-attribution-integration-guide.md)
 
 ---
 

@@ -49,8 +49,11 @@ from app.chat.turn.profile_check import profile_check_stream
 from app.chat.turn.turn_record import TurnRecorder, save_turn_in_background
 from app.core import voice_check
 from app.core.behaviour.limits import CHAT_HISTORY
+from app.core.catalogue import fetch_products_by_ids
 from app.core.database import get_db
 from app.core.text import plain, quote_in, words
+from app.routine.email.renderer import payload_from_chat_advice
+from app.routine.email.sender import send_routine_email
 from app.tracking.alerts.chat_alerts import stream_chat_alerts
 from app.tracking.telemetry.attribution import (
     record_chat_turn_telemetry_in_background,
@@ -549,6 +552,53 @@ def remember_advice(ctx: TurnContext, decision_state: str | None, products: List
         content=f"The concierge advised {decision_state}{named}.",
         source="harness",
     )])
+
+
+async def _deliver_chat_routine_email(
+    ctx: TurnContext,
+    email_request: Dict[str, Any],
+    known_products: Dict[str, Product],
+    mentioned: List[Product],
+) -> None:
+    product_ids = list(email_request.get("product_ids") or [])
+    if mentioned:
+        resolved = list(mentioned)
+    else:
+        resolved = [known_products[pid] for pid in product_ids if pid in known_products]
+        missing = [pid for pid in product_ids if pid not in known_products]
+        if missing:
+            try:
+                raw_items = await fetch_products_by_ids(missing)
+                resolved.extend(Product.model_validate(item) for item in raw_items)
+            except Exception as err:
+                print(f"[RoutineEmail] Could not fetch products {missing!r}: {err}")
+
+    payload = payload_from_chat_advice(
+        email=str(email_request["email"]),
+        decision_state=str(email_request["decision_state"]),
+        step_keys=list(email_request.get("step_keys") or []),
+        products=resolved,
+        profile=ctx.profile,
+        unknown_profile_fields=ctx.unknown_profile_fields,
+        user_id=ctx.user_id,
+        session_id=ctx.session_id,
+        execution_id=ctx.execution_id,
+    )
+    await asyncio.to_thread(send_routine_email, payload)
+
+
+def queue_chat_routine_email(
+    ctx: TurnContext,
+    email_request: Dict[str, Any],
+    known_products: Dict[str, Product],
+    mentioned: Optional[List[Product]] = None,
+) -> None:
+    """Deliver a validated `email_routine` request via Resend in the background."""
+    task = asyncio.create_task(
+        _deliver_chat_routine_email(ctx, dict(email_request), dict(known_products), list(mentioned or []))
+    )
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
 
 # ---------------------------------------------------------------------------

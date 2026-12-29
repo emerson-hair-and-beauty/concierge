@@ -69,6 +69,8 @@ Supporting subsystems:
   push setup.
 - [`docs/telemetry-shopify-integration-brief.md`](docs/telemetry-shopify-integration-brief.md) —
   what the telemetry module tracks, and the staged low-friction Shopify integration plan.
+- [`docs/shopify-attribution-integration-guide.md`](docs/shopify-attribution-integration-guide.md) —
+  step-by-step technical guide (`theme.liquid`, webhook, Custom Web Pixel, and verification commands) for Shopify order attribution.
 
 Old outputs live in `data/`: review pages and comparison reports in
 `data/reports/`, the product spreadsheets in `data/catalogue/`, and recorded
@@ -144,8 +146,10 @@ app/
       delivery_plan/     5  JTE delivery plan
       search_products/   6  product search and stock check
       compose_response/  7  reply writer
+      email_routine/        validates and queues sending the guest's routine via Resend
   routine/          builds routines and plans
     quiz/             the quiz-to-routine generator
+    email/            direct customer routine emails via Resend
     plans/            Phase 1 personalised plans
     recommendations/  product picks and push messages
   tracking/         follows the guest over time
@@ -173,6 +177,7 @@ data/               recorded outputs and source data
 | `app/chat/route.py` | `/api/advisor` | `POST /chat/stream` (the customer chat) |
 | `app/tracking/hair_events/route.py` | `/api` | `POST /event`, `GET /vitals/{user_id}`, `GET /events/{user_id}`, `DELETE /session/{session_id}` |
 | `app/routine/quiz/route.py` | `/orchestrator` | `POST /run-orchestrator`, `GET /routine/{user_id}` |
+| `app/routine/email/route.py` | `/api/routine` | `POST /email` (sends a guest's quiz or chat routine via Resend) |
 | `app/routine/recommendations/route.py` | `/api` | `GET /recommendations/{user_id}`, `POST /push/subscribe`, `DELETE /push/subscribe` |
 | `app/tracking/alerts/route.py` | `/api/scenarios` | `POST /run` (the daily cron entry point for alert rules) |
 | `app/chat/search_route.py` | `/search` | `POST /products` |

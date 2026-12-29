@@ -102,3 +102,21 @@ async def query_products(query_text, top_k=5, filter=None):
         for match in response.matches
     ]
     return {"products": products}
+
+
+async def fetch_products_by_ids(product_ids: list[str]) -> list[dict]:
+    """Fetch exact catalogue products by ID from Pinecone without running an embedding model call."""
+    clean_ids = [str(pid).strip() for pid in dict.fromkeys(product_ids) if str(pid).strip()]
+    if not clean_ids:
+        return []
+    index = get_pinecone_index()
+    response = await asyncio.to_thread(index.fetch, ids=clean_ids)
+    vectors = getattr(response, "vectors", None) or (response.get("vectors") if isinstance(response, dict) else {}) or {}
+    out: list[dict] = []
+    for pid in clean_ids:
+        entry = vectors.get(pid)
+        if not entry:
+            continue
+        meta = getattr(entry, "metadata", None) or (entry.get("metadata") if isinstance(entry, dict) else {}) or {}
+        out.append({"id": pid, "content": meta.get("content", ""), "metadata": dict(meta)})
+    return out

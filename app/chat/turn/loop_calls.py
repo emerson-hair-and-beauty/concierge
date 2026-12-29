@@ -46,6 +46,7 @@ from app.chat.models import (
 from app.chat.tools.build_strategy import tool as build_strategy
 from app.chat.tools.compose_response.tool import Handover
 from app.chat.tools.delivery_plan import tool as delivery_plan
+from app.chat.tools.email_routine import tool as email_routine
 from app.chat.tools.follow_up_routine import tool as follow_up_routine
 from app.chat.tools.get_history.profile import apply_metadata_patch
 from app.chat.tools.retrieve_evidence import tool as retrieve_evidence
@@ -80,6 +81,12 @@ class FollowUpArgs(BaseModel):
     decision_state: Optional[DecisionStateName] = Field(
         default=None,
         description="Optional decision state from PAST ADVICE to revisit. Defaults to the latest recommendation.",
+    )
+
+
+class EmailRoutineArgs(BaseModel):
+    email: str = Field(
+        description="The exact email address that the guest wrote in the chat.",
     )
 
 
@@ -175,6 +182,7 @@ class LoopTurn:
     is_follow_up: bool = False                                # True when follow_up_routine loaded past advice
     metadata_patch: Dict[str, Any] = field(default_factory=dict)      # validated user_metadata updates of this turn
     profile_updates: List[Dict[str, Any]] = field(default_factory=list)
+    email_request: Optional[Dict[str, Any]] = None                    # validated routine email queued on this turn
     reply: Optional[ReplyArgs] = None  # the call that ended the turn
 
 
@@ -328,6 +336,39 @@ async def _update_profile(args: update_curl_profile.Input, turn: LoopTurn) -> Ca
     return CallResult({"updated": applied})
 
 
+async def _email_routine(args: EmailRoutineArgs, turn: LoopTurn) -> CallResult:
+    out = await email_routine.run(email_routine.Input(
+        email=args.email,
+        current_decision_state=turn.strategy.decision_state if turn.strategy else None,
+        current_product_ids=list(turn.found),
+        records=turn.records,
+        signals=turn.signals or SessionSignal(),
+        intent=turn.intent,
+        prior_decision_states=turn.delivered,
+    ), turn.ctx)
+    if out.error:
+        return CallResult({"error": out.error}, status="refused")
+
+    turn.email_request = {
+        "email": out.email,
+        "decision_state": out.decision_state,
+        "step_keys": out.step_keys,
+        "product_ids": out.product_ids,
+    }
+    events: List[str] = []
+    if turn.strategy is None and out.strategy is not None:
+        turn.is_follow_up = True
+        events = await _use_strategy(turn, out.strategy)
+        turn.plan = turn.plan.model_copy(update={"cta_pressure": "none", "product_exposure": "hidden"})
+
+    return CallResult({
+        "queued_for_email": True,
+        "email": out.email,
+        "decision_state": out.decision_state,
+        "routine_step_titles": out.step_titles,
+    }, events=events)
+
+
 async def _search(args: SearchArgs, turn: LoopTurn) -> CallResult:
     if not turn.strategy:
         return CallResult({"error": "Call build_strategy first. The search uses its product rules."}, status="refused")
@@ -430,6 +471,10 @@ CALLS: Dict[str, _Call] = {
     "follow_up_routine": _Call(
         LOOP_TOOL_DESCRIPTIONS["follow_up_routine"],
         FollowUpArgs, _follow_up,
+    ),
+    "email_routine": _Call(
+        LOOP_TOOL_DESCRIPTIONS["email_routine"],
+        EmailRoutineArgs, _email_routine,
     ),
     "search_products": _Call(
         LOOP_TOOL_DESCRIPTIONS["search_products"],

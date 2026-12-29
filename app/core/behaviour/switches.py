@@ -32,3 +32,6 @@ TELEMETRY_KLAVIYO_SYNC = os.getenv("TELEMETRY_KLAVIYO_SYNC", "0") == "1"
 # Team usage email alerts (app/tracking/telemetry/team_alerts.py). Sends an email
 # via Resend or SMTP when TEAM_ALERT_EMAIL_TO and a mail transport are configured.
 TEAM_ALERTS_ENABLED = os.getenv("TEAM_ALERTS_ENABLED", "1") == "1"
+
+# Direct customer routine email delivery via Resend (app/routine/email/).
+ROUTINE_EMAIL_ENABLED = os.getenv("ROUTINE_EMAIL_ENABLED", "1") == "1"

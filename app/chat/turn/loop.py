@@ -392,6 +392,8 @@ async def _finish(reply: ReplyArgs, turn: LoopTurn) -> AsyncGenerator[str, None]
         yield event("products", [product_card(p) for p in mentioned])
     if not turn.is_follow_up or mentioned:
         harness.remember_advice(ctx, turn.strategy.decision_state, mentioned)
+    if turn.email_request:
+        harness.queue_chat_routine_email(ctx, turn.email_request, turn.found, mentioned)
     await log_task
 
 

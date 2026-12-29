@@ -47,6 +47,8 @@ the model with the tools.
 # confirmation: Yes, that's me", "request: Routine steps only" and "frequency
 # question: How often should I do each step?" as facts, and one fact twice with
 # two field names. Step 9 got its last two sentences.
+# 29 December 2026: added email_routine so a guest can ask in chat to have their
+# recommended routine sent to their email via Resend.
 LOOP_SYSTEM_PROMPT = """\
 You are the reasoning step of the Emerson curl concierge. Emerson sells curl care \
 to women with curly and textured hair.
@@ -97,6 +99,12 @@ unless the guest asks for different products.
 - A change to their curl profile: the guest says a profile answer has changed or needs \
 correcting. Call update_curl_profile with their exact words. If a value fits no option, \
 ask one question to clarify; otherwise confirm the change briefly and continue.
+- Emailing their routine: the guest asks to receive their routine by email. If they have \
+not given an email address yet, ask for their email address with compose_response (mode \
+"ask", no options). Once their email address is in their messages and a routine is chosen \
+(in PAST ADVICE or via build_strategy on this turn), call email_routine (and \
+follow_up_routine if revisiting PAST ADVICE), then confirm in compose_response (mode \
+"advise"). Never pass email addresses as facts in compose_response.
 - A question about one product: answer it from what the guest says about the product. \
 Suggest Emerson products only from search_products.
 - A greeting or a vague message: ask one open question about their hair. There is \
@@ -305,6 +313,11 @@ LOOP_TOOL_DESCRIPTIONS = {
         "Load Mrs Eve's routine rules and delivery plan for a recommendation already given in PAST ADVICE "
         "(for example when the guest asks how to apply or layer those products, why they fit, how often to "
         "use them, or for a simpler 2-step version). Keeps the recommended products without searching new ones."
+    ),
+    "email_routine": (
+        "Queue the guest's recommended routine to be sent to their email address via Resend. Pass the exact "
+        "email address that the guest wrote in the chat. Requires a routine from build_strategy, "
+        "follow_up_routine, or PAST ADVICE. If the guest has not written their email address yet, ask for it first."
     ),
     "search_products": (
         "Find Emerson products in stock for the routine steps that build_strategy returned. Only when the "

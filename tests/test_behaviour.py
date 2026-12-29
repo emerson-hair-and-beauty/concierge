@@ -25,7 +25,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "app" / "core" / "behaviour"
 
 # The code that the manifest covers.
-COVERED = [ROOT / "app" / "chat", ROOT / "app" / "routine" / "quiz", ROOT / "app" / "tracking" / "telemetry"]
+COVERED = [
+    ROOT / "app" / "chat",
+    ROOT / "app" / "routine" / "quiz",
+    ROOT / "app" / "routine" / "email",
+    ROOT / "app" / "tracking" / "telemetry",
+]
 
 # Knowledge files: data that the prompts use, kept with its own code (see
 # app/core/behaviour/__init__.py).
@@ -105,6 +110,10 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.chat.turn.profile_check", "PROFILE_CHANGED_OPTION", "PROFILE_CHANGED_OPTION"),
     ("app.chat.turn.profile_check", "PROFILE_WHAT_CHANGED", "PROFILE_WHAT_CHANGED"),
     ("app.chat.tools.update_curl_profile.tool", "WINDOW", "SIGNAL_WINDOW"),
+    ("app.chat.tools.email_routine.tool", "WINDOW", "SIGNAL_WINDOW"),
+    ("app.routine.email.sender", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
+    ("app.routine.email.route", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
+    ("app.routine.quiz.route", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
     ("app.routine.quiz.routine_prompt", "ROUTINE_PROMPT", "ROUTINE_PROMPT"),
     ("app.routine.quiz.create_recommendations", "QUIZ_PRODUCT_QUERY", "QUIZ_PRODUCT_QUERY"),
     ("app.routine.quiz.create_recommendations", "PRODUCTS_PER_STEP", "QUIZ_PRODUCTS_PER_STEP"),
