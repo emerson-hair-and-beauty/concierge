@@ -21,7 +21,7 @@ class SupabaseService:
     Manages connection and provides client access.
     """
     
-    def __init__(self, key_name: str = "SUPABASE_KEY"):
+    def __init__(self, key_name: str):
         supabase_url = os.getenv("SUPABASE_URL")
         supabase_key = os.getenv(key_name)
 
@@ -53,17 +53,18 @@ def _client(attribute: str, key_name: str) -> Client:
 
 
 def get_supabase() -> Client:
-    """The Supabase client with the publishable key (SUPABASE_KEY), for the current thread."""
-    return _client("instance", "SUPABASE_KEY")
+    """The Supabase client with the secret key (SUPABASE_SECRET_KEY), for the current thread.
+
+    Only this server reads and writes the tables. The secret key ignores row
+    level security, so the tables can refuse every other key
+    (scripts/sql/lock_public_tables.sql). Never send this key to a browser.
+
+    Until 29 December 2026 most tables used the publishable key. That worked
+    only because they were open to everyone who has that key.
+    """
+    return _client("instance", "SUPABASE_SECRET_KEY")
 
 
 def get_secret_supabase() -> Client:
-    """The Supabase client with the secret key (SUPABASE_SECRET_KEY), for the current thread.
-
-    The secret key ignores row level security, so only server code uses it, and
-    only for the tables that the publishable key must not reach. Today that is
-    situation_records, which holds the guests' own words
-    (scripts/sql/create_situation_records.sql), and the reads of the turn
-    records (executions), which the publishable key can only add to.
-    """
-    return _client("secret_instance", "SUPABASE_SECRET_KEY")
+    """The same client as get_supabase(). The name marks the reads of the guests' own words."""
+    return get_supabase()

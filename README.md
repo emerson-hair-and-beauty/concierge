@@ -206,8 +206,7 @@ data/               recorded outputs and source data
    PINECONE_API_KEY=
    PINECONE_INDEX=
    SUPABASE_URL=
-   SUPABASE_KEY=              # the publishable key
-   SUPABASE_SECRET_KEY=       # the secret key; server only; for situation_records and the turn records
+   SUPABASE_SECRET_KEY=       # the secret key; server only; for every table
    # Optional: each value below overrides its default in app/core/behaviour/.
    CONCIERGE_ENGINE=loop      # "loop" (default) or "fixed"
    DEFAULT_COUNTRY=UAE        # the country of a guest who saved no location
