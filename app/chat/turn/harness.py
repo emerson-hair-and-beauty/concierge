@@ -20,6 +20,7 @@ import asyncio
 import json
 import traceback
 from collections import defaultdict
+from datetime import datetime, timezone
 from typing import Any, AsyncGenerator, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import (
@@ -76,7 +77,9 @@ def _in_background(func: Callable, *args) -> None:
 # ---------------------------------------------------------------------------
 
 # The chat history in memory. It belongs to this process, so a cold process
-# reads the saved messages back from chat_messages.
+# reads the saved messages back from chat_messages. Each message has its role,
+# its content, and its time ("at"), so the models can see a break in the chat
+# (29 December 2026).
 _chat_cache: Dict[str, List[Dict[str, str]]] = defaultdict(list)
 
 # The product ids already shown in each chat, so later turns show new products.
@@ -99,13 +102,17 @@ def load_chat(session_id: str, limit: int = CHAT_HISTORY) -> List[Dict[str, str]
         rows = get_db().get_chat_history(session_id, limit=limit)
     except Exception:
         rows = []
-    history = [{"role": r["role"], "content": r["message"]} for r in rows]
+    history = [{"role": r["role"], "content": r["message"], "at": r.get("at")} for r in rows]
     _chat_cache[session_id] = history
     return list(history)
 
 
-def _remember_message(session_id: str, role: str, content: str) -> None:
-    _chat_cache[session_id].append({"role": role, "content": content})
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _remember_message(session_id: str, message: Dict[str, str]) -> None:
+    _chat_cache[session_id].append(message)
 
 
 def _save_message(session_id: str, role: str, content: str, user_id: str) -> None:
@@ -128,8 +135,9 @@ async def open_turn(user_id: str, session_id: str, message: str) -> List[Dict[st
     leaves a record of what the guest said.
     """
     history = load_chat(session_id)
-    _remember_message(session_id, "user", message)
-    messages = history + [{"role": "user", "content": message}]
+    new_message = {"role": "user", "content": message, "at": _now()}
+    _remember_message(session_id, dict(new_message))
+    messages = history + [new_message]
     await asyncio.to_thread(_save_message, session_id, "user", message, user_id)
     return messages
 
@@ -234,7 +242,7 @@ async def stream_turn(
         return
 
     if full_reply:
-        _remember_message(session_id, "assistant", full_reply)
+        _remember_message(session_id, {"role": "assistant", "content": full_reply, "at": _now()})
         await asyncio.to_thread(_save_message, session_id, "assistant", full_reply, user_id)
         try:
             violations = [

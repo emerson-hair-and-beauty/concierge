@@ -26,6 +26,14 @@ PROFILE_SUMMARY_SECONDS = 4
 # (app/chat/turn/harness.py).
 CHAT_HISTORY = 10
 
+# A break in a chat: the guest's message comes this many hours or more after
+# the message before it (app/chat/situation/read.py). The chat that the models
+# read shows the break, and the questions in a row from before it do not count.
+# 29 December 2026: the owner came back to a chat after 14 days, and the reply
+# treated an itchy scalp from before the break as today's fact. Mrs Eve can
+# change the number.
+CHAT_BREAK_HOURS = 24
+
 # The detectors and the thesis step read this many of the newest messages
 # (section 5.6).
 SIGNAL_WINDOW = 10

@@ -191,10 +191,31 @@ THE LABELS THAT THE CODE DETECTS
 # LOOP_NO_MORE_QUESTIONS when the concierge already asked the most questions in
 # a row; otherwise LOOP_MUST_ADVISE at the most questions. The slot was
 # {must_advise} until 8 December 2026; the text of the other turns did not change.
+# 29 December 2026: the owner came back to a chat after 14 days. The model saw
+# no time, so it read the chat as one sitting, and the reply treated an itchy
+# scalp from before the break as today's fact. The line TODAY came in, so the
+# model can read the dates of the records, and THE CHAT shows a line such as
+# "(14 days later)" at a break (app/chat/situation/read.py, break_note). The
+# first line read: "THE SITUATION OF THIS GUEST\n{situation}\n\n". The last line
+# read: "THE CHAT (oldest first; the last message is new)\n{chat}".
 LOOP_TURN_MESSAGE = (
+    "TODAY: {today}\n\n"
     "THE SITUATION OF THIS GUEST\n{situation}\n\n"
     "QUESTIONS IN A ROW: the concierge asked {questions_in_a_row}.{turn_rule}\n\n"
-    "THE CHAT (oldest first; the last message is new)\n{chat}"
+    "THE CHAT (oldest first; the last message is new; a line such as \"(14 days later)\" marks a break)\n{chat}"
+)
+# The rule for a turn after a break (29 December 2026, see LOOP_TURN_MESSAGE).
+# The code adds it at {turn_rule} when the guest's new message comes
+# CHAT_BREAK_HOURS or more after the message before it. On such a turn the
+# questions in a row from before the break do not count (app/chat/turn/loop.py),
+# so the concierge can ask. The owner asked that the reply say that the older
+# answer is from before the break, or ask about it.
+LOOP_AFTER_BREAK = (
+    " The guest's last message comes after a break. Their hair, their scalp and their routine can have "
+    "changed since then. A symptom or a feeling from before the break is not a fact of today: before you "
+    "advise on it, ask in one question if it is still true, unless the guest said it again after the break. "
+    "In the lead-in, name what the guest said in the last message, and say when they told us the older "
+    "answer, for example \"Two weeks ago, you told us that your scalp felt itchy.\""
 )
 # 9 December 2026: the routine choice came before the first routine of a chat
 # (LOOP_SYSTEM_PROMPT, step 6). In a live advice turn the same day, the first
@@ -251,6 +272,10 @@ LOOP_MUST_ASK = (
 # it uses the lead-in too. The first words read "ask: ". In a model test the
 # same day, an offer_choice lead-in asked the routine choice itself, and the code
 # then added the same question. The second sentence came in.
+# 29 December 2026: THE CHAT shows a break (see LOOP_TURN_MESSAGE). An answer
+# from before a break got its own words. The last sentence ended: "...for an
+# answer from an earlier chat that is not in THE CHAT. Never write "You
+# mentioned" or "You said" for older answers."
 LOOP_LEAD_IN_FIELD = (
     "ask and offer_choice: what the concierge says before the question, in the same message. "
     "In offer_choice, never ask about products yourself: the code adds that question after the lead-in. "
@@ -259,8 +284,9 @@ LOOP_LEAD_IN_FIELD = (
     "concern and say in one short sentence why the question matters. "
     "On any other turn, write one short sentence that names what the guest said in the last message. "
     "Whenever you refer to an older answer, say where it comes from: \"Your profile says\" only for an answer "
-    "from the curl profile, and \"Earlier, you told us...\" for an answer from an earlier chat that is not in "
-    "THE CHAT. Never write \"You mentioned\" or \"You said\" for older answers."
+    "from the curl profile, \"Earlier, you told us...\" for an answer from an earlier chat that is not in "
+    "THE CHAT, and the time for an answer from before a break in THE CHAT, for example \"Two weeks ago, you "
+    "told us...\". Never write \"You mentioned\" or \"You said\" for older answers."
 )
 
 # The description of the question in compose_response (app/chat/turn/loop_calls.py).

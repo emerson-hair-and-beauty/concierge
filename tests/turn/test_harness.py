@@ -3,6 +3,8 @@
 app/chat/turn/harness.py. The database is replaced by a fake, so nothing is saved.
 """
 import asyncio
+import contextlib
+import io
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +13,7 @@ from app.chat.models import (
 )
 from app.chat.situation import write
 from app.chat.turn import harness
+from app.core import database
 
 
 class FakeDatabase:
@@ -32,11 +35,15 @@ def _open_turn(session_id: str, rows: list, message: str):
     return messages, db
 
 
+def _said(messages: list) -> list:
+    return [(m["role"], m["content"]) for m in messages]
+
+
 class OpenTurnTests(unittest.TestCase):
     def test_the_first_message_of_a_new_chat_is_sent_once(self):
         # Until 4 December 2026, the first message of every new chat reached the models twice.
         messages, db = _open_turn("harness-new-chat", [], "My hair feels coated.")
-        self.assertEqual(messages, [{"role": "user", "content": "My hair feels coated."}])
+        self.assertEqual(_said(messages), [("user", "My hair feels coated.")])
         self.assertEqual(db.saved, [("user", "My hair feels coated.")])
 
     def test_after_a_restart_the_saved_messages_come_first(self):
@@ -44,11 +51,62 @@ class OpenTurnTests(unittest.TestCase):
         # must follow the saved ones once, not twice.
         rows = [{"role": "user", "message": "Hi"}, {"role": "assistant", "message": "Hello! How is your hair?"}]
         messages, _ = _open_turn("harness-after-restart", rows, "It feels dry.")
-        self.assertEqual(messages, [
-            {"role": "user", "content": "Hi"},
-            {"role": "assistant", "content": "Hello! How is your hair?"},
-            {"role": "user", "content": "It feels dry."},
+        self.assertEqual(_said(messages), [
+            ("user", "Hi"),
+            ("assistant", "Hello! How is your hair?"),
+            ("user", "It feels dry."),
         ])
+
+    def test_each_message_keeps_its_time(self):
+        # The models see a break in the chat only when each message has its time (29 December 2026).
+        rows = [{"role": "user", "message": "Hi", "at": "2026-12-14T11:20:26+00:00"},
+                {"role": "assistant", "message": "Hello! How is your hair?", "at": "2026-12-14T11:20:30+00:00"}]
+        messages, _ = _open_turn("harness-times", rows, "It feels dry.")
+        self.assertEqual([m["at"] for m in messages[:2]], ["2026-12-14T11:20:26+00:00", "2026-12-14T11:20:30+00:00"])
+        self.assertGreater(messages[2]["at"], "2026-12-29", "the new message gets the time of now")
+        # The next turn of the same process reads the times from memory.
+        with patch.object(harness, "get_db", lambda: FakeDatabase([])):
+            self.assertEqual([m["at"] for m in harness.load_chat("harness-times")], [m["at"] for m in messages])
+
+
+class _ChatMessagesTable:
+    """chat_messages with a real order and limit, so a test sees which messages a restart reads."""
+
+    def __init__(self, rows):
+        self.rows, self.column, self.desc, self.count = rows, None, False, None
+
+    def table(self, name):
+        return self
+
+    def select(self, *columns):
+        return self
+
+    def eq(self, column, value):
+        return self
+
+    def order(self, column, desc=False):
+        self.column, self.desc = column, desc
+        return self
+
+    def limit(self, count):
+        self.count = count
+        return self
+
+    def execute(self):
+        rows = sorted(self.rows, key=lambda row: row[self.column], reverse=self.desc)[:self.count]
+        return type("Response", (), {"data": rows})()
+
+
+class ChatHistoryReadTests(unittest.TestCase):
+    def test_a_restart_reads_the_newest_messages_oldest_first_with_their_times(self):
+        # Until 29 December 2026 a restart read the oldest messages of a long chat, and lost the newest.
+        rows = [{"role": "user" if n % 2 == 0 else "assistant", "content": f"message {n}",
+                 "created_at": f"2026-12-14T11:{n:02d}:00+00:00"} for n in range(12)]
+        with patch.object(database, "get_supabase", lambda: _ChatMessagesTable(rows)), \
+             contextlib.redirect_stdout(io.StringIO()):
+            history = database.DatabaseService().get_chat_history("chat-1", limit=10)
+        self.assertEqual([m["message"] for m in history], [f"message {n}" for n in range(2, 12)])
+        self.assertEqual(history[-1]["at"], "2026-12-14T11:11:00+00:00")
 
 
 PROFILE = ProfileState(texture_type="3C", texture_label="Type 3C", porosity="low", density="medium")

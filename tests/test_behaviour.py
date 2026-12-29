@@ -60,6 +60,8 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.chat.turn.system_prompt", "LOOP_MUST_ADVISE", "LOOP_MUST_ADVISE"),
     ("app.chat.turn.system_prompt", "LOOP_NO_MORE_QUESTIONS", "LOOP_NO_MORE_QUESTIONS"),
     ("app.chat.turn.system_prompt", "LOOP_CHOICE_DUE", "LOOP_CHOICE_DUE"),
+    ("app.chat.turn.system_prompt", "LOOP_AFTER_BREAK", "LOOP_AFTER_BREAK"),
+    ("app.chat.situation.read", "CHAT_BREAK_HOURS", "CHAT_BREAK_HOURS"),
     ("app.chat.turn.loop", "MAX_STEPS", "LOOP_MAX_STEPS"),
     ("app.chat.turn.loop", "FIRST_WORD_SECONDS", "LOOP_FIRST_WORD_SECONDS"),
     ("app.chat.turn.loop", "RECENT_DAYS", "RECENT_DAYS"),

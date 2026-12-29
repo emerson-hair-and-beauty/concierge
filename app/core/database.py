@@ -32,24 +32,24 @@ class DatabaseService:
             limit: Maximum number of messages to return (default: 10)
             
         Returns:
-            List of message dicts with 'role' and 'message' keys
+            List of message dicts with 'role', 'message' and 'at' keys, oldest first.
+            'at' is the time of the message, so the chat can show a break.
         """
         try:
-            # Query chat_messages table, ordered by created_at DESC, limit N
+            # The newest N messages. Until 29 December 2026 the order was
+            # oldest first, so a chat of more than N messages reloaded its
+            # oldest N after a restart, and lost the newest.
             response = self.supabase.table("chat_messages") \
                 .select("role, content, created_at") \
                 .eq("session_id", session_id) \
-                .order("created_at", desc=False) \
+                .order("created_at", desc=True) \
                 .limit(limit) \
                 .execute()
-            
-            # Transform to expected format
-            messages = []
-            for row in response.data:
-                messages.append({
-                    "role": row["role"],
-                    "message": row["content"]
-                })
+
+            messages = [
+                {"role": row["role"], "message": row["content"], "at": row.get("created_at")}
+                for row in reversed(response.data or [])
+            ]
             
             print(f"[DB] Retrieved {len(messages)} messages for session {session_id}")
             return messages

@@ -9,13 +9,16 @@ Tools may import this module. Only the harness writes, through write.py.
 - The session tables of the fixed plan: signal_events (each signal of a chat,
   saved once) and decision_state_events (each decision state of a chat, saved once).
 - The turn records (`executions`): how many questions in a row the concierge asked.
+- The time of the chat: a break between two messages, which the models must see.
 
 A failed read gives an empty memory.
 """
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
 from app.chat.knowledge.blog import POST_ID_PREFIX
 from app.chat.models import EnvironmentalContext, ProfileState, SessionIntent, SituationRecord
+from app.core.behaviour.limits import CHAT_BREAK_HOURS
 from app.core.resilience import safe_call
 from app.core.supabase import get_secret_supabase, get_supabase
 
@@ -253,3 +256,39 @@ def count_questions_in_a_row(session_id: str, look_back: int = 5) -> int:
             "0 questions in a row, so the concierge can ask again on this turn."
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# The time of the chat
+# ---------------------------------------------------------------------------
+
+def _time_of(message: Optional[Dict]) -> Optional[datetime]:
+    """The time of a chat message, or None when it has none (a test, or a message from an older cache)."""
+    at = (message or {}).get("at")
+    if not at:
+        return None
+    try:
+        moment = datetime.fromisoformat(str(at))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def break_note(previous: Optional[Dict], message: Dict) -> Optional[str]:
+    """The line that marks a break before `message`, for example "(14 days later)", or None.
+
+    A break is CHAT_BREAK_HOURS or more after the message before it. Without
+    this line, the models read a chat as one sitting: on 29 December 2026 a
+    reply treated an itchy scalp from 14 days before as today's fact.
+    """
+    earlier, later = _time_of(previous), _time_of(message)
+    if earlier is None or later is None or later - earlier < timedelta(hours=CHAT_BREAK_HOURS):
+        return None
+    gap = later - earlier
+    count, unit = (gap.days, "day") if gap.days >= 1 else (gap.seconds // 3600, "hour")
+    return f"({count} {unit}{'' if count == 1 else 's'} later)"
+
+
+def came_back_after_break(messages: List[Dict]) -> bool:
+    """True when the newest message of the chat comes after a break."""
+    return len(messages) >= 2 and break_note(messages[-2], messages[-1]) is not None

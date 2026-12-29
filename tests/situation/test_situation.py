@@ -171,6 +171,33 @@ class QuestionCountTests(unittest.TestCase):
             self.assertEqual(read.count_questions_in_a_row("chat-1"), 0)
 
 
+class ChatBreakTests(unittest.TestCase):
+    """A break in a chat: the models must not read the chat as one sitting (29 December 2026)."""
+
+    BEFORE = {"role": "assistant", "content": "What do you like most about his hair?",
+              "at": "2026-12-14T11:20:30.559986+00:00"}
+    # Supabase gives a time with 5 digits after the second.
+    AFTER = {"role": "user", "content": "The size and the bounce.", "at": "2026-12-29T07:31:13.44101+00:00"}
+
+    def test_a_gap_of_a_day_or_more_is_a_break(self):
+        self.assertEqual(read.break_note(self.BEFORE, self.AFTER), "(14 days later)")
+        self.assertTrue(read.came_back_after_break([self.BEFORE, self.AFTER]))
+
+    def test_the_break_starts_at_chat_break_hours(self):
+        start = {"at": "2026-12-14T11:20:30+00:00"}
+        self.assertIsNone(read.break_note(start, {"at": "2026-12-15T11:20:29+00:00"}))
+        self.assertEqual(read.break_note(start, {"at": "2026-12-15T11:20:30+00:00"}), "(1 day later)")
+        with patch.object(read, "CHAT_BREAK_HOURS", 6):
+            self.assertEqual(read.break_note(start, {"at": "2026-12-14T18:30:00+00:00"}), "(7 hours later)")
+
+    def test_a_message_without_a_time_shows_no_break(self):
+        # A message from an older cache, or from a test, has no time.
+        self.assertIsNone(read.break_note(self.BEFORE, {"role": "user", "content": "Hi"}))
+        self.assertIsNone(read.break_note(None, self.AFTER))
+        self.assertIsNone(read.break_note({"at": "not a time"}, self.AFTER))
+        self.assertFalse(read.came_back_after_break([self.AFTER]))
+
+
 class ReplaceTests(unittest.TestCase):
     def test_the_new_guesses_replace_the_old_set(self):
         fake = FakeTable([{**_record(category="hypothesis", field=None, quote=None, source="loop_model").model_dump(

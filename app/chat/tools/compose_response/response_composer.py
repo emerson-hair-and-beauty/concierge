@@ -7,6 +7,7 @@ from typing import AsyncGenerator
 
 from app.chat.knowledge.decision_states import WRITER_NOTES
 from app.chat.models import ResponseComposerInput
+from app.chat.situation.read import break_note
 from app.core.llm import stream_text
 
 # The texts keep their old private names here. scripts/review/prompt_version.py
@@ -75,7 +76,12 @@ def _build_conversation_block(messages: list) -> str:
     if not messages:
         return "(no conversation provided)"
     lines = []
-    for m in messages:
+    for previous, m in zip([None] + messages[:-1], messages):
+        # A line such as "(14 days later)" at a break, as the loop model sees it
+        # (29 December 2026), so the reply does not treat an older answer as today's.
+        note = break_note(previous, m)
+        if note:
+            lines.append(note)
         role = m.get("role", "user").capitalize()
         content = m.get("content") or m.get("message", "")
         lines.append(f"{role}: {content}")

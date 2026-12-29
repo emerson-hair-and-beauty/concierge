@@ -123,3 +123,17 @@ class HandoverTests(unittest.TestCase):
         # The fixed plan has no handover. tests/turn/test_fixed_plan.py checks its prompts too.
         _, prompts = _collect(_advice_parts())
         self.assertNotIn("THE CONCIERGE'S REASONING", prompts[0])
+
+
+class BreakTests(unittest.TestCase):
+    def test_the_writer_sees_a_break_in_the_chat(self):
+        # 29 December 2026: the reply treated an itchy scalp from 14 days before as today's fact.
+        block = response_composer._build_conversation_block([
+            {"role": "assistant", "content": "What do you like most about his hair?", "at": "2026-12-14T11:20:30+00:00"},
+            {"role": "user", "content": "The size and the bounce.", "at": "2026-12-29T07:31:13+00:00"},
+        ])
+        self.assertEqual(block, "Assistant: What do you like most about his hair?\n(14 days later)\n"
+                                "User: The size and the bounce.")
+        # Messages without a time give the same block as before.
+        self.assertEqual(response_composer._build_conversation_block(MESSAGES[:2]),
+                         "User: message 0\nAssistant: message 1")

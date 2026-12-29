@@ -12,6 +12,7 @@ import io
 import itertools
 import json
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from app.chat.models import EnvironmentalContext, ProfileState, TurnContext
@@ -27,6 +28,7 @@ from app.chat.tools.build_strategy.decision_engine import build_strategy_payload
 from app.chat.turn import loop, loop_calls
 from app.chat.turn.turn_record import TurnRecorder
 from app.core.behaviour.prompts.loop import (
+    LOOP_AFTER_BREAK,
     LOOP_CHOICE_DUE,
     LOOP_MUST_ADVISE,
     LOOP_NO_MORE_QUESTIONS,
@@ -418,6 +420,57 @@ class AskTurnTests(unittest.TestCase):
         self.assertEqual(traces(result)[0], ("compose_response", "error"))
         self.assertIn("ask needs a lead_in", json.loads(result["seen"][1][-1]["content"])["error"])
         self.assertEqual(result["events"][-1]["content"]["question"], "You said your hair feels waxy. Do you clarify?")
+
+
+class BreakTests(unittest.TestCase):
+    """A guest who comes back to a chat after a break (owner, 29 December 2026).
+
+    The owner's chat ended on a question. 14 days later the owner answered it,
+    and the reply treated the itchy scalp from before the break as today's fact.
+    The chat started with the profile builder, so it allowed 1 question in a
+    row, and the concierge could not ask if the scalp still itched.
+    """
+
+    ROWS = {
+        # The newest turn first: the chat ended on a question.
+        "executions": [{"status": "clarification"}, {"status": "completed"}, {"status": "routine_choice"},
+                       {"status": "clarification"}, {"status": "profile_summary"}],
+        "decision_state_events": [{"decision_state": "balanced_routine_first"}],
+        "situation_records": [{
+            "id": "f1", "customer_id": "guest-1", "execution_id": "turn-0", "category": "user_reported_fact",
+            "field": "main_concern", "value": "scalp", "content": "main concern: Scalp care or buildup",
+            "source": "harness", "status": "active",
+        }],
+    }
+    BEFORE = [
+        {"role": "user", "content": "An itchy, flaky, or uncomfortable scalp", "at": "2026-12-14T11:16:08+00:00"},
+        {"role": "assistant", "content": "What do you like most about his hair?", "at": "2026-12-14T11:20:30+00:00"},
+    ]
+    AFTER = {"role": "user", "content": "I like the size and the bounce.", "at": "2026-12-29T07:31:13+00:00"}
+
+    def test_after_a_break_the_model_sees_the_break_and_can_ask(self):
+        result = run([[call("compose_response", **QUESTION)]], rows=self.ROWS, messages=self.BEFORE + [self.AFTER])
+        turn_text = result["seen"][0][1]["content"]
+        self.assertIn(f"TODAY: {datetime.now(timezone.utc).date().isoformat()}", turn_text)
+        self.assertIn("CONCIERGE: What do you like most about his hair?\n(14 days later)\nGUEST: I like the size",
+                      turn_text)
+        self.assertIn(LOOP_AFTER_BREAK, turn_text)
+        # The question from before the break does not count, so the question is not refused.
+        self.assertIn("QUESTIONS IN A ROW: the concierge asked 0.", turn_text)
+        self.assertNotIn(LOOP_MUST_ADVISE, turn_text)
+        self.assertEqual(types(result)[-1], "clarification")
+
+    def test_without_a_break_the_count_and_the_chat_do_not_change(self):
+        same_sitting = dict(self.AFTER, at="2026-12-14T11:21:00+00:00")
+        result = run([[call("build_strategy", decision_states=["balanced_routine_first"])],
+                      [call("compose_response", **ADVICE)]],
+                     signals=NOTHING, rows=self.ROWS, messages=self.BEFORE + [same_sitting])
+        turn_text = result["seen"][0][1]["content"]
+        self.assertIn("QUESTIONS IN A ROW: the concierge asked 1.", turn_text)
+        self.assertIn(LOOP_MUST_ADVISE, turn_text)
+        chat = turn_text.split("marks a break)\n")[1]
+        self.assertEqual(chat.count("\n"), 2, f"only the three messages, no break line: {chat!r}")
+        self.assertNotIn(LOOP_AFTER_BREAK, turn_text)
 
 
 class RoutineChoiceTests(unittest.TestCase):

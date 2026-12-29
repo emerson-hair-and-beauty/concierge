@@ -11,13 +11,16 @@ The knowledge comes from its one place: the decision states from
 app/chat/knowledge/decision_states.py, and the label definitions from the
 signal detector's prompt, so the detector and the model use the same words.
 """
-from typing import Dict, List
+from datetime import date, datetime, timezone
+from typing import Dict, List, Optional
 
 from app.chat.knowledge.decision_states import DECISION_STATES
+from app.chat.situation import read
 from app.chat.tools.detect_signals.signal_detector import SIGNAL_DEFINITIONS
 from app.chat.tools.get_history.profile import PROFILE_FACT_VALUES
 from app.core.behaviour.limits import CHAT_MAX_PRODUCT_STEPS, CHAT_PRODUCTS_PER_STEP, MAX_QUESTIONS
 from app.core.behaviour.prompts.loop import (
+    LOOP_AFTER_BREAK,
     LOOP_CHOICE_DUE,
     LOOP_MUST_ADVISE,
     LOOP_MUST_ASK,
@@ -56,6 +59,18 @@ def _turn_rule(questions_in_a_row: int, max_questions: int, must_ask: bool, choi
     return LOOP_MUST_ADVISE if at_the_limit else ""
 
 
+def _chat_text(messages: List[Dict[str, str]]) -> str:
+    """The chat as the model reads it, with a line such as "(14 days later)" at each break."""
+    lines = []
+    for previous, message in zip([None] + messages[:-1], messages):
+        note = read.break_note(previous, message)
+        if note:
+            lines.append(note)
+        speaker = "GUEST" if message.get("role") == "user" else "CONCIERGE"
+        lines.append(f"{speaker}: {message.get('content') or ''}")
+    return "\n".join(lines)
+
+
 def turn_message(
     situation: str,
     messages: List[Dict[str, str]],
@@ -63,20 +78,23 @@ def turn_message(
     max_questions: int = MAX_QUESTIONS,
     must_ask: bool = False,
     choice_due: bool = False,
+    today: Optional[date] = None,
 ) -> str:
-    """The message for one turn: the situation, the question count, and the chat.
+    """The message for one turn: today's date, the situation, the question count, and the chat.
 
     With `must_ask`, the message tells the model to ask. With `choice_due` (no
     routine and no routine choice in this chat yet), it tells the model to offer
     the routine choice before it advises. At `max_questions` questions in a row,
-    it tells the model to ask no more questions.
+    it tells the model to ask no more questions. When the guest's new message
+    comes after a break, it tells the model that older answers can have changed.
     """
-    chat = "\n".join(
-        f"{'GUEST' if m.get('role') == 'user' else 'CONCIERGE'}: {m.get('content') or ''}" for m in messages
-    )
+    turn_rule = _turn_rule(questions_in_a_row, max_questions, must_ask, choice_due)
+    if read.came_back_after_break(messages):
+        turn_rule += LOOP_AFTER_BREAK
     return LOOP_TURN_MESSAGE.format(
+        today=(today or datetime.now(timezone.utc).date()).isoformat(),
         situation=situation,
         questions_in_a_row=questions_in_a_row,
-        turn_rule=_turn_rule(questions_in_a_row, max_questions, must_ask, choice_due),
-        chat=chat,
+        turn_rule=turn_rule,
+        chat=_chat_text(messages),
     )

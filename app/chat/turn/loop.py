@@ -143,10 +143,15 @@ async def _prepare(ctx: TurnContext, recorder) -> LoopTurn:
     )
 
     records = history.situation
+    # After a break, the guest starts a new sitting, so the questions in a row
+    # from before the break do not count. Without this, a chat that ended on a
+    # question could not ask if an older symptom is still true (29 December 2026).
+    # The first intake question still reads the real count.
+    asked_now = 0 if read.came_back_after_break(ctx.messages) else asked
     turn = LoopTurn(
         ctx=ctx, records=records,
         delivered=sorted(set(history.prior_decision_states) | recent_advice(records, datetime.now(timezone.utc))),
-        session_states=history.prior_decision_states, questions_in_a_row=asked,
+        session_states=history.prior_decision_states, questions_in_a_row=asked_now,
         max_questions=INTAKE_MAX_QUESTIONS if started_with_intake(records, ctx.session_id) else MAX_QUESTIONS,
         must_ask=needs_first_intake_question(records, ctx.session_id, asked, history.prior_decision_states),
         # Advice from an earlier chat does not count: a new problem can need products (Mrs Eve).
