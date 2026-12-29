@@ -58,6 +58,22 @@ class DatabaseService:
             print(f"[DB ERROR] Failed to retrieve chat history: {str(e)}")
             return []
     
+    def get_latest_chat(self, user_id: str, limit: int) -> List[Dict]:
+        """The newest messages of the user's latest chat, oldest first. Empty when they had no chat."""
+        try:
+            response = self.supabase.table("chat_messages") \
+                .select("session_id") \
+                .eq("user_id", user_id) \
+                .order("created_at", desc=True) \
+                .limit(1) \
+                .execute()
+        except Exception as e:
+            print(f"[DB ERROR] Failed to find the latest chat of user {user_id}: {str(e)}")
+            return []
+        if not response.data:
+            return []
+        return self.get_chat_history(response.data[0]["session_id"], limit)
+
     def append_chat_message(self, session_id: str, role: str, message: str, user_id: str = None) -> None:
         """
         Add a message to the chat history.

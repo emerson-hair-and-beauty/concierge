@@ -136,3 +136,7 @@ PROFILE_SUMMARY_MODEL = os.getenv("PROFILE_SUMMARY_MODEL", "gpt-4.1-mini")
 # call by default and never adds to the guest's wait.
 TELEMETRY_MODEL = os.getenv("TELEMETRY_MODEL", "gpt-6-luna")
 TELEMETRY_EFFORT = os.getenv("TELEMETRY_EFFORT", "none")
+
+# The check-in email (app/routine/email/check_in.py). It is short text for the
+# guest, so it uses the writer's model (29 December 2026).
+CHECK_IN_MODEL = os.getenv("CHECK_IN_MODEL", WRITER_MODEL)

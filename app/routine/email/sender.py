@@ -1,4 +1,4 @@
-"""Direct Resend delivery for customer curl routines."""
+"""Direct Resend delivery for customer emails: the curl routine and the check-in."""
 from __future__ import annotations
 
 import asyncio
@@ -12,8 +12,8 @@ import httpx
 
 from app.core.behaviour.switches import ROUTINE_EMAIL_ENABLED
 from app.core.resilience import record_degraded_call
-from app.routine.email.models import RoutineEmailPayload
-from app.routine.email.renderer import render_routine_email
+from app.routine.email.models import CheckInEmailPayload, RoutineEmailPayload
+from app.routine.email.renderer import render_check_in_email, render_routine_email
 from app.routine.email.send_limit import claim_send
 from app.tracking.telemetry.store import save_commerce_events
 
@@ -53,6 +53,30 @@ def send_routine_email(
     timeout: float = 12.0,
 ) -> Tuple[bool, str]:
     """Send a customer's personalized routine email via Resend. Returns `(ok, message_id_or_error)`."""
+    ok, detail = _deliver(
+        payload.email, payload.user_id, render_routine_email(payload),
+        api_key=api_key, enabled=enabled, timeout=timeout,
+    )
+    if ok:
+        _record_routine_emailed_telemetry(payload, detail)
+    return ok, detail
+
+
+def send_check_in_email(payload: CheckInEmailPayload) -> Tuple[bool, str]:
+    """Send a check-in via Resend. Returns `(ok, message_id_or_error)`."""
+    return _deliver(payload.email, payload.user_id, render_check_in_email(payload))
+
+
+def _deliver(
+    email: str,
+    user_id: Optional[str],
+    rendered: Tuple[str, str, str],
+    *,
+    api_key: Optional[str] = None,
+    enabled: Optional[bool] = None,
+    timeout: float = 12.0,
+) -> Tuple[bool, str]:
+    """Send one rendered `(subject, text, html)` email, inside the daily limit."""
     is_enabled = ROUTINE_EMAIL_ENABLED if enabled is None else enabled
     if not is_enabled:
         return False, "Routine email delivery is disabled"
@@ -61,17 +85,17 @@ def send_routine_email(
     if not key:
         return False, "RESEND_API_KEY is not configured"
 
-    if not claim_send(payload.email, payload.user_id):
-        print(f"[RoutineEmail] Send limit reached for user={payload.user_id!r}")
+    if not claim_send(email, user_id):
+        print(f"[RoutineEmail] Send limit reached for user={user_id!r}")
         return False, SEND_LIMIT_REACHED
 
     sender = resolve_customer_sender()
     reply_to = os.getenv("ROUTINE_EMAIL_REPLY_TO", "").strip()
-    subject, text_body, html_body = render_routine_email(payload)
+    subject, text_body, html_body = rendered
 
     body = {
         "from": sender,
-        "to": [payload.email],
+        "to": [email],
         "subject": subject,
         "text": text_body,
         "html": html_body,
@@ -103,25 +127,24 @@ def send_routine_email(
                 msg_id = str(response.json().get("id") or "sent")
             except Exception:
                 msg_id = "sent"
-            _record_routine_emailed_telemetry(payload, msg_id)
             return True, msg_id
 
         err_msg = f"Resend HTTP {response.status_code}: {response.text[:300]}"
         record_degraded_call(
-            source="routine.email.sender.send_routine_email",
-            detail=f"Resend rejected routine email for user={payload.user_id!r}.",
+            source="routine.email.sender",
+            detail=f"Resend rejected a customer email for user={user_id!r}.",
             error=RuntimeError(err_msg),
             subsystem="Resend",
-            consequence="Customer routine email could not be delivered.",
+            consequence="The customer email could not be delivered.",
         )
         return False, err_msg
     except Exception as error:
         record_degraded_call(
-            source="routine.email.sender.send_routine_email",
-            detail=f"Could not send routine email for user={payload.user_id!r}.",
+            source="routine.email.sender",
+            detail=f"Could not send a customer email for user={user_id!r}.",
             error=error,
             subsystem="Resend",
-            consequence="Customer routine email could not be delivered.",
+            consequence="The customer email could not be delivered.",
         )
         return False, str(error)
 

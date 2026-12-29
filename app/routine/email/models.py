@@ -69,6 +69,20 @@ class RoutineEmailPayload(BaseModel):
         return clean_first_name(value)
 
 
+class CheckInEmailPayload(BaseModel):
+    email: str
+    user_id: str
+    first_name: Optional[str] = None
+    recap: str
+    question: str
+    chat_url: str = ""
+
+    @field_validator("first_name")
+    @classmethod
+    def _clean_first_name(cls, value: Optional[str]) -> Optional[str]:
+        return clean_first_name(value)
+
+
 class SendRoutineEmailRequest(BaseModel):
     """Request body for POST /api/routine/email.
 
@@ -77,6 +91,7 @@ class SendRoutineEmailRequest(BaseModel):
     """
     email: str
     user_id: str = Field(min_length=1)
+    kind: Literal["routine", "check_in"] = "routine"
     session_id: Optional[str] = None
     surface: Literal["quiz", "advisor_chat", "app"] = "app"
 

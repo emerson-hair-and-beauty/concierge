@@ -13,7 +13,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from app.chat.knowledge.routine_steps import ROUTINE_STEPS
 from app.chat.models import Product, ProfileState
 from app.chat.turn.product_cards import product_card
+from app.core.behaviour.prompts.check_in import CHECK_IN_BUTTON, CHECK_IN_CLOSING, CHECK_IN_SUBJECT
 from app.routine.email.models import (
+    CheckInEmailPayload,
     RoutineEmailPayload,
     RoutineEmailProduct,
     RoutineEmailStep,
@@ -279,10 +281,48 @@ def payload_from_chat_advice(
     )
 
 
+def _greeting(first_name: Optional[str]) -> str:
+    clean_name = (first_name or "").strip()
+    return f"Hi {clean_name}," if clean_name else "Hello,"
+
+
+def _branded_html(title: str, body_parts: List[str]) -> str:
+    """The Emerson frame of every customer email: the header, the body, and the sign-off."""
+    return "".join([
+        '<div style="background-color:#faf8f5;padding:28px 16px;font-family:Georgia,serif;color:#1f1c18;">',
+        '<div style="max-width:600px;margin:0 auto;background-color:#ffffff;border:1px solid #e7e2da;border-radius:8px;overflow:hidden;">',
+        '<div style="padding:24px 28px;background-color:#1f1c18;color:#faf8f5;">',
+        '<p style="margin:0 0 6px;font-family:system-ui,-apple-system,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#d6cec2;">Emerson Hair &amp; Beauty</p>',
+        f'<h1 style="margin:0;font-size:22px;font-weight:normal;line-height:1.3;">{html.escape(title)}</h1>',
+        '</div>',
+        '<div style="padding:26px 28px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;color:#2c2824;">',
+        *body_parts,
+        '<p style="margin:0;font-size:14px;color:#1f1c18;">Warmly,<br><strong>Emerson Hair &amp; Beauty</strong></p>',
+        '</div>',
+        '</div>',
+        '</div>',
+    ])
+
+
+def render_check_in_email(payload: CheckInEmailPayload) -> Tuple[str, str, str]:
+    """Render `(subject, text_body, html_body)` for a check-in."""
+    paragraphs = [_greeting(payload.first_name), payload.recap, payload.question, CHECK_IN_CLOSING]
+    text_parts = ["EMERSON HAIR & BEAUTY", *paragraphs]
+    body_parts = [f'<p style="margin:0 0 16px;">{html.escape(paragraph)}</p>' for paragraph in paragraphs]
+    if payload.chat_url:
+        text_parts.append(f"{CHECK_IN_BUTTON}: {payload.chat_url}")
+        body_parts.append(
+            f'<p style="margin:0 0 22px;"><a href="{html.escape(payload.chat_url, quote=True)}" '
+            'style="display:inline-block;padding:11px 20px;background-color:#1f1c18;color:#faf8f5;'
+            f'border-radius:6px;text-decoration:none;">{html.escape(CHECK_IN_BUTTON)}</a></p>'
+        )
+    text_parts.append("Warmly,\nEmerson Hair & Beauty")
+    return CHECK_IN_SUBJECT, "\n\n".join(text_parts), _branded_html(CHECK_IN_SUBJECT, body_parts)
+
+
 def render_routine_email(payload: RoutineEmailPayload) -> Tuple[str, str, str]:
     """Render `(subject, text_body, html_body)` for a customer's personalized routine."""
-    clean_name = (payload.first_name or "").strip()
-    greeting = f"Hi {clean_name}," if clean_name else "Hello,"
+    greeting = _greeting(payload.first_name)
     subject = f"Your Emerson Curl Routine: {payload.focus_title}"
 
     # 1. Plain-text version
@@ -321,17 +361,9 @@ def render_routine_email(payload: RoutineEmailPayload) -> Tuple[str, str, str]:
     text_body = "\n".join(text_lines)
 
     # 2. Branded HTML version
-    esc_focus = html.escape(payload.focus_title)
     esc_greeting = html.escape(greeting)
 
     html_parts = [
-        '<div style="background-color:#faf8f5;padding:28px 16px;font-family:Georgia,serif;color:#1f1c18;">',
-        '<div style="max-width:600px;margin:0 auto;background-color:#ffffff;border:1px solid #e7e2da;border-radius:8px;overflow:hidden;">',
-        '<div style="padding:24px 28px;background-color:#1f1c18;color:#faf8f5;">',
-        '<p style="margin:0 0 6px;font-family:system-ui,-apple-system,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#d6cec2;">Emerson Hair &amp; Beauty</p>',
-        f'<h1 style="margin:0;font-size:22px;font-weight:normal;line-height:1.3;">{esc_focus}</h1>',
-        '</div>',
-        '<div style="padding:26px 28px;font-family:system-ui,-apple-system,sans-serif;font-size:15px;line-height:1.6;color:#2c2824;">',
         f'<p style="margin:0 0 12px;">{esc_greeting}</p>',
     ]
 
@@ -383,9 +415,5 @@ def render_routine_email(payload: RoutineEmailPayload) -> Tuple[str, str, str]:
         '<p style="margin:22px 0 14px;font-size:14px;color:#575049;">'
         'Keep this routine consistent for two to three wash days before adjusting one variable at a time.'
         '</p>',
-        '<p style="margin:0;font-size:14px;color:#1f1c18;">Warmly,<br><strong>Emerson Hair &amp; Beauty</strong></p>',
-        '</div>',
-        '</div>',
-        '</div>',
     ])
-    return subject, text_body, "".join(html_parts)
+    return subject, text_body, _branded_html(payload.focus_title, html_parts)

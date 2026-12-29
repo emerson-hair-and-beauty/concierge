@@ -1,11 +1,17 @@
-"""REST endpoint (`POST /api/routine/email`) to email a customer their curl routine via Resend."""
+"""REST endpoint (`POST /api/routine/email`) to email a customer via Resend.
+
+`kind` chooses the email: the saved curl routine ("routine"), or a check-in
+about the latest chat ("check_in"). Only our own job sends a check-in, so that
+kind needs the CHECK_IN_KEY in the X-Check-In-Key header.
+"""
 from __future__ import annotations
 
 import asyncio
+import hmac
 import os
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 
 from app.chat.knowledge.decision_states import DECISION_STATES
 from app.chat.knowledge.strategy_rules import strategy_for_state
@@ -19,12 +25,13 @@ from app.chat.tools.get_history.profile import (
 from app.core.behaviour.switches import ROUTINE_EMAIL_ENABLED
 from app.core.catalogue import fetch_products_by_ids
 from app.core.database import get_db
+from app.routine.email.check_in import build_check_in
 from app.routine.email.models import RoutineEmailPayload, SendRoutineEmailRequest
 from app.routine.email.renderer import (
     payload_from_chat_advice,
     payload_from_quiz_routine,
 )
-from app.routine.email.sender import SEND_LIMIT_REACHED, send_routine_email
+from app.routine.email.sender import SEND_LIMIT_REACHED, send_check_in_email, send_routine_email
 
 router = APIRouter(tags=["routine_email"])
 
@@ -105,13 +112,45 @@ async def _build_payload_from_saved_state(req: SendRoutineEmailRequest) -> Optio
     return None
 
 
+def _require_check_in_key(given: Optional[str]) -> None:
+    expected = os.getenv("CHECK_IN_KEY", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="CHECK_IN_KEY is not configured")
+    if not hmac.compare_digest((given or "").encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="A valid X-Check-In-Key header is required")
+
+
+def _raise_if_not_sent(ok: bool, detail: str) -> None:
+    if ok:
+        return
+    if detail == SEND_LIMIT_REACHED:
+        raise HTTPException(status_code=429, detail=SEND_LIMIT_REACHED)
+    raise HTTPException(status_code=502, detail="Could not deliver the email")
+
+
+async def _send_check_in(request: SendRoutineEmailRequest) -> dict:
+    payload = await build_check_in(request.email, request.user_id)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="No chat found to check in about")
+    ok, detail = await asyncio.to_thread(send_check_in_email, payload)
+    _raise_if_not_sent(ok, detail)
+    return {"status": "sent", "email": payload.email, "kind": "check_in", "message_id": detail}
+
+
 @router.post("/email")
-async def email_customer_routine(request: SendRoutineEmailRequest):
-    """Send a customer's saved routine to their email via Resend."""
+async def email_customer_routine(
+    request: SendRoutineEmailRequest,
+    x_check_in_key: Optional[str] = Header(default=None),
+):
+    """Send a customer their saved routine, or a check-in, via Resend."""
+    if request.kind == "check_in":
+        _require_check_in_key(x_check_in_key)
     if not ROUTINE_EMAIL_ENABLED:
         raise HTTPException(status_code=503, detail="Routine email delivery is currently disabled")
     if not os.getenv("RESEND_API_KEY", "").strip():
         raise HTTPException(status_code=503, detail="Resend email service is not configured")
+    if request.kind == "check_in":
+        return await _send_check_in(request)
 
     try:
         payload = await _build_payload_from_saved_state(request)
@@ -125,10 +164,7 @@ async def email_customer_routine(request: SendRoutineEmailRequest):
         )
 
     ok, detail = await asyncio.to_thread(send_routine_email, payload)
-    if not ok and detail == SEND_LIMIT_REACHED:
-        raise HTTPException(status_code=429, detail=SEND_LIMIT_REACHED)
-    if not ok:
-        raise HTTPException(status_code=502, detail="Could not deliver routine email")
+    _raise_if_not_sent(ok, detail)
 
     return {
         "status": "sent",

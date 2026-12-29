@@ -96,3 +96,10 @@ TEAM_ALERT_DEDUPE_CACHE_SIZE = 2000
 # gets at most this many emails in this many hours (29 December 2026).
 ROUTINE_EMAIL_MAX_SENDS = 5
 ROUTINE_EMAIL_WINDOW_HOURS = 24
+
+# The check-in email (app/routine/email/check_in.py): the newest messages of the
+# latest chat that the model reads, the seconds it gets, and the most words it
+# can write. No guest waits for it, so it gets more time than a chat step.
+CHECK_IN_CHAT_MESSAGES = 20
+CHECK_IN_SECONDS = 20
+CHECK_IN_MAX_WORDS = 100

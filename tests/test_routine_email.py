@@ -24,7 +24,7 @@ from app.chat.models import (
 from app.chat.tools.email_routine import tool as email_routine_tool
 from app.chat.turn import harness, loop_calls
 from app.core import voice_check
-from app.routine.email import renderer, route as email_route, send_limit, sender
+from app.routine.email import check_in, renderer, route as email_route, send_limit, sender
 from app.routine.email.models import RoutineEmailPayload, RoutineEmailStep, clean_first_name
 from app.routine.quiz import route as quiz_route
 
@@ -216,6 +216,94 @@ class RoutineEmailAbuseTests(unittest.TestCase):
         self.assertIsNone(clean_first_name("http://evil"))
         self.assertEqual(clean_first_name("  J.R. O'Neil "), "J.R. O'Neil")
         self.assertEqual(len(clean_first_name("a" * 500)), 40)
+
+
+class CheckInEmailTests(unittest.TestCase):
+    """The check-in goes through the same endpoint and sender as the routine email."""
+
+    CHAT = [
+        {"role": "user", "message": "My curls dry before I can style them."},
+        {"role": "assistant", "message": "Apply your gel while your hair is very damp."},
+    ]
+    GOOD = {
+        "recap": "When we last spoke, you mentioned that your curls dried before you could style them.",
+        "question": "How is that now, and do you still want help with it or with anything else?",
+    }
+
+    def setUp(self):
+        send_limit.clear()
+        self.addCleanup(send_limit.clear)
+        app = FastAPI()
+        app.include_router(email_route.router, prefix="/api/routine")
+        self.client = TestClient(app)
+
+    def _post(self, answer, chat=None, key="secret", headers=None):
+        """Ask for a check-in. Return the response, the emails sent, and the prompts the model got."""
+        posted, prompts = [], []
+
+        class StubDB:
+            def get_latest_chat(self, user_id, limit):
+                return CheckInEmailTests.CHAT if chat is None else chat
+
+            def get_user_metadata(self, user_id):
+                return {"first_name": "Eve"}
+
+        class FakeResponse:
+            status_code = 200
+            text = "{}"
+
+            def json(self):
+                return {"id": "re_check"}
+
+        async def fake_model(prompt, model=None):
+            prompts.append(prompt)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        env = {"RESEND_API_KEY": "re_test", "CHECK_IN_KEY": key, "CONCIERGE_CHAT_URL": "https://shop.example/chat"}
+        with patch.dict(os.environ, env, clear=False),              patch.object(check_in, "get_db", lambda: StubDB()),              patch.object(check_in, "generate_json", fake_model),              patch.object(sender.httpx, "post", lambda url, json, **kw: posted.append(json) or FakeResponse()):
+            response = self.client.post(
+                "/api/routine/email",
+                json={"email": "eve@example.com", "user_id": "u-eve", "kind": "check_in"},
+                headers={"X-Check-In-Key": "secret"} if headers is None else headers,
+            )
+        return response, posted, prompts
+
+    def test_sends_the_recap_and_the_question_with_a_link_to_the_chat(self):
+        response, [email], [prompt] = self._post(self.GOOD)
+        self.assertEqual(response.json()["message_id"], "re_check")
+        self.assertIn("My curls dry before I can style them.", prompt)
+        self.assertEqual(email["to"], ["eve@example.com"])
+        for part in ("Hi Eve,", self.GOOD["recap"], self.GOOD["question"], "https://shop.example/chat"):
+            self.assertIn(part, email["text"])
+            self.assertIn(part, email["html"])
+        self.assertEqual(voice_check.check(email["text"]), [])
+
+    def test_fixed_text_takes_the_place_of_a_bad_or_failed_answer(self):
+        bad_answers = [
+            RuntimeError("model down"),
+            {"recap": "Only one part"},
+            {**self.GOOD, "recap": "When we last spoke, you mentioned dryness — it was amazing."},
+            {**self.GOOD, "recap": "word " * 200},
+        ]
+        for answer in bad_answers:
+            with self.subTest(answer=str(answer)[:40]):
+                send_limit.clear()
+                response, [email], _ = self._post(answer)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(check_in.CHECK_IN_FALLBACK_RECAP, email["text"])
+                self.assertEqual(voice_check.check(email["text"]), [])
+
+    def test_refuses_without_the_key_and_never_calls_the_model(self):
+        for key, headers, status in (("secret", {}, 401), ("secret", {"X-Check-In-Key": "wrong"}, 401), ("", None, 503)):
+            with self.subTest(status=status, headers=headers):
+                response, posted, prompts = self._post(self.GOOD, key=key, headers=headers)
+                self.assertEqual((response.status_code, posted, prompts), (status, [], []))
+
+    def test_guest_without_a_chat_gets_no_email(self):
+        response, posted, prompts = self._post(self.GOOD, chat=[])
+        self.assertEqual((response.status_code, posted, prompts), (404, [], []))
 
 
 class EmailRoutineChatToolAndLoopTests(unittest.TestCase):
