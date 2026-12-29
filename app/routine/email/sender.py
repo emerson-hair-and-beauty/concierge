@@ -24,21 +24,21 @@ _background_tasks: set = set()
 
 
 def resolve_customer_sender() -> str:
-    """Resolve the customer-facing `From` header, reusing verified domain address when available."""
+    """Resolve the customer-facing `From` header, using `noreply@<domain>` when `ROUTINE_EMAIL_FROM` is unset."""
     explicit = os.getenv("ROUTINE_EMAIL_FROM", "").strip()
     if explicit:
         return explicit
 
-    # If TEAM_ALERT_EMAIL_FROM is already configured on a verified domain (e.g.
-    # "Concierge Alerts <armstrong@emersonhairandbeauty.com>"), reuse that domain
-    # address with the customer-facing brand display name.
+    # Extract only the verified domain from TEAM_ALERT_EMAIL_FROM (never the
+    # personal mailbox local-part, such as armstrong@) and send as noreply@<domain>.
     team_from = os.getenv("TEAM_ALERT_EMAIL_FROM", "").strip()
     if team_from:
         angle_match = _ANGLE_ADDR_RE.search(team_from)
-        if angle_match:
-            return f"Emerson Hair & Beauty <{angle_match.group(1)}>"
-        if _PLAIN_ADDR_RE.match(team_from):
-            return f"Emerson Hair & Beauty <{team_from}>"
+        addr = angle_match.group(1) if angle_match else (team_from if _PLAIN_ADDR_RE.match(team_from) else "")
+        if "@" in addr:
+            domain = addr.split("@", 1)[1].strip()
+            if domain and domain != "resend.dev":
+                return f"Emerson Hair & Beauty <noreply@{domain}>"
 
     return DEFAULT_CUSTOMER_FROM
 

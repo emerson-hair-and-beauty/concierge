@@ -111,7 +111,7 @@ class RoutineEmailSenderTests(unittest.TestCase):
         ):
             self.assertEqual(
                 sender.resolve_customer_sender(),
-                "Emerson Hair & Beauty <armstrong@emersonhairandbeauty.com>",
+                "Emerson Hair & Beauty <noreply@emersonhairandbeauty.com>",
             )
 
         with patch.dict(
@@ -157,7 +157,7 @@ class RoutineEmailSenderTests(unittest.TestCase):
 
         env = {
             "RESEND_API_KEY": "re_test_key",
-            "ROUTINE_EMAIL_FROM": "Emerson Hair & Beauty <concierge@emersonhairandbeauty.com>",
+            "ROUTINE_EMAIL_FROM": "Emerson Hair & Beauty <noreply@emersonhairandbeauty.com>",
             "ROUTINE_EMAIL_REPLY_TO": "care@emersonhairandbeauty.com",
         }
         with patch.dict(os.environ, env, clear=False), \
