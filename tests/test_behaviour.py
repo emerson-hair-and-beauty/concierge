@@ -116,6 +116,8 @@ TAKEN_FROM_THE_MANIFEST = [
     ("app.routine.email.sender", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
     ("app.routine.email.route", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
     ("app.routine.quiz.route", "ROUTINE_EMAIL_ENABLED", "ROUTINE_EMAIL_ENABLED"),
+    ("app.routine.email.send_limit", "ROUTINE_EMAIL_MAX_SENDS", "ROUTINE_EMAIL_MAX_SENDS"),
+    ("app.routine.email.send_limit", "ROUTINE_EMAIL_WINDOW_HOURS", "ROUTINE_EMAIL_WINDOW_HOURS"),
     ("app.routine.quiz.routine_prompt", "ROUTINE_PROMPT", "ROUTINE_PROMPT"),
     ("app.routine.quiz.create_recommendations", "QUIZ_PRODUCT_QUERY", "QUIZ_PRODUCT_QUERY"),
     ("app.routine.quiz.create_recommendations", "PRODUCTS_PER_STEP", "QUIZ_PRODUCTS_PER_STEP"),

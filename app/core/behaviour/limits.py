@@ -91,3 +91,8 @@ TELEMETRY_EVENT_BATCH_LIMIT = 50
 # Maximum entries kept in the in-process deduplication cache for team usage emails,
 # preventing duplicate alerts per session, product click, or paid order.
 TEAM_ALERT_DEDUPE_CACHE_SIZE = 2000
+
+# Routine emails (app/routine/email/send_limit.py): one address, or one user,
+# gets at most this many emails in this many hours (29 December 2026).
+ROUTINE_EMAIL_MAX_SENDS = 5
+ROUTINE_EMAIL_WINDOW_HOURS = 24

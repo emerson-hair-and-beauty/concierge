@@ -177,7 +177,7 @@ data/               recorded outputs and source data
 | `app/chat/route.py` | `/api/advisor` | `POST /chat/stream` (the customer chat) |
 | `app/tracking/hair_events/route.py` | `/api` | `POST /event`, `GET /vitals/{user_id}`, `GET /events/{user_id}`, `DELETE /session/{session_id}` |
 | `app/routine/quiz/route.py` | `/orchestrator` | `POST /run-orchestrator`, `GET /routine/{user_id}` |
-| `app/routine/email/route.py` | `/api/routine` | `POST /email` (sends a guest's quiz or chat routine via Resend) |
+| `app/routine/email/route.py` | `/api/routine` | `POST /email` (sends a guest's saved quiz or chat routine via Resend; it takes no email text, and each address and user has a daily limit) |
 | `app/routine/recommendations/route.py` | `/api` | `GET /recommendations/{user_id}`, `POST /push/subscribe`, `DELETE /push/subscribe` |
 | `app/tracking/alerts/route.py` | `/api/scenarios` | `POST /run` (the daily cron entry point for alert rules) |
 | `app/chat/search_route.py` | `/search` | `POST /products` |

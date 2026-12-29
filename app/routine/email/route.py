@@ -24,7 +24,7 @@ from app.routine.email.renderer import (
     payload_from_chat_advice,
     payload_from_quiz_routine,
 )
-from app.routine.email.sender import send_routine_email
+from app.routine.email.sender import SEND_LIMIT_REACHED, send_routine_email
 
 router = APIRouter(tags=["routine_email"])
 
@@ -38,9 +38,6 @@ _DEFAULT_INTENT = SessionIntent(
 
 
 async def _build_payload_from_saved_state(req: SendRoutineEmailRequest) -> Optional[RoutineEmailPayload]:
-    if not req.user_id:
-        return None
-
     db = get_db()
     saved_routine, metadata, records = await asyncio.gather(
         asyncio.to_thread(db.get_active_routine, req.user_id),
@@ -48,7 +45,7 @@ async def _build_payload_from_saved_state(req: SendRoutineEmailRequest) -> Optio
         asyncio.to_thread(read.get_active_records, req.user_id),
     )
     meta = metadata or {}
-    first_name = req.first_name or (str(meta.get("first_name") or "").strip() or None)
+    first_name = str(meta.get("first_name") or "").strip() or None
 
     # 1. If the user asked explicitly from advisor_chat (or has no quiz routine), check chat advice first.
     advice_records = [
@@ -110,27 +107,16 @@ async def _build_payload_from_saved_state(req: SendRoutineEmailRequest) -> Optio
 
 @router.post("/email")
 async def email_customer_routine(request: SendRoutineEmailRequest):
-    """Send a customer's personalized routine directly to their email via Resend."""
+    """Send a customer's saved routine to their email via Resend."""
     if not ROUTINE_EMAIL_ENABLED:
         raise HTTPException(status_code=503, detail="Routine email delivery is currently disabled")
     if not os.getenv("RESEND_API_KEY", "").strip():
         raise HTTPException(status_code=503, detail="Resend email service is not configured")
 
-    payload: Optional[RoutineEmailPayload] = None
-    if request.routine:
-        try:
-            payload = payload_from_quiz_routine(
-                email=request.email,
-                routine_data=request.routine,
-                first_name=request.first_name,
-                user_id=request.user_id,
-                session_id=request.session_id,
-                surface=request.surface,
-            )
-        except ValueError as err:
-            raise HTTPException(status_code=422, detail=str(err)) from None
-    else:
+    try:
         payload = await _build_payload_from_saved_state(request)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from None
 
     if payload is None:
         raise HTTPException(
@@ -139,6 +125,8 @@ async def email_customer_routine(request: SendRoutineEmailRequest):
         )
 
     ok, detail = await asyncio.to_thread(send_routine_email, payload)
+    if not ok and detail == SEND_LIMIT_REACHED:
+        raise HTTPException(status_code=429, detail=SEND_LIMIT_REACHED)
     if not ok:
         raise HTTPException(status_code=502, detail="Could not deliver routine email")
 

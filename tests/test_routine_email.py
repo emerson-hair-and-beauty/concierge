@@ -24,7 +24,8 @@ from app.chat.models import (
 from app.chat.tools.email_routine import tool as email_routine_tool
 from app.chat.turn import harness, loop_calls
 from app.core import voice_check
-from app.routine.email import renderer, route as email_route, sender
+from app.routine.email import renderer, route as email_route, send_limit, sender
+from app.routine.email.models import RoutineEmailPayload, RoutineEmailStep, clean_first_name
 from app.routine.quiz import route as quiz_route
 
 PROFILE = ProfileState(texture_type="3C", texture_label="Type 3C", porosity="low", density="medium")
@@ -180,6 +181,43 @@ class RoutineEmailSenderTests(unittest.TestCase):
         self.assertNotIn("guest@example.com", json.dumps(telemetry_events[0]))
 
 
+class RoutineEmailAbuseTests(unittest.TestCase):
+    def setUp(self):
+        send_limit.clear()
+        self.addCleanup(send_limit.clear)
+
+    def test_limits_each_address_and_each_user_and_opens_again_after_the_window(self):
+        with patch.object(send_limit, "ROUTINE_EMAIL_MAX_SENDS", 2), \
+             patch.object(send_limit.time, "monotonic", return_value=1_000_000.0) as clock:
+            self.assertTrue(send_limit.claim_send("a@example.com", "u-1"))
+            self.assertTrue(send_limit.claim_send("a@example.com", "u-2"))
+            self.assertFalse(send_limit.claim_send("a@example.com", "u-3"))  # same address
+            self.assertTrue(send_limit.claim_send("b@example.com", "u-1"))
+            self.assertFalse(send_limit.claim_send("c@example.com", "u-1"))  # same user
+            self.assertTrue(send_limit.claim_send("d@example.com", None))
+
+            clock.return_value += send_limit.ROUTINE_EMAIL_WINDOW_HOURS * 3600 + 1
+            self.assertTrue(send_limit.claim_send("a@example.com", "u-1"))
+
+    def test_sender_does_not_call_resend_at_the_limit(self):
+        payload = RoutineEmailPayload(
+            email="a@example.com", steps=[RoutineEmailStep(step_number=1, title="Clarify")],
+        )
+        with patch.object(sender, "claim_send", return_value=False), \
+             patch.object(sender.httpx, "post") as post:
+            self.assertEqual(
+                sender.send_routine_email(payload, api_key="re_test", enabled=True),
+                (False, sender.SEND_LIMIT_REACHED),
+            )
+        post.assert_not_called()
+
+    def test_first_name_cannot_carry_a_link_or_a_long_message(self):
+        self.assertIsNone(clean_first_name("Win at evil.com"))
+        self.assertIsNone(clean_first_name("http://evil"))
+        self.assertEqual(clean_first_name("  J.R. O'Neil "), "J.R. O'Neil")
+        self.assertEqual(len(clean_first_name("a" * 500)), 40)
+
+
 class EmailRoutineChatToolAndLoopTests(unittest.TestCase):
     def _advice_record(self) -> SituationRecord:
         return SituationRecord(
@@ -290,7 +328,7 @@ class RoutineEmailRestAndQuizRouteTests(unittest.TestCase):
         app.include_router(quiz_route.router, prefix="/orchestrator")
         self.client = TestClient(app)
 
-    def test_post_api_routine_email_sends_from_saved_routine_or_direct_payload(self):
+    def test_post_api_routine_email_sends_only_the_saved_routine(self):
         class StubDB:
             def get_active_routine(self, user_id):
                 return {
@@ -309,14 +347,37 @@ class RoutineEmailRestAndQuizRouteTests(unittest.TestCase):
              patch.object(email_route, "send_routine_email", lambda p: sent.append(p) or (True, "re_123")):
             res = self.client.post(
                 "/api/routine/email",
-                json={"email": "zainab@example.com", "user_id": "u-zainab"},
+                json={
+                    "email": "zainab@example.com",
+                    "user_id": "u-zainab",
+                    "first_name": "Stranger",
+                    "routine": {"focus_title": "Stranger text", "steps": [{"title": "Stranger step"}]},
+                },
             )
             self.assertEqual(res.status_code, 200)
             self.assertEqual(res.json()["message_id"], "re_123")
 
+            no_user = self.client.post("/api/routine/email", json={"email": "zainab@example.com"})
+            self.assertEqual(no_user.status_code, 422)
+
         self.assertEqual(len(sent), 1)
         self.assertEqual(sent[0].first_name, "Zainab")
         self.assertEqual(sent[0].focus_title, "Balanced Wash-Day Routine")
+        self.assertEqual([step.title for step in sent[0].steps], ["Cleanse"])
+
+    def test_post_api_routine_email_answers_429_at_the_limit(self):
+        saved = RoutineEmailPayload(
+            email="a@example.com", steps=[RoutineEmailStep(step_number=1, title="Clarify")],
+        )
+
+        async def fake_saved_state(request):
+            return saved
+
+        with patch.dict(os.environ, {"RESEND_API_KEY": "re_live_1"}, clear=False), \
+             patch.object(email_route, "_build_payload_from_saved_state", fake_saved_state), \
+             patch.object(email_route, "send_routine_email", lambda p: (False, sender.SEND_LIMIT_REACHED)):
+            res = self.client.post("/api/routine/email", json={"email": "a@example.com", "user_id": "u-1"})
+        self.assertEqual(res.status_code, 429)
 
     def test_quiz_orchestrator_automatically_emails_routine_when_email_is_provided(self):
         async def fake_orchestrator(input_data):

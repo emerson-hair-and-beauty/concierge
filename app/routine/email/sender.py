@@ -14,12 +14,14 @@ from app.core.behaviour.switches import ROUTINE_EMAIL_ENABLED
 from app.core.resilience import record_degraded_call
 from app.routine.email.models import RoutineEmailPayload
 from app.routine.email.renderer import render_routine_email
+from app.routine.email.send_limit import claim_send
 from app.tracking.telemetry.store import save_commerce_events
 
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
 DEFAULT_CUSTOMER_FROM = "Emerson Hair & Beauty <onboarding@resend.dev>"
 _ANGLE_ADDR_RE = re.compile(r"<([^<>@\s]+@[^<>@\s]+)>")
 _PLAIN_ADDR_RE = re.compile(r"^[^<>@\s]+@[^<>@\s]+$")
+SEND_LIMIT_REACHED = "The limit of routine emails for this address or user is reached"
 _background_tasks: set = set()
 
 
@@ -58,6 +60,10 @@ def send_routine_email(
     key = (api_key or os.getenv("RESEND_API_KEY", "")).strip()
     if not key:
         return False, "RESEND_API_KEY is not configured"
+
+    if not claim_send(payload.email, payload.user_id):
+        print(f"[RoutineEmail] Send limit reached for user={payload.user_id!r}")
+        return False, SEND_LIMIT_REACHED
 
     sender = resolve_customer_sender()
     reply_to = os.getenv("ROUTINE_EMAIL_REPLY_TO", "").strip()
