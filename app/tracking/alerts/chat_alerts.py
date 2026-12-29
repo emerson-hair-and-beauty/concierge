@@ -20,6 +20,7 @@ from typing import AsyncGenerator, Dict, Optional
 
 from app.tracking.alerts.alert_service import process_alerts
 from app.core.database import get_db
+from app.core.environment import has_water_filter
 
 
 async def stream_chat_alerts(
@@ -33,8 +34,12 @@ async def stream_chat_alerts(
             metadata = await asyncio.to_thread(get_db().get_user_metadata, user_id) or {}
         location = metadata.get("location")
         if location:
-            # The hard water alert reads the country from the saved location.
+            # The hard water alert reads the country from the saved location,
+            # and stays quiet for a guest with a water filter. Before
+            # 18 December 2026 the filter answer did not come here, so a guest
+            # with a filter got the alert.
             env_kwargs["country"] = location
+            env_kwargs["has_filtration"] = has_water_filter(metadata.get("has_filtration"))
     except Exception as e:
         print(f"[ChatAlerts] location fetch failed: {e}")
 

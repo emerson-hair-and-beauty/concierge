@@ -2,7 +2,7 @@
 The guest's surroundings: sweat level, the weather of a city, and water hardness.
 """
 import math
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
@@ -203,6 +203,16 @@ async def get_city_environmental_data(city_name: str, attribute: str = "all", in
 # ---------------------------------------------------------------------------
 # Water hardness
 # ---------------------------------------------------------------------------
+
+def has_water_filter(answer: Optional[str]) -> bool:
+    """True when the guest has a water filter, so they do not wash in hard water.
+
+    The profile builder saves "Yes, I have filtration" or "No filtration"
+    (8 December 2026). The chat and the alerts both read the answer here, so
+    they cannot disagree about the guest's water (18 December 2026).
+    """
+    return (answer or "").strip().lower().startswith("yes")
+
 
 def get_water_hardness(country: str, has_filtration: bool = False) -> str:
     if has_filtration:

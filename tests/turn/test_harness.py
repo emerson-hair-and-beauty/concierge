@@ -279,6 +279,25 @@ class StreamTurnAlertTests(unittest.TestCase):
                 for item in recorded_alerts:
                     self.assertNotIn("message", item)
 
+    def test_a_guest_with_a_water_filter_gets_no_hard_water_alert(self):
+        """On 11 December 2026 a guest with a water filter got the hard water alert."""
+        import json
+
+        async def fake_engine(ctx, recorder):
+            recorder.note("detect_signals", {"signals": {"buildup_present": True}, "intent": {}})
+            yield json.dumps({"type": "content", "content": "Start with a clarifying wash."}) + "\n"
+
+        for answer, expected in (
+            ("Yes, I have filtration", {"buildup_filtration_check"}),
+            ("No filtration", {"buildup_filtration_check", "hard_water_cleansing"}),
+        ):
+            with self.subTest(has_filtration=answer):
+                events, _, _, _, logged_alerts = self._run_stream(
+                    fake_engine, metadata={"location": "Dubai, UAE", "has_filtration": answer},
+                )
+                self.assertEqual(set(logged_alerts), expected)
+                self.assertEqual({e["alert_type"] for e in events if e.get("type") == "alert"}, expected)
+
     def test_the_turn_record_saves_when_the_guest_leaves_during_the_alerts(self):
         import json
 

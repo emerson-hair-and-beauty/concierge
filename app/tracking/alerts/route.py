@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks
 
 from app.tracking.alerts.alert_service import process_alerts
 from app.core.database import get_db
-from app.core.environment import get_city_environmental_data
+from app.core.environment import get_city_environmental_data, has_water_filter
 
 router = APIRouter(tags=["scenarios"])
 
@@ -35,6 +35,7 @@ async def run_scenarios(background_tasks: BackgroundTasks):
         location = user.get("location")
         if location:
             env_kwargs["country"] = location
+            env_kwargs["has_filtration"] = has_water_filter(user.get("has_filtration"))
             try:
                 weather = await get_city_environmental_data(location, attribute="all")
                 if weather:

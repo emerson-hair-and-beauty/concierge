@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from app.chat.models import EnvironmentalContext, ProfileState, SituationRecord
 from app.core.behaviour.switches import DEFAULT_COUNTRY
-from app.core.environment import get_water_hardness
+from app.core.environment import get_water_hardness, has_water_filter
 
 # The values that Mrs Eve's rules know for each of these fields. A fact from the
 # chat changes the profile only when its value is one of them. The rules check
@@ -132,15 +132,6 @@ def build_environment_context(metadata: Dict) -> EnvironmentalContext:
     hardness = get_water_hardness(country, has_filtration=has_water_filter(metadata.get("has_filtration")))
     hard_water = True if hardness == "hard" else (False if hardness == "soft" else None)
     return EnvironmentalContext(country=country, hard_water=hard_water)
-
-
-def has_water_filter(answer: Optional[str]) -> bool:
-    """True when the guest has a water filter, so they do not wash in hard water.
-
-    The profile builder saves "Yes, I have filtration" or "No filtration"
-    (8 December 2026).
-    """
-    return (answer or "").strip().lower().startswith("yes")
 
 
 def apply_metadata_patch(
